@@ -66,7 +66,7 @@ _Avoid_: Steps, instructions
 Free text saying where a **Recipe** came from, often a web address.
 
 **Related recipe** (súvisiaci recept):
-Another **Recipe** that this one refers to, such as a side dish. The reference goes one way only.
+Another **Recipe** that this one refers to, such as a side dish, and shows in full within it. The reference goes one way only.
 
 **Picture** (obrázok):
 A photo of a **Recipe**. **Pictures** are ordered, and the first is the cover.
