@@ -1,6 +1,6 @@
 # HEIC photos are decoded with heic-decode before sharp
 
-A **Recipe's** **Picture** may be a HEIC photo, the default format of iPhone cameras. sharp's prebuilt binaries read HEIF only when it holds AV1 (AVIF); they cannot decode the HEVC that HEIC photos use, because of HEVC's patents. So the picture upload service recognises a HEIC upload by its content (sharp's metadata reports `format: 'heif'` and `compression: 'hevc'`). It decodes the photo with `heic-decode`, libheif compiled to WebAssembly, and gives sharp the bare RGBA pixels to resize and save as WebP. JPEG, PNG and WebP go to sharp unchanged.
+A **Recipe's** **Picture** may be a HEIC photo, the default format of iPhone cameras. sharp's prebuilt binaries read HEIF only when it holds AV1 (AVIF); they cannot decode the HEVC that HEIC photos use, because of HEVC's patents. So the service that stores an uploaded **Picture** recognises a HEIC upload by its content (sharp's metadata reports `format: 'heif'` and `compression: 'hevc'`). It decodes the photo with `heic-decode`, libheif compiled to WebAssembly, and gives sharp the bare RGBA pixels to resize and save as WebP. JPEG, PNG and WebP go to sharp unchanged.
 
 ## Why
 

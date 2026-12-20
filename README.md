@@ -229,21 +229,21 @@ The pre-commit hook runs ESLint and Prettier on staged files only. The typecheck
 
 ### Naming conventions
 
-| Item                      | Convention                           | Short example                  |
-| ------------------------- | ------------------------------------ | ------------------------------ |
-| Files                     | Lowercase kebab-case                 | `recipe-form.tsx`              |
-| Server-only modules       | `.server.ts` suffix                  | `recipe.server.ts`             |
-| Type-only modules         | `.types.ts` suffix                   | `recipe.types.ts`              |
-| Validation schemas        | `*.schema.ts`                        | `recipe.schema.ts`             |
-| Query options             | `*.queries.ts`                       | `recipe.queries.ts`            |
-| Error codes/helpers       | `*.errors.ts`                        | `recipe.errors.ts`             |
-| Unit/integration tests    | `*.test.ts`                          | `recipes.test.ts`              |
-| Browser tests             | `*.spec.ts`                          | `recipes.spec.ts`              |
-| React components/types    | PascalCase                           | `RecipeForm`, `SessionUser`    |
-| Functions/variables       | camelCase                            | `createRecipe`, `recipeId`     |
-| Finite application values | PascalCase object; uppercase members | `ResultKind.CREATED`           |
-| Database models           | Singular PascalCase                  | `Recipe`, `UnitGroup`          |
-| Environment variables     | UPPER_SNAKE_CASE                     | `APP_URL`                      |
-| Migrations                | Timestamp plus snake_case            | `20261114210000_data_transfer` |
+| Item                      | Convention                           | Short example                   |
+| ------------------------- | ------------------------------------ | ------------------------------- |
+| Files                     | Lowercase kebab-case                 | `recipe-form.tsx`               |
+| Server-only modules       | `.server.ts` suffix                  | `recipe.server.ts`              |
+| Type-only modules         | `.types.ts` suffix                   | `recipe.types.ts`               |
+| Validation schemas        | `*.schema.ts`                        | `recipe.schema.ts`              |
+| Query options             | `*.queries.ts`                       | `recipe.queries.ts`             |
+| Error codes/helpers       | `*.errors.ts`                        | `recipe.errors.ts`              |
+| Unit/integration tests    | `*.test.ts`                          | `recipes.test.ts`               |
+| Browser tests             | `*.spec.ts`                          | `recipes.spec.ts`               |
+| React components/types    | PascalCase                           | `RecipeForm`, `SessionUser`     |
+| Functions/variables       | camelCase                            | `createRecipe`, `recipeId`      |
+| Finite application values | PascalCase object; uppercase members | `ResultKind.CREATED`            |
+| Database models           | Singular PascalCase                  | `Recipe`, `UnitGroup`           |
+| Environment variables     | UPPER_SNAKE_CASE                     | `APP_URL`                       |
+| Migrations                | Timestamp plus snake_case            | `20261114210000_recipe_picture` |
 
 Route files follow TanStack Router conventions, for example `_authenticated` for a layout and `$recipeId` for a parameter. Source identifiers and documentation are English; Slovak user-facing text belongs in `src/i18n/locales/sk/`. Use the generated Prisma enums for roles and statuses.

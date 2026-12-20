@@ -11,7 +11,7 @@ type Code = 'QUANTITY_REQUIRED' | 'UNIT_GONE' | 'CATEGORY_GONE' | 'NOT_FOUND' | 
 const fieldOfError = { QUANTITY_REQUIRED: 'quantity', UNIT_GONE: 'unit', CATEGORY_GONE: 'category' } as const;
 
 /**
- * A form like the Ingredient one would be, whose `category` field is not on screen. The server answers each submit with the next of
+ * A form like the Recipe one, whose `category` field is not on screen. The server answers each submit with the next of
  * `answers`: a code it refuses with, or `null` when it accepts.
  */
 function openForm(...answers: (Code | null)[]) {
