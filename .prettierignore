@@ -1,0 +1,13 @@
+.output
+.tanstack
+.husky
+node_modules
+public
+package-lock.json
+src/routeTree.gen.ts
+src/generated
+test-results
+playwright-report
+.claude/skills
+# Prettier's Handlebars parser drops <!DOCTYPE html> from email templates.
+src/mail/templates

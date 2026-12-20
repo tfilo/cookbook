@@ -1,0 +1,759 @@
+{
+    "appName": "Denník vozidla",
+    "toast": {
+        "region": "Upozornenia (Alt+T)",
+        "close": "Zavrieť"
+    },
+    "navigation": {
+        "dashboard": "Nástenka",
+        "refuelings": "Tankovanie",
+        "expenses": "Výdavky",
+        "statistics": "Štatistiky",
+        "vehicles": "Vozidlá",
+        "users": "Používatelia"
+    },
+    "dashboard": {
+        "title": "Nástenka",
+        "attention": {
+            "title": "Vyžaduje pozornosť",
+            "none": "Všetky servisné intervaly sú v poriadku.",
+            "columns": {
+                "vehicle": "Vozidlo",
+                "category": "Kategória",
+                "status": "Stav",
+                "remaining": "Do konca intervalu"
+            },
+            "remaining": {
+                "kmLeft": "zostáva {{km}}",
+                "kmOver": "prekročené o {{km}}",
+                "daysLeft_one": "zostáva {{count}} deň",
+                "daysLeft_few": "zostávajú {{count}} dni",
+                "daysLeft_many": "zostáva {{count}} dňa",
+                "daysLeft_other": "zostáva {{count}} dní",
+                "daysOver_one": "prekročené o {{count}} deň",
+                "daysOver_few": "prekročené o {{count}} dni",
+                "daysOver_many": "prekročené o {{count}} dňa",
+                "daysOver_other": "prekročené o {{count}} dní"
+            }
+        },
+        "summary": {
+            "odometer": "Stav tachometra: {{odometer}}",
+            "costPer100Km": "Náklady na 100 km za 12 mesiacov: {{cost}}",
+            "attention": "Vyžaduje pozornosť: {{count}}",
+            "unknown": "–"
+        },
+        "addRefuelingFor": "Pridať tankovanie",
+        "addExpenseFor": "Pridať výdavok",
+        "openRefuelings": "Otvoriť tankovanie vozidla {{name}}"
+    },
+    "validation": {
+        "required": "Toto pole je povinné.",
+        "email": {
+            "invalid": "Zadajte platnú e-mailovú adresu.",
+            "tooLong": "E-mailová adresa môže mať najviac 254 znakov."
+        },
+        "username": {
+            "length": "Používateľské meno musí mať 3 až 32 znakov.",
+            "characters": "Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -",
+            "tooLong": "Používateľské meno môže mať najviac 32 znakov."
+        },
+        "userId": {
+            "invalid": "Neplatný identifikátor používateľa."
+        },
+        "role": {
+            "invalid": "Vyberte rolu Používateľ alebo Správca."
+        },
+        "password": {
+            "tooShort": "Heslo musí mať aspoň 12 znakov.",
+            "tooLong": "Heslo môže mať najviac 128 znakov.",
+            "characters": "Heslo môže obsahovať iba písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "lowercase": "Heslo musí obsahovať aspoň jedno malé písmeno.",
+            "uppercase": "Heslo musí obsahovať aspoň jedno veľké písmeno.",
+            "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
+            "mismatch": "Heslá sa nezhodujú."
+        },
+        "vehicleId": {
+            "invalid": "Neplatný identifikátor vozidla."
+        },
+        "vehicle": {
+            "manufacturer": {
+                "tooLong": "Výrobca môže mať najviac 64 znakov."
+            },
+            "model": {
+                "tooLong": "Model môže mať najviac 64 znakov."
+            },
+            "fuels": {
+                "required": "Vyberte aspoň jedno palivo.",
+                "invalid": "Vyberte palivo zo zoznamu.",
+                "duplicate": "Každé palivo môže byť vybrané iba raz."
+            },
+            "firstRegistration": {
+                "invalid": "Zadajte platný dátum v tvare DD.MM.RRRR."
+            },
+            "licensePlate": {
+                "tooLong": "EČV môže mať najviac 20 znakov."
+            },
+            "vin": {
+                "tooLong": "VIN môže mať najviac 32 znakov."
+            },
+            "colour": {
+                "tooLong": "Farba môže mať najviac 32 znakov."
+            },
+            "picture": {
+                "required": "Vyberte fotografiu.",
+                "tooLarge": "Fotografia môže mať najviac 10 MB.",
+                "unsupported": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC."
+            }
+        },
+        "refueling": {
+            "id": {
+                "invalid": "Neplatný identifikátor tankovania."
+            },
+            "amount": {
+                "invalid": "Zadajte množstvo väčšie ako 0, najviac 2000 s najviac 3 desatinnými miestami."
+            },
+            "totalCost": {
+                "invalid": "Zadajte sumu od 0 do 10000 € s najviac 2 desatinnými miestami."
+            },
+            "location": {
+                "invalid": "Neplatná poloha na mape."
+            }
+        },
+        "odometer": {
+            "invalid": "Zadajte stav tachometra v celých km, najviac 9 999 999."
+        },
+        "dateTime": {
+            "invalid": "Zadajte platný dátum a čas v tvare DD.MM.RRRR HH:mm:ss."
+        },
+        "category": {
+            "id": {
+                "invalid": "Neplatný identifikátor kategórie."
+            },
+            "name": {
+                "tooLong": "Názov kategórie môže mať najviac 64 znakov."
+            },
+            "serviceIntervalKm": {
+                "invalid": "Zadajte vzdialenosť v celých km od 1 do 300 000, alebo pole nechajte prázdne."
+            },
+            "serviceIntervalMonths": {
+                "invalid": "Zadajte počet mesiacov od 1 do 240, alebo pole nechajte prázdne."
+            }
+        },
+        "expense": {
+            "id": {
+                "invalid": "Neplatný identifikátor výdavku."
+            },
+            "category": {
+                "invalid": "Vyberte kategóriu zo zoznamu."
+            },
+            "price": {
+                "invalid": "Zadajte sumu od 0 do 100000 € s najviac 2 desatinnými miestami."
+            },
+            "description": {
+                "tooLong": "Popis môže mať najviac 500 znakov."
+            }
+        },
+        "statistics": {
+            "date": {
+                "invalid": "Zadajte platný dátum v tvare DD.MM.RRRR."
+            },
+            "to": {
+                "beforeFrom": "Koniec obdobia nemôže byť pred jeho začiatkom."
+            }
+        }
+    },
+    "auth": {
+        "login": {
+            "title": "Prihlásenie",
+            "identifier": "Používateľské meno alebo e-mail",
+            "password": "Heslo",
+            "submit": "Prihlásiť sa",
+            "register": "Nemáte účet? Zaregistrujte sa",
+            "forgotPassword": "Zabudnuté heslo"
+        },
+        "register": {
+            "title": "Registrácia",
+            "email": "E-mail",
+            "submit": "Poslať overovací odkaz",
+            "emailSent": "Na adresu {{email}} sme poslali odkaz na overenie. Odkaz platí 24 hodín a dá sa použiť iba raz.",
+            "backToLogin": "Späť na prihlásenie"
+        },
+        "verify": {
+            "title": "Dokončenie registrácie",
+            "intro": "E-mailová adresa {{email}} je overená. Zvoľte si používateľské meno a heslo.",
+            "username": "Používateľské meno",
+            "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
+            "password": "Heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Heslo znova",
+            "submit": "Vytvoriť účet",
+            "created": "Účet bol vytvorený. Teraz sa môžete prihlásiť.",
+            "createdPending": "Účet bol vytvorený. Prihlásiť sa môžete, keď ho schváli správca."
+        },
+        "showPassword": "Zobraziť heslo",
+        "hidePassword": "Skryť heslo",
+        "errors": {
+            "REGISTRATION_DISABLED": "Registrácia je vypnutá.",
+            "TOKEN_INVALID": "Overovací odkaz je neplatný. Zaregistrujte sa znova.",
+            "TOKEN_EXPIRED": "Platnosť overovacieho odkazu vypršala. Zaregistrujte sa znova.",
+            "TOKEN_USED": "Overovací odkaz už bol použitý.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "K tejto e-mailovej adrese už existuje účet.",
+            "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
+            "USER_PENDING": "Váš účet ešte čaká na schválenie správcom.",
+            "USER_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
+            "RESET_TOKEN_INVALID": "Odkaz na nastavenie hesla je neplatný. Požiadajte o nový.",
+            "RESET_TOKEN_EXPIRED": "Platnosť odkazu na nastavenie hesla vypršala. Požiadajte o nový.",
+            "RESET_TOKEN_USED": "Odkaz na nastavenie hesla už bol použitý.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "forgotPassword": {
+            "title": "Zabudnuté heslo",
+            "intro": "Zadajte svoje používateľské meno alebo e-mail. Pošleme vám odkaz na nastavenie nového hesla.",
+            "identifier": "Používateľské meno alebo e-mail",
+            "submit": "Poslať odkaz",
+            "sent": "Ak k zadaným údajom existuje účet, poslali sme na jeho e-mailovú adresu odkaz na nastavenie nového hesla. Odkaz platí 1 hodinu a dá sa použiť iba raz.",
+            "backToLogin": "Späť na prihlásenie"
+        },
+        "resetPassword": {
+            "title": "Nastavenie nového hesla",
+            "intro": "Zvoľte nové heslo pre účet {{username}}.",
+            "password": "Nové heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Nové heslo znova",
+            "submit": "Nastaviť heslo",
+            "done": "Nové heslo je nastavené. Všetky prihlásenia k účtu boli ukončené, prihláste sa znova.",
+            "requestNew": "Požiadať o nový odkaz"
+        }
+    },
+    "users": {
+        "title": "Používatelia",
+        "columns": {
+            "username": "Používateľské meno",
+            "email": "E-mail",
+            "role": "Rola",
+            "state": "Stav",
+            "actions": "Akcie"
+        },
+        "role": {
+            "USER": "Používateľ",
+            "ADMIN": "Správca"
+        },
+        "state": {
+            "PENDING": "Čaká na schválenie",
+            "ACTIVE": "Aktívny",
+            "DISABLED": "Deaktivovaný"
+        },
+        "approve": "Schváliť",
+        "reject": "Zamietnuť",
+        "approved": "Účet {{username}} bol schválený.",
+        "rejected": "Účet {{username}} bol zamietnutý a odstránený.",
+        "approvedNotNotified": "Účet {{username}} bol schválený, ale e-mail o schválení sa nepodarilo odoslať. Dajte to používateľovi vedieť inak, napríklad na adresu {{email}}.",
+        "rejectedNotNotified": "Účet {{username}} bol zamietnutý a odstránený, ale e-mail o zamietnutí sa nepodarilo odoslať. Dajte to používateľovi vedieť inak, napríklad na adresu {{email}}.",
+        "rejectModal": {
+            "title": "Zamietnuť účet",
+            "body": "Účet {{username}} bude odstránený a používateľ dostane e-mail o zamietnutí. Túto akciu nie je možné vrátiť.",
+            "confirm": "Zamietnuť"
+        },
+        "create": "Pridať používateľa",
+        "created": "Používateľ {{username}} bol vytvorený a dostal e-mail s odkazom na nastavenie hesla.",
+        "createdNotNotified": "Používateľ {{username}} bol vytvorený, ale e-mail s odkazom na nastavenie hesla sa nepodarilo odoslať. Používateľ si môže heslo nastaviť cez „Zabudnuté heslo“ s adresou {{email}}.",
+        "createModal": {
+            "title": "Pridať používateľa",
+            "intro": "Používateľ bude hneď aktívny a dostane e-mail s odkazom, cez ktorý si sám nastaví heslo.",
+            "confirm": "Pridať"
+        },
+        "disable": "Deaktivovať",
+        "disabled": "Používateľ {{username}} bol deaktivovaný a odhlásený.",
+        "enable": "Aktivovať",
+        "enabled": "Používateľ {{username}} bol znova aktivovaný.",
+        "makeAdmin": "Nastaviť ako správcu",
+        "makeUser": "Nastaviť ako používateľa",
+        "roleChanged": {
+            "ADMIN": "Používateľ {{username}} je teraz správca.",
+            "USER": "Používateľ {{username}} už nie je správca."
+        },
+        "delete": "Odstrániť",
+        "deleted": "Používateľ {{username}} bol natrvalo odstránený spolu so všetkými svojimi údajmi.",
+        "deleteModal": {
+            "title": "Natrvalo odstrániť používateľa",
+            "body": "Používateľ {{username}} bude natrvalo odstránený spolu so všetkými svojimi vozidlami a záznamami. Túto akciu nie je možné vrátiť.",
+            "label": "Pre potvrdenie zadajte používateľské meno {{username}}",
+            "confirm": "Odstrániť natrvalo"
+        },
+        "empty": "Zatiaľ tu nie sú žiadni používatelia.",
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "USER_NOT_FOUND": "Používateľ už neexistuje.",
+            "INVALID_USER_STATE": "Stav používateľa sa medzitým zmenil, táto akcia preň už nie je možná.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
+            "LAST_ADMIN": "Aplikácia musí mať aspoň jedného aktívneho správcu. Najprv nastavte za správcu niekoho iného.",
+            "USERNAME_MISMATCH": "Zadané meno sa nezhoduje s používateľským menom.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "email": {
+        "hours_one": "{{count}} hodinu",
+        "hours_few": "{{count}} hodiny",
+        "hours_many": "{{count}} hodiny",
+        "hours_other": "{{count}} hodín",
+        "registrationVerification": {
+            "subject": "Overenie e-mailovej adresy"
+        },
+        "registrationUserExists": {
+            "subject": "K vašej adrese už existuje účet"
+        },
+        "userPending": {
+            "subject": "Nový účet čaká na schválenie"
+        },
+        "userApproved": {
+            "subject": "Váš účet bol schválený"
+        },
+        "userRejected": {
+            "subject": "Váš účet nebol schválený"
+        },
+        "passwordReset": {
+            "subject": "Nastavenie nového hesla"
+        },
+        "userCreated": {
+            "subject": "Bol vám vytvorený účet"
+        },
+        "emailChangeVerification": {
+            "subject": "Overenie novej e-mailovej adresy"
+        },
+        "emailChangeRequested": {
+            "subject": "Žiadosť o zmenu e-mailovej adresy"
+        }
+    },
+    "profile": {
+        "title": "Profil",
+        "password": {
+            "title": "Zmena hesla",
+            "currentPassword": "Súčasné heslo",
+            "password": "Nové heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Nové heslo znova",
+            "submit": "Zmeniť heslo",
+            "done": "Heslo bolo zmenené. Prihlásenia na všetkých ostatných zariadeniach boli ukončené."
+        },
+        "email": {
+            "title": "Zmena e-mailu",
+            "current": "Súčasná e-mailová adresa: {{email}}",
+            "email": "Nová e-mailová adresa",
+            "currentPassword": "Súčasné heslo",
+            "submit": "Poslať overovací odkaz",
+            "sent": "Na adresu {{email}} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí 24 hodín a dá sa použiť iba raz."
+        },
+        "username": {
+            "title": "Zmena používateľského mena",
+            "username": "Používateľské meno",
+            "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
+            "submit": "Zmeniť meno",
+            "done": "Používateľské meno bolo zmenené na {{username}}."
+        },
+        "verifyEmail": {
+            "title": "Zmena e-mailu",
+            "intro": "Potvrďte zmenu e-mailovej adresy na {{email}}.",
+            "submit": "Potvrdiť zmenu",
+            "done": "E-mailová adresa bola zmenená na {{email}}.",
+            "toApp": "Pokračovať do aplikácie"
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "WRONG_PASSWORD": "Súčasné heslo nie je správne.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
+            "EMAIL_UNCHANGED": "Toto je vaša súčasná e-mailová adresa.",
+            "EMAIL_TOKEN_INVALID": "Odkaz na overenie e-mailu je neplatný. Požiadajte o zmenu e-mailu znova.",
+            "EMAIL_TOKEN_EXPIRED": "Platnosť odkazu na overenie e-mailu vypršala. Požiadajte o zmenu e-mailu znova.",
+            "EMAIL_TOKEN_USED": "Odkaz na overenie e-mailu už bol použitý.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "vehicles": {
+        "title": "Vozidlá",
+        "add": "Pridať vozidlo",
+        "empty": "Zatiaľ nemáte žiadne vozidlo. Pridajte prvé tlačidlom Pridať vozidlo.",
+        "deleteAction": "Odstrániť vozidlo",
+        "cancel": "Zrušiť",
+        "added": "Vozidlo {{name}} bolo pridané.",
+        "updated": "Vozidlo {{name}} bolo uložené.",
+        "deleted": "Vozidlo {{name}} bolo odstránené.",
+        "deleteModal": {
+            "title": "Odstrániť vozidlo",
+            "body": "Naozaj chcete odstrániť vozidlo {{name}}? Spolu s ním sa natrvalo odstránia aj všetky jeho tankovania, výdavky a kategórie.",
+            "confirm": "Odstrániť"
+        },
+        "fuel": {
+            "PETROL": "Benzín",
+            "DIESEL": "Nafta",
+            "LPG": "LPG",
+            "CNG": "CNG",
+            "ELECTRICITY": "Elektrina",
+            "HYDROGEN": "Vodík"
+        },
+        "fuelWithUnit": "{{fuel}} ({{unit}})",
+        "form": {
+            "manufacturer": "Výrobca",
+            "model": "Model",
+            "fuels": "Palivá",
+            "firstRegistration": "Dátum prvej registrácie",
+            "licensePlate": "EČV",
+            "vin": "VIN",
+            "colour": "Farba"
+        },
+        "addPage": {
+            "title": "Nové vozidlo",
+            "submit": "Pridať vozidlo"
+        },
+        "editPage": {
+            "title": "Upraviť vozidlo",
+            "submit": "Uložiť zmeny"
+        },
+        "picture": {
+            "title": "Fotografia",
+            "alt": "Fotografia vozidla {{name}}",
+            "none": "Vozidlo zatiaľ nemá fotografiu.",
+            "file": "Nová fotografia",
+            "hint": "JPEG, PNG, WebP alebo HEIC, najviac 10 MB a 64 megapixelov.",
+            "upload": "Nahrať fotografiu",
+            "remove": "Odstrániť fotografiu",
+            "uploaded": "Fotografia bola uložená.",
+            "removed": "Fotografia bola odstránená.",
+            "removeModal": {
+                "title": "Odstrániť fotografiu",
+                "body": "Naozaj chcete odstrániť fotografiu vozidla {{name}}?",
+                "confirm": "Odstrániť"
+            }
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "FUEL_IN_USE": "Palivo, ktoré chcete odobrať, používajú tankovania tohto vozidla. Najprv odstráňte tieto tankovania.",
+            "PICTURE_NOT_FOUND": "Fotografia už neexistuje.",
+            "PICTURE_TOO_LARGE": "Fotografia môže mať najviac 10 MB.",
+            "PICTURE_TOO_MANY_PIXELS": "Fotografia môže mať najviac 64 megapixelov. Zmenšite ju a skúste to znova.",
+            "PICTURE_UNSUPPORTED": "Vyberte fotografiu vo formáte JPEG, PNG, WebP alebo HEIC.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "selector": "Vozidlo",
+        "noneToSelect": "Zatiaľ nemáte žiadne vozidlo. Najprv ho pridajte na stránke Vozidlá.",
+        "goToVehicles": "Prejsť na Vozidlá"
+    },
+    "odometer": {
+        "record": {
+            "REFUELING": "tankovanie {{dateTime}}",
+            "EXPENSE": "výdavok {{dateTime}}"
+        }
+    },
+    "refuelings": {
+        "title": "Tankovanie",
+        "add": "Pridať tankovanie",
+        "fuelFilter": "Palivo",
+        "allFuels": "Všetky palivá",
+        "empty": "Zatiaľ tu nie je žiadne tankovanie.",
+        "columns": {
+            "dateTime": "Dátum a čas",
+            "fuel": "Palivo",
+            "amount": "Množstvo",
+            "totalCost": "Cena spolu",
+            "unitPrice": "Jednotková cena",
+            "consumption": "Spotreba",
+            "consumptionEstimate": "Spotreba (odhad)",
+            "odometer": "Stav tachometra",
+            "marks": "Označenie",
+            "actions": "Akcie"
+        },
+        "fullTank": "Plná nádrž",
+        "missed": "Vynechané tankovanie",
+        "form": {
+            "fuel": "Palivo",
+            "amount": "Množstvo ({{unit}})",
+            "totalCost": "Cena spolu (€)",
+            "odometer": "Stav tachometra (km)",
+            "dateTime": "Dátum a čas",
+            "fullTank": "Plná nádrž",
+            "missed": "Vynechané tankovanie (predchádzajúce tankovanie nie je zapísané)",
+            "unitPrice": "Jednotková cena: {{price}}",
+            "unitPriceUnknown": "Jednotková cena: –",
+            "locationMap": "Mapa s polohou tankovania",
+            "locationPin": "Poloha tankovania",
+            "locationRemove": "Odstrániť polohu",
+            "locationPlaced": "Poloha: {{location}}. Špendlík presuniete potiahnutím alebo kliknutím na iné miesto mapy.",
+            "locationLocating": "Zisťuje sa vaša poloha… Špendlík môžete umiestniť aj sami kliknutím na mapu.",
+            "locationUnavailable": "Polohu sa nepodarilo zistiť. Ak chcete, umiestnite špendlík kliknutím na mapu.",
+            "locationNone": "Bez polohy. Ak chcete, umiestnite špendlík kliknutím na mapu."
+        },
+        "addModal": {
+            "title": "Nové tankovanie",
+            "confirm": "Pridať"
+        },
+        "editModal": {
+            "title": "Upraviť tankovanie",
+            "confirm": "Uložiť"
+        },
+        "edit": "Upraviť tankovanie",
+        "delete": "Odstrániť tankovanie",
+        "deleteModal": {
+            "title": "Odstrániť tankovanie",
+            "body": "Naozaj chcete odstrániť tankovanie {{dateTime}}?",
+            "confirm": "Odstrániť"
+        },
+        "added": "Tankovanie bolo pridané.",
+        "updated": "Tankovanie bolo uložené.",
+        "deleted": "Tankovanie {{dateTime}} bolo odstránené.",
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "REFUELING_NOT_FOUND": "Tankovanie už neexistuje.",
+            "FUEL_NOT_ON_VEHICLE": "Vozidlo toto palivo nepoužíva.",
+            "DUPLICATE": "Tankovanie tohto paliva s rovnakým dátumom a časom už existuje.",
+            "ODOMETER_TOO_LOW": "Musí byť ≥ {{odometer}} km ({{record}})",
+            "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "categories": {
+        "title": "Kategórie",
+        "add": "Pridať kategóriu",
+        "empty": "Vozidlo zatiaľ nemá žiadne kategórie. Výdavky sa zapisujú do kategórií, preto najprv pridajte aspoň jednu.",
+        "columns": {
+            "name": "Názov",
+            "expenses": "Počet výdavkov",
+            "serviceInterval": "Servisný interval",
+            "serviceStatus": "Stav",
+            "actions": "Akcie"
+        },
+        "form": {
+            "name": "Názov",
+            "serviceIntervalKm": "Servisný interval (km)",
+            "serviceIntervalMonths": "Servisný interval (mesiace)",
+            "serviceIntervalHint": "Nepovinné. Interval sa počíta od posledného výdavku v kategórii a platí ten, ktorý uplynie skôr. Pri intervale v km musí mať každý výdavok v kategórii stav tachometra."
+        },
+        "addModal": {
+            "title": "Nová kategória",
+            "confirm": "Pridať"
+        },
+        "editModal": {
+            "title": "Upraviť kategóriu",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť kategóriu",
+        "deleteInUse": "Kategóriu s výdavkami nie je možné odstrániť",
+        "deleteModal": {
+            "title": "Odstrániť kategóriu",
+            "body": "Naozaj chcete odstrániť kategóriu {{name}}?",
+            "confirm": "Odstrániť"
+        },
+        "added": "Kategória {{name}} bola pridaná.",
+        "updated": "Kategória {{name}} bola uložená.",
+        "deleted": "Kategória {{name}} bola odstránená.",
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "CATEGORY_NOT_FOUND": "Kategória už neexistuje.",
+            "DUPLICATE_NAME": "Vozidlo už má kategóriu s týmto názvom.",
+            "CATEGORY_IN_USE": "Kategóriu nie je možné odstrániť, kým má výdavky. Najprv odstráňte alebo presuňte jej výdavky.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "months_one": "{{count}} mesiac",
+        "months_few": "{{count}} mesiace",
+        "months_many": "{{count}} mesiaca",
+        "months_other": "{{count}} mesiacov",
+        "serviceStatus": {
+            "OK": "V poriadku",
+            "DUE_SOON": "Blíži sa",
+            "OVERDUE": "Po termíne",
+            "NEVER_RECORDED": "Nezaznamenané"
+        }
+    },
+    "expenses": {
+        "title": "Výdavky",
+        "add": "Pridať výdavok",
+        "categoryFilter": "Kategória",
+        "allCategories": "Všetky kategórie",
+        "empty": "Zatiaľ tu nie je žiadny výdavok.",
+        "noCategories": "Vozidlo zatiaľ nemá žiadne kategórie. Výdavky sa zapisujú do kategórií, ktoré pridáte na stránke vozidla.",
+        "goToCategories": "Pridať kategórie",
+        "columns": {
+            "dateTime": "Dátum a čas",
+            "category": "Kategória",
+            "price": "Cena",
+            "description": "Popis",
+            "odometer": "Stav tachometra",
+            "actions": "Akcie"
+        },
+        "form": {
+            "category": "Kategória",
+            "price": "Cena (€)",
+            "description": "Popis",
+            "odometer": "Stav tachometra (km)",
+            "dateTime": "Dátum a čas"
+        },
+        "addModal": {
+            "title": "Nový výdavok",
+            "confirm": "Pridať"
+        },
+        "editModal": {
+            "title": "Upraviť výdavok",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť výdavok",
+        "deleteModal": {
+            "title": "Odstrániť výdavok",
+            "body": "Naozaj chcete odstrániť výdavok {{dateTime}}?",
+            "confirm": "Odstrániť"
+        },
+        "added": "Výdavok bol pridaný.",
+        "updated": "Výdavok bol uložený.",
+        "deleted": "Výdavok {{dateTime}} bol odstránený.",
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "VEHICLE_NOT_FOUND": "Vozidlo už neexistuje.",
+            "EXPENSE_NOT_FOUND": "Výdavok už neexistuje.",
+            "CATEGORY_NOT_FOUND": "Kategória už neexistuje alebo patrí inému vozidlu.",
+            "ODOMETER_REQUIRED": "Kategória má servisný interval v km, preto zadajte stav tachometra.",
+            "ODOMETER_TOO_LOW": "Musí byť ≥ {{odometer}} km ({{record}})",
+            "ODOMETER_TOO_HIGH": "Musí byť ≤ {{odometer}} km ({{record}})",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "statistics": {
+        "title": "Štatistiky",
+        "range": {
+            "label": "Obdobie",
+            "LAST_30_DAYS": "Posledných 30 dní",
+            "LAST_3_MONTHS": "Posledné 3 mesiace",
+            "LAST_12_MONTHS": "Posledných 12 mesiacov",
+            "THIS_YEAR": "Tento rok",
+            "LAST_YEAR": "Minulý rok",
+            "ALL_TIME": "Celé obdobie",
+            "CUSTOM": "Vlastné obdobie",
+            "from": "Od",
+            "to": "Do",
+            "apply": "Zobraziť",
+            "shown": "Obdobie: {{from}} – {{to}}",
+            "allTime": "Obdobie: celé obdobie"
+        },
+        "tiles": {
+            "refuelings": "Tankovanie spolu",
+            "expenses": "Výdavky spolu",
+            "total": "Náklady spolu",
+            "costPer100Km": "Náklady na 100 km",
+            "unknown": "–"
+        },
+        "charts": {
+            "consumption": "Spotreba podľa mesiacov",
+            "consumptionEstimate": "Odhadovaná spotreba podľa mesiacov",
+            "unitPrice": "Priemerná jednotková cena podľa mesiacov",
+            "expensesByCategory": "Výdavky podľa kategórií",
+            "monthlyCosts": "Náklady podľa mesiacov",
+            "refuelings": "Tankovanie",
+            "expenses": "Výdavky",
+            "noConsumption": "V tomto období nie je žiadny úsek medzi dvoma plnými nádržami.",
+            "noExpenses": "V tomto období nie sú žiadne výdavky.",
+            "noRefuelings": "V tomto období nie je žiadne tankovanie.",
+            "otherCategories": "Ostatné",
+            "locations": "Miesta tankovania",
+            "locationsMap": "Mapa miest tankovania",
+            "noLocations": "V tomto období nemá žiadne tankovanie zaznamenanú polohu.",
+            "clusterLabel": "Tankovania: {{count}}"
+        },
+        "months": {
+            "01": "jan",
+            "02": "feb",
+            "03": "mar",
+            "04": "apr",
+            "05": "máj",
+            "06": "jún",
+            "07": "júl",
+            "08": "aug",
+            "09": "sep",
+            "10": "okt",
+            "11": "nov",
+            "12": "dec"
+        },
+        "monthNames": {
+            "01": "Január",
+            "02": "Február",
+            "03": "Marec",
+            "04": "Apríl",
+            "05": "Máj",
+            "06": "Jún",
+            "07": "Júl",
+            "08": "August",
+            "09": "September",
+            "10": "Október",
+            "11": "November",
+            "12": "December"
+        },
+        "empty": "V tomto období nie je žiadne tankovanie ani výdavok."
+    },
+    "import": {
+        "title": "Import zo zálohy",
+        "intro": "Pridá vozidlá s fotografiami, kategóriami, tankovaniami a výdavkami zo súboru so zálohou, napríklad z exportu vyššie. Každé vozidlo zo súboru sa pridá ako nové, existujúce vozidlá sa nezmenia. Importuje sa buď celý súbor, alebo nič.",
+        "file": "Súbor so zálohou",
+        "fileHint": "Súbor JSON so zálohou vo formáte car-log-backup verzie 1, najviac {{max}} MB.",
+        "submit": "Importovať",
+        "done": "Import je hotový. Pridané vozidlá: {{vehicles}}, tankovania: {{refuelings}}, výdavky: {{expenses}}.",
+        "where": {
+            "file": "Súbor",
+            "vehicle": "Vozidlo {{number}}",
+            "vehicleNamed": "Vozidlo {{number}} ({{name}})",
+            "REFUELING": "tankovanie {{number}}",
+            "EXPENSE": "výdavok {{number}}",
+            "field": "pole {{field}}"
+        },
+        "validation": {
+            "fileRequired": "Vyberte súbor.",
+            "fileTooLarge": "Súbor môže mať najviac {{max}} MB.",
+            "json": "Súbor nie je platný JSON.",
+            "format": "Súbor nie je záloha: chýba v ňom \"format\": \"car-log-backup\".",
+            "version": "Táto verzia súboru nie je podporovaná. Podporovaná je verzia 1.",
+            "noVehicles": "Súbor neobsahuje žiadne vozidlo.",
+            "missing": "Chýba povinné pole.",
+            "unknownFields": "Neznáme polia: {{fields}}.",
+            "object": "Nesprávny typ hodnoty.",
+            "invalid": "Neplatná hodnota.",
+            "list": "Zadajte zoznam.",
+            "text": "Zadajte text.",
+            "textOrNull": "Zadajte text alebo null.",
+            "required": "Hodnota nesmie byť prázdna.",
+            "tooLong": "Text môže mať najviac {{max}} znakov.",
+            "nul": "Text nesmie obsahovať znak NUL (\\u0000).",
+            "date": "Zadajte platný dátum v tvare RRRR-MM-DD alebo null.",
+            "dateTime": "Zadajte platný dátum a čas v tvare RRRR-MM-DDTHH:mm:ss.",
+            "fuel": "Zadajte palivo PETROL, DIESEL, LPG, CNG, ELECTRICITY alebo HYDROGEN.",
+            "fuels": "Zadajte zoznam aspoň jedného paliva.",
+            "fuelsDuplicate": "Každé palivo môže byť v zozname iba raz.",
+            "amount": "Zadajte množstvo ako text väčšie ako 0, najviac 99999.999 s najviac 3 desatinnými miestami za bodkou.",
+            "cost": "Zadajte sumu ako text od 0 do 99999999.99 s najviac 2 desatinnými miestami za bodkou.",
+            "odometer": "Zadajte stav tachometra ako celé číslo km od 0 do 9 999 999.",
+            "boolean": "Zadajte true alebo false.",
+            "latitude": "Zadajte zemepisnú šírku ako číslo od -90 do 90.",
+            "longitude": "Zadajte zemepisnú dĺžku ako číslo od -180 do 180.",
+            "serviceIntervalKm": "Zadajte servisný interval v km ako celé číslo od 1 do 300 000 alebo null.",
+            "serviceIntervalMonths": "Zadajte servisný interval v mesiacoch ako celé číslo od 1 do 240 alebo null.",
+            "picture": "Zadajte fotografiu ako text v base64 alebo null."
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "INVALID_FILE": "Súbor sa nepodarilo importovať, nič sa neuložilo. Opravte chyby v zozname a skúste to znova.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu.",
+            "FUEL_NOT_ON_VEHICLE": "Vozidlo toto palivo nepoužíva: chýba v jeho zozname fuels.",
+            "DUPLICATE_REFUELING": "Tankovanie tohto paliva s rovnakým dátumom a časom už v súbore je.",
+            "ODOMETER_TOO_LOW": "Stav tachometra musí byť ≥ {{odometer}} km ({{record}}).",
+            "ODOMETER_TOO_HIGH": "Stav tachometra musí byť ≤ {{odometer}} km ({{record}}).",
+            "DUPLICATE_CATEGORY": "Kategória s rovnakým názvom už vo vozidle je, aj keď sa líšia veľké a malé písmená.",
+            "CATEGORY_NOT_ON_VEHICLE": "Vozidlo takú kategóriu nemá: chýba v jeho zozname categories.",
+            "ODOMETER_REQUIRED": "Kategória má servisný interval v km, preto zadajte stav tachometra."
+        }
+    },
+    "export": {
+        "title": "Export zálohy",
+        "intro": "Stiahne súbor so zálohou všetkých vašich vozidiel s fotografiami, kategóriami a servisnými intervalmi, tankovaniami a výdavkami. Importom tohto súboru ich obnovíte.",
+        "download": "Exportovať",
+        "noVehicles": "Zatiaľ nemáte žiadne vozidlo, ktoré by sa dalo exportovať."
+    }
+}

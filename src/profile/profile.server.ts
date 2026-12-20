@@ -1,0 +1,187 @@
+import type { SessionUser } from '../auth/auth.types';
+import {
+    VERIFICATION_LINK_HOURS,
+    assertLinkTokenUsable,
+    cancelPendingEmailChange,
+    createLinkToken,
+    type LinkTokenRefusal
+} from '../auth/link-token.server';
+import { setNewPassword } from '../auth/new-password.server';
+import { hashPassword, verifyPassword } from '../auth/password.server';
+import { hashToken } from '../auth/token.server';
+import { lockUserRow } from '../auth/user-lock.server';
+import { db } from '../db.server';
+import { addHours } from '../calendar-date';
+import { toDbDateTime } from '../date-time.server';
+import { EmailVerificationPurpose, UserState, type Prisma } from '../generated/prisma/client';
+import type { Mailer } from '../mail/mailer.types';
+import { ProfileError, ProfileErrorCode } from './profile.errors';
+import { lockAndFindTakenIdentity } from '../users/user-identity.server';
+import type { EmailChangeInput, PasswordChangeInput, UsernameChangeInput } from './profile.schema';
+
+export type ProfileDeps = {
+    mailer: Mailer;
+    /** Public base URL for links in emails, without a trailing slash. */
+    appUrl: string;
+};
+
+const EMAIL_TOKEN_ERRORS: Record<LinkTokenRefusal, ProfileErrorCode> = {
+    invalid: ProfileErrorCode.EMAIL_TOKEN_INVALID,
+    used: ProfileErrorCode.EMAIL_TOKEN_USED,
+    expired: ProfileErrorCode.EMAIL_TOKEN_EXPIRED
+};
+
+/**
+ * Throws unless the password is the Active User's current one. Returns the hash it matched, so a change can make sure
+ * the password was not changed meanwhile.
+ */
+async function assertCurrentPassword(actor: SessionUser, currentPassword: string): Promise<string> {
+    const user = await db.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true, state: true } });
+    if (user?.state !== UserState.ACTIVE) {
+        throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
+    }
+    if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+        throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
+    }
+    return user.passwordHash;
+}
+
+/**
+ * Changes the User's password after checking their current one, with everything that follows from a new password
+ * (`setNewPassword`). The session that made the change stays.
+ */
+export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
+    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
+    // Hashing runs before the transaction opens, so the transaction stays short.
+    const passwordHash = await hashPassword(input.password);
+
+    await db.$transaction(async (tx) => {
+        // Comparing the hash under the lock lets only the first of two simultaneous changes through: the second one's
+        // current password is no longer the User's.
+        const user = await lockUserRow(tx, actor.id);
+        if (user?.state !== UserState.ACTIVE || user.passwordHash !== currentHash) {
+            throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
+        }
+        await setNewPassword(tx, { userId: actor.id, passwordHash, now, keepSessionToken: sessionToken });
+    });
+}
+
+/** Changes the User's username. Another User's username, in any letter case, is refused. */
+export async function changeUsername(actor: SessionUser, input: UsernameChangeInput, now: string): Promise<void> {
+    await db.$transaction(async (tx) => {
+        const taken = await lockAndFindTakenIdentity(tx, { username: input.username }, actor.id);
+        if (taken) {
+            throw new ProfileError(ProfileErrorCode[taken]);
+        }
+        // updateMany, not update: the User may have been deleted or disabled since the session was read.
+        const updated = await tx.user.updateMany({
+            where: { id: actor.id, state: UserState.ACTIVE },
+            data: { username: input.username, updatedAt: toDbDateTime(now) }
+        });
+        if (updated.count === 0) {
+            throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
+        }
+    });
+}
+
+/**
+ * Starts changing the User's email after checking their current password, so someone using a session left open cannot
+ * move the email elsewhere and then reset the password with it.
+ * Emails a single-use verification link, valid for 24 hours, to the new address, and tells the current address which
+ * address the change was asked for: if the User did not ask, changing the password cancels it.
+ * The email changes only when the link is used, so a typo cannot lock the User out. Only the latest link works.
+ * Another User's email, in any letter case, is refused: the User is logged in, so telling them reveals nothing a
+ * visitor could not learn.
+ */
+export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
+    // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
+    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
+    const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
+    const currentUser = await db.$transaction(async (tx) => {
+        // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
+        // token that points at it is stored.
+        const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
+        const user = await lockUserRow(tx, actor.id);
+        if (user?.state !== UserState.ACTIVE) {
+            throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
+        }
+        // The password was changed since it was checked: a change asked for with the old one must not be left waiting.
+        if (user.passwordHash !== currentHash) {
+            throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
+        }
+        // Compared exactly: the User may change only the letter case of their own email.
+        if (input.email === user.email) {
+            throw new ProfileError(ProfileErrorCode.EMAIL_UNCHANGED);
+        }
+        if (taken) {
+            throw new ProfileError(ProfileErrorCode[taken]);
+        }
+        await cancelPendingEmailChange(tx, actor.id);
+        await tx.emailVerificationToken.create({
+            data: {
+                tokenHash,
+                email: input.email,
+                purpose: EmailVerificationPurpose.EMAIL_CHANGE,
+                userId: actor.id,
+                expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
+                createdAt: toDbDateTime(now)
+            }
+        });
+        return user;
+    });
+    // The current address is told first: if that email cannot be sent, no link goes out either.
+    await deps.mailer.send({
+        to: currentUser.email,
+        template: 'email-change-requested',
+        variables: { username: currentUser.username, newEmail: input.email }
+    });
+    await deps.mailer.send({
+        to: input.email,
+        template: 'email-change-verification',
+        variables: { username: currentUser.username, link, validHours: VERIFICATION_LINK_HOURS }
+    });
+}
+
+/**
+ * Throws unless the token is an email change token that is unused and not yet expired, and its User is still Active:
+ * a link sent before the User was disabled no longer works.
+ */
+async function findUsableEmailToken(client: Prisma.TransactionClient, token: string, now: string) {
+    const stored = await client.emailVerificationToken.findUnique({
+        where: { tokenHash: hashToken(token) },
+        include: { user: { select: { state: true } } }
+    });
+    const ofActiveUser =
+        stored?.purpose === EmailVerificationPurpose.EMAIL_CHANGE && stored.user?.state === UserState.ACTIVE ? stored : null;
+    const usable = assertLinkTokenUsable(ofActiveUser, now, (reason) => new ProfileError(EMAIL_TOKEN_ERRORS[reason]));
+    return { ...usable, userId: usable.userId! };
+}
+
+/** Checks an email change link before the User confirms it, without using it up. Returns the new email. */
+export async function checkEmailChangeToken(token: string, now: string): Promise<{ email: string }> {
+    const stored = await findUsableEmailToken(db, token, now);
+    return { email: stored.email };
+}
+
+/**
+ * Uses an email change link once and gives its User the verified email. Works without a session, so the link can be
+ * opened in any browser. If another User has taken the address since the link was sent, the change is refused and the
+ * link stays usable.
+ */
+export async function confirmEmailChange(token: string, now: string): Promise<void> {
+    await db.$transaction(async (tx) => {
+        // Read first only to learn whose link it is and which email it verifies: what to lock.
+        const { userId, email } = await findUsableEmailToken(tx, token, now);
+        // The lock orders this change after any User created or changed at the same time with the same email.
+        const taken = await lockAndFindTakenIdentity(tx, { email }, userId);
+        await lockUserRow(tx, userId);
+        // Checked again under the lock: meanwhile the link may have been used, or cancelled by a new password, or its User
+        // disabled or deleted, which deletes the link too.
+        const stored = await findUsableEmailToken(tx, token, now);
+        if (taken) {
+            throw new ProfileError(ProfileErrorCode[taken]);
+        }
+        await tx.emailVerificationToken.update({ where: { id: stored.id }, data: { usedAt: toDbDateTime(now) } });
+        await tx.user.update({ where: { id: userId }, data: { email, updatedAt: toDbDateTime(now) } });
+    });
+}
