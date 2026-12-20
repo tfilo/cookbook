@@ -25,10 +25,10 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
     const notice = await waitForEmail('jana@example.com');
     expect(notice.subject).toBe('Nový účet čaká na schválenie');
     await submitLogin(page, 'jana');
-    await expect(page.getByTestId('dashboard_title')).toBeVisible();
+    await expect(page.getByTestId('recipes_title')).toBeVisible();
     await page.goto(findLink(notice, `${baseURL}/users`));
 
-    await expect(page.getByTestId('header_menu_item_5')).toHaveAccessibleName('Používatelia');
+    await expect(page.getByTestId('header_menu_item_1')).toHaveAccessibleName('Používatelia');
     await expect(page.getByTestId('users-state-peter')).toHaveText('Čaká na schválenie');
     await page.getByTestId('users-approve-peter').click();
     await expect(latestToast(page, 'users-notice')).toHaveText('Účet peter bol schválený.');
@@ -44,9 +44,9 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
 
-    // A User who is not an Admin has no Používatelia item, and the page sends them back to Nástenka.
-    await expect(page.getByTestId('dashboard_title')).toBeVisible();
-    await expect(page.getByTestId('header_menu_item_5')).toHaveCount(0);
+    // A User who is not an Admin has no Používatelia item, and the page sends them back to Recepty.
+    await expect(page.getByTestId('recipes_title')).toBeVisible();
+    await expect(page.getByTestId('header_menu_item_1')).toHaveCount(0);
     await page.goto('/users');
-    await expect(page.getByTestId('dashboard_title')).toBeVisible();
+    await expect(page.getByTestId('recipes_title')).toBeVisible();
 });

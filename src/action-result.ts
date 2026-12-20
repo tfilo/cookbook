@@ -1,6 +1,6 @@
 /**
  * The outcome of a server function a page calls: its value, or the domain error code saying why it was refused. A
- * refusal may carry `details` the page needs for its message, such as the record an Odometer reading conflicts with.
+ * refusal may carry `details` the page needs for its message, such as how many Recipes use what it refuses to delete.
  */
 export type ActionResult<T, E extends string, D = never> = { ok: true; value: T } | { ok: false; error: E; details?: D };
 

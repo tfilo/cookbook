@@ -63,7 +63,7 @@ jobs:
             - name: Install Playwright Chromium
               run: npx playwright install --with-deps chromium
 
-            # With CI set, Playwright migrates carlog_e2e and serves the .output built above.
+            # With CI set, Playwright migrates cookbook_e2e and serves the .output built above.
             - name: E2E tests
               id: e2e
               run: npm run test:e2e

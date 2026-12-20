@@ -13,7 +13,7 @@ import { confirmEmailChange, requestEmailChange } from '../profile/profile.serve
 import { disableUser } from '../users/users.server';
 
 const NOW = '2026-12-08T10:00:00';
-const APP_URL = 'https://car-log.example.com';
+const APP_URL = 'https://cookbook.example.com';
 const OLD_PASSWORD = 'Abcdefghij12';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
 
@@ -59,7 +59,7 @@ describe('requestPasswordReset', () => {
             template: 'password-reset',
             variables: { username: 'jana', validHours: 1 }
         });
-        expect(resetLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
+        expect(resetLink(mailer.sent[0])).toMatch(/^https:\/\/cookbook\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
     });
 
     it('accepts the email instead of the username, ignoring letter case, and emails the stored address', async () => {

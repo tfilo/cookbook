@@ -12,7 +12,7 @@ export type ToastTarget = {
     testId: string;
     /** The ToastContainer to show it in; the one in a modal's form, since the page behind an open modal is inert. */
     containerId?: string;
-    /** Items listed under the message, such as every problem found in an imported file; the list has the test id `<testId>-details`. */
+    /** Items listed under the message, such as every problem found; the list has the test id `<testId>-details`. */
     details?: readonly string[];
 };
 

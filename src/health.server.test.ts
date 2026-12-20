@@ -12,7 +12,10 @@ describe('checkHealth', () => {
     it('reports unhealthy when the database cannot be reached', async () => {
         // Port 1 on localhost has nothing listening, so every connection is refused at once.
         const unreachable = new PrismaClient({
-            adapter: new PrismaPg({ connectionString: 'postgresql://carlog:carlog@127.0.0.1:1/carlog', connectionTimeoutMillis: 2000 })
+            adapter: new PrismaPg({
+                connectionString: 'postgresql://cookbook:cookbook@127.0.0.1:1/cookbook',
+                connectionTimeoutMillis: 2000
+            })
         });
         try {
             await expect(checkHealth(unreachable)).resolves.toBe(false);

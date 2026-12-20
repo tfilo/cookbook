@@ -2,8 +2,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
-// Vitest runs against the `carlog_test` database from compose.yaml (override with TEST_DATABASE_URL).
-const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? 'postgresql://carlog:carlog@localhost:5432/carlog_test';
+// Vitest runs against the `cookbook_test` database from compose.yaml (override with TEST_DATABASE_URL).
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? 'postgresql://cookbook:cookbook@localhost:5432/cookbook_test';
 
 export default defineConfig({
     resolve: {
@@ -22,8 +22,8 @@ export default defineConfig({
             APP_URL: 'http://localhost:3000',
             SMTP_HOST: 'localhost',
             SMTP_PORT: '1025',
-            SMTP_FROM: 'Denník vozidla <noreply@localhost>',
-            UPLOAD_DIR: join(tmpdir(), 'car-log-vitest-uploads'),
+            SMTP_FROM: 'Kuchárska kniha <noreply@localhost>',
+            UPLOAD_DIR: join(tmpdir(), 'cookbook-vitest-uploads'),
             PASSWORD_PEPPER: 'vitest-pepper-of-at-least-32-characters'
         }
     }

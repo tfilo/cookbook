@@ -23,13 +23,13 @@ test('a User sees a loader over the old page while the page chosen in the header
         await route.continue();
     });
 
-    await page.getByTestId('header_menu_item_4').click();
+    await page.getByTestId('header_menu_item_1').click();
 
     await expect(page.getByTestId('page-loading')).toBeVisible();
-    await expect(page.getByTestId('header_menu_item_4')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('header_menu_item_1')).toHaveAttribute('aria-current', 'page');
 
     release();
 
     await expect(page.getByTestId('page-loading')).toHaveCount(0);
-    await expect(page.getByTestId('vehicles-add')).toBeVisible();
+    await expect(page.getByTestId('users-create')).toBeVisible();
 });

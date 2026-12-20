@@ -13,8 +13,8 @@ type RefusableForm<Field extends string> = {
  * Tells the User why the server refused a form: under the field the refusal is about (`fieldOfError`), or in a toast when
  * it is about no single field or that field is not on screen. Call it in `onSubmit` with the translated message.
  *
- * A message under a field blocks the form until the User changes any value, not just that field's: a too low Odometer
- * reading may be fixed by correcting the date.
+ * A message under a field blocks the form until the User changes any value, not just that field's: a missing quantity
+ * may be fixed by choosing a Unit that needs none.
  */
 export function placeRefusal<Field extends string, Code extends string>(
     form: RefusableForm<Field>,

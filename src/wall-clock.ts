@@ -1,6 +1,6 @@
 /**
  * The current local wall-clock date and time `YYYY-MM-DDTHH:mm:ss` of whoever runs it: the server, for the `now` that
- * server functions pass to services, or the browser, for a form's default such as a new Refueling's date and time.
+ * server functions pass to services, or the browser.
  * Reading the clock is the only other place a `Date` appears (ADR-0001); it is turned into the string at once.
  */
 export function wallClockNow(): string {

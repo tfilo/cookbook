@@ -20,7 +20,7 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await expect(latestToast(page, 'verify-created')).toBeVisible();
     await submitLogin(page, 'jana');
-    await expect(page.getByTestId('dashboard_title')).toBeVisible();
+    await expect(page.getByTestId('recipes_title')).toBeVisible();
     await page.goto('/users');
 
     // The Admin cannot disable or demote themselves while they are the only Admin.
@@ -64,7 +64,7 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await peterPage.getByTestId('login-identifier').fill('peter');
     await peterPage.getByTestId('login-password').fill(PETER_PASSWORD);
     await peterPage.getByTestId('login-submit').click();
-    await expect(peterPage.getByTestId('dashboard_title')).toBeVisible();
+    await expect(peterPage.getByTestId('recipes_title')).toBeVisible();
 
     // Disabling ends Peter's session at once.
     await page.getByTestId('users-disable-peter').click();
@@ -95,7 +95,7 @@ test('on a phone, an Admin sees each User as a compact row and disables and dele
     await page.setViewportSize({ width: 390, height: 844 });
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
-    await expect(page.getByTestId('dashboard_title')).toBeVisible();
+    await expect(page.getByTestId('recipes_title')).toBeVisible();
     await page.goto('/users');
 
     // A narrow screen shows the rows laid out for it, not the wide Table.

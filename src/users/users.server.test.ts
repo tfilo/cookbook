@@ -32,7 +32,7 @@ function createAdmin(username = 'jana'): Promise<SessionUser> {
     return createTestUser(username, NOW, { role: Role.ADMIN });
 }
 
-const APP_URL = 'https://car-log.example.com';
+const APP_URL = 'https://cookbook.example.com';
 const LATER = '2026-12-09T08:30:00';
 
 function setup() {
@@ -295,7 +295,7 @@ describe('createUser', () => {
             variables: { username: 'peter', validHours: 72 }
         });
         expect(mailer.sent[0].variables).toMatchObject({
-            link: expect.stringMatching(/^https:\/\/car-log\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/)
+            link: expect.stringMatching(/^https:\/\/cookbook\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/)
         });
     });
 

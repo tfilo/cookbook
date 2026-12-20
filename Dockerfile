@@ -4,8 +4,8 @@
 #   migrate  one-shot: runs `prisma migrate deploy` and exits
 # @tfilo/tope-ui comes from GitHub Packages, so the build needs a token with read:packages as the build secret
 # NODE_AUTH_TOKEN. It is mounted only while npm installs packages, never stored in an image layer:
-#   NODE_AUTH_TOKEN=<token> docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target runtime -t car-log .
-#   NODE_AUTH_TOKEN=<token> docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t car-log-migrate .
+#   NODE_AUTH_TOKEN=<token> docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target runtime -t cookbook .
+#   NODE_AUTH_TOKEN=<token> docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t cookbook-migrate .
 
 ARG NODE_IMAGE=dhi.io/node:26
 

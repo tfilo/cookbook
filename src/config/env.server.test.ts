@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.server';
 
 const validSource = {
-    DATABASE_URL: 'postgresql://carlog:carlog@localhost:5432/carlog',
+    DATABASE_URL: 'postgresql://cookbook:cookbook@localhost:5432/cookbook',
     REGISTRATION_ENABLED: 'true',
-    APP_URL: 'https://car-log.example.com',
+    APP_URL: 'https://cookbook.example.com',
     SMTP_HOST: 'smtp.example.com',
     SMTP_PORT: '587',
     SMTP_USER: 'mailer',
     SMTP_PASSWORD: 'secret',
-    SMTP_FROM: 'Denník vozidla <noreply@example.com>',
+    SMTP_FROM: 'Kuchárska kniha <noreply@example.com>',
     UPLOAD_DIR: '/data/uploads',
     PASSWORD_PEPPER: 'a-pepper-of-at-least-32-characters'
 };
@@ -17,19 +17,17 @@ const validSource = {
 describe('parseEnv', () => {
     it('reads a complete configuration', () => {
         expect(parseEnv(validSource)).toEqual({
-            databaseUrl: 'postgresql://carlog:carlog@localhost:5432/carlog',
+            databaseUrl: 'postgresql://cookbook:cookbook@localhost:5432/cookbook',
             registrationEnabled: true,
-            appUrl: 'https://car-log.example.com',
+            appUrl: 'https://cookbook.example.com',
             smtp: {
                 host: 'smtp.example.com',
                 port: 587,
                 user: 'mailer',
                 password: 'secret',
-                from: 'Denník vozidla <noreply@example.com>'
+                from: 'Kuchárska kniha <noreply@example.com>'
             },
             uploadDir: '/data/uploads',
-            vehiclePictureSize: 800,
-            backupMaxMegabytes: 10,
             passwordHashing: {
                 pepper: 'a-pepper-of-at-least-32-characters',
                 memory: 65_536,
@@ -61,41 +59,7 @@ describe('parseEnv', () => {
     });
 
     it('drops a trailing slash from APP_URL so email links can append paths', () => {
-        expect(parseEnv({ ...validSource, APP_URL: 'https://car-log.example.com/' }).appUrl).toBe('https://car-log.example.com');
-    });
-
-    describe('vehicle picture size', () => {
-        it('defaults to 800 px when unset', () => {
-            expect(parseEnv(validSource).vehiclePictureSize).toBe(800);
-        });
-
-        it('treats an empty value as unset', () => {
-            expect(parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: '' }).vehiclePictureSize).toBe(800);
-        });
-
-        it('reads a custom limit as a number', () => {
-            expect(parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: '1200' }).vehiclePictureSize).toBe(1200);
-        });
-
-        it.each(['0', '-640', '640.5', 'abc', '640px'])('rejects %s as a limit, naming the variable', (value) => {
-            expect(() => parseEnv({ ...validSource, VEHICLE_PICTURE_SIZE: value })).toThrow(/VEHICLE_PICTURE_SIZE/);
-        });
-    });
-
-    describe('largest Backup', () => {
-        it('defaults to 10 MB when unset or empty', () => {
-            expect(parseEnv(validSource).backupMaxMegabytes).toBe(10);
-            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: '' }).backupMaxMegabytes).toBe(10);
-        });
-
-        it('reads a custom limit as a number, up to 500 MB', () => {
-            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: '50' }).backupMaxMegabytes).toBe(50);
-            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: '500' }).backupMaxMegabytes).toBe(500);
-        });
-
-        it.each(['0', '-5', '2.5', 'abc', '10MB', '501'])('rejects %s as a limit, naming the variable', (value) => {
-            expect(() => parseEnv({ ...validSource, BACKUP_MAX_MB: value })).toThrow(/BACKUP_MAX_MB/);
-        });
+        expect(parseEnv({ ...validSource, APP_URL: 'https://cookbook.example.com/' }).appUrl).toBe('https://cookbook.example.com');
     });
 
     describe('password pepper', () => {

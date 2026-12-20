@@ -8,7 +8,7 @@ import { checkRegistrationToken, completeRegistration, startRegistration, type R
 import { Role, UserState } from '../generated/prisma/client';
 
 const NOW = '2026-12-08T10:00:00';
-const APP_URL = 'https://car-log.example.com';
+const APP_URL = 'https://cookbook.example.com';
 
 const PASSWORD = 'Abcdefghij12';
 
@@ -43,7 +43,7 @@ describe('startRegistration', () => {
 
         expect(mailer.sent).toHaveLength(1);
         expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'registration-verification' });
-        expect(verificationLink(mailer.sent[0])).toMatch(/^https:\/\/car-log\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/);
+        expect(verificationLink(mailer.sent[0])).toMatch(/^https:\/\/cookbook\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/);
     });
 
     it('stores only a hash of the token, and creates no User before verification', async () => {

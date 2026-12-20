@@ -54,20 +54,6 @@ export async function raceForUser(userId: string, calls: (() => Promise<unknown>
     return raceForRows([Prisma.sql`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`], calls, options);
 }
 
-/**
- * Runs service calls that change records of one Vehicle so that they overlap (`raceForRows`). It keeps the Vehicle's
- * records locked, not the Vehicle itself: a call then stops at its write, after its checks. Calls that did not lock the
- * Vehicle would all pass their checks before any of them writes, so the test would notice.
- */
-export async function raceForVehicle(vehicleId: string, calls: (() => Promise<unknown>)[], options: RaceOptions = {}) {
-    const tables = ['VehicleFuel', 'Refueling', 'Category', 'Expense'];
-    return raceForRows(
-        tables.map((table) => Prisma.sql`SELECT 1 FROM ${Prisma.raw(`"${table}"`)} WHERE "vehicleId" = ${vehicleId}::uuid FOR UPDATE`),
-        calls,
-        options
-    );
-}
-
 /** Fails the test unless the call succeeded or was refused with this domain error: never, say, with a database error. */
 export function expectSucceededOrRefused(outcome: PromiseSettledResult<unknown>, code: string) {
     if (outcome.status === 'rejected') {

@@ -54,7 +54,7 @@ async function ensureShadowDatabase(url: string) {
     } catch (error) {
         fail(
             `The shadow database ${name} does not exist and could not be created: ${errorText(error)}\n` +
-                `Create it with \`docker compose exec postgres createdb -U ${decodeURIComponent(shadowUrl.username) || 'carlog'} ${name}\`, or set SHADOW_DATABASE_URL.`
+                `Create it with \`docker compose exec postgres createdb -U ${decodeURIComponent(shadowUrl.username) || 'cookbook'} ${name}\`, or set SHADOW_DATABASE_URL.`
         );
     } finally {
         await maintenance.end().catch(() => {});
@@ -102,7 +102,7 @@ function timestamp(now = new Date()) {
 
 async function create(name: string | undefined) {
     if (!name || !/^[a-z0-9]+(_[a-z0-9]+)*$/.test(name)) {
-        fail('Usage: npm run db:migration -- <name>\nThe name is snake_case, for example `vehicle_picture`.');
+        fail('Usage: npm run db:migration -- <name>\nThe name is snake_case, for example `recipe_picture`.');
     }
     const sql = missingSql();
     if (!sql) {

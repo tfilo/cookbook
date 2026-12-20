@@ -17,7 +17,7 @@ import { changePassword, changeUsername, checkEmailChangeToken, confirmEmailChan
 
 const NOW = '2026-12-08T10:00:00';
 const LATER = '2026-12-08T11:00:00';
-const APP_URL = 'https://car-log.example.com';
+const APP_URL = 'https://cookbook.example.com';
 const OLD_PASSWORD = 'Abcdefghij12';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
 const OTHER_PASSWORD = 'Another12345';
@@ -303,7 +303,7 @@ describe('requestEmailChange', () => {
             variables: { username: 'jana', validHours: 24 }
         });
         expect(verification?.variables).toMatchObject({
-            link: expect.stringMatching(/^https:\/\/car-log\.example\.com\/verify-email\?token=[A-Za-z0-9_-]{43}$/)
+            link: expect.stringMatching(/^https:\/\/cookbook\.example\.com\/verify-email\?token=[A-Za-z0-9_-]{43}$/)
         });
         expect(await logsInWith('jana@example.com')).toBe(true);
         expect(await logsInWith('jana.nova@example.com')).toBe(false);

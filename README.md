@@ -1,6 +1,6 @@
-# car-log (Denník vozidla)
+# cookbook (Kuchárska kniha)
 
-car-log is a personal and family vehicle expense tracker with a Slovak user interface. It records refueling, EV charging, maintenance, and other vehicle costs, with statistics and service reminders. The application is developed with AI assistance.
+cookbook is a self-hosted family cookbook with a Slovak user interface. Some members of the family add recipes, everyone else browses, searches and cooks from them. The application is developed with AI assistance.
 
 ## Deployment
 
@@ -8,20 +8,20 @@ car-log is a personal and family vehicle expense tracker with a Slovak user inte
 
 One `Dockerfile`, built on Docker Hardened Images (`dhi.io/node`), has two targets:
 
-- **`runtime`**, the app. It holds only the built server output (`.output`, with the server dependencies Nitro traced, sharp's native files among them) on the minimal Node image: no shell, no npm, no Prisma CLI. It runs as the non-root user `1000`, listens on port `3000` (`PORT`) and stores vehicle pictures in `/data/uploads` (`UPLOAD_DIR`).
+- **`runtime`**, the app. It holds only the built server output (`.output`, with the server dependencies Nitro traced, sharp's native files among them) on the minimal Node image: no shell, no npm, no Prisma CLI. It runs as the non-root user `1000`, listens on port `3000` (`PORT`) and stores recipe pictures in `/data/uploads` (`UPLOAD_DIR`).
 - **`migrate`**, one-shot. It holds the Prisma CLI and `prisma/migrations`, runs `prisma migrate deploy` and exits. With no new migrations it changes nothing, so it can run on every start.
 
 Pulling `dhi.io` images needs `docker login dhi.io` with a Docker account. `@tfilo/tope-ui` comes from GitHub Packages, so the build also needs a token with `read:packages` (see [Development with Compose](#development-with-compose)). It is passed as a build secret, which is mounted only while npm installs packages and never stored in the image:
 
 ```sh
 export NODE_AUTH_TOKEN=<your token>
-docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target runtime -t car-log .
-docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t car-log-migrate .
+docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target runtime -t cookbook .
+docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t cookbook-migrate .
 ```
 
 The images are built for the platform they are built on; add `--platform linux/arm64` (or `linux/amd64`) to build for another one.
 
-Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/car-log`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `car-log` repository on Docker Hub first, or let the first push create them, depending on the account's settings.
+Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/cookbook`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `cookbook` repository on Docker Hub first, or let the first push create them, depending on the account's settings.
 
 ### Health check
 
@@ -35,23 +35,23 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
-- `CAR_LOG_IMAGE` and `CAR_LOG_MIGRATE_IMAGE` choose the images (default `car-log` and `car-log-migrate`), for example `<user>/car-log:1.0.0` and `<user>/car-log:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
+- `COOKBOOK_IMAGE` and `COOKBOOK_MIGRATE_IMAGE` choose the images (default `cookbook` and `cookbook-migrate`), for example `<user>/cookbook:1.0.0` and `<user>/cookbook:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
 
 ### Environment variables in production
 
 The app reads the variables described in [Environment variables](#environment-variables), from the container's environment (there is no `.env` inside the image). In `compose.production.yaml`, `DATABASE_URL`, `REGISTRATION_ENABLED`, `APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `PASSWORD_PEPPER` must be set, or the stack refuses to start; `UPLOAD_DIR` is fixed to the volume. The stack also reads:
 
-| Variable                | Description                                      | Default             |
-| ----------------------- | ------------------------------------------------ | ------------------- |
-| `TZ`                    | Time zone the server takes "now" from (ADR-0001) | `Europe/Bratislava` |
-| `CAR_LOG_IMAGE`         | Runtime image the stack runs                     | `car-log`           |
-| `CAR_LOG_MIGRATE_IMAGE` | Migration image the stack runs                   | `car-log-migrate`   |
+| Variable                 | Description                                      | Default             |
+| ------------------------ | ------------------------------------------------ | ------------------- |
+| `TZ`                     | Time zone the server takes "now" from (ADR-0001) | `Europe/Bratislava` |
+| `COOKBOOK_IMAGE`         | Runtime image the stack runs                     | `cookbook`          |
+| `COOKBOOK_MIGRATE_IMAGE` | Migration image the stack runs                   | `cookbook-migrate`  |
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
 
 ### Reverse proxy and login rate limiting
 
-Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. The proxy must accept request bodies of at least 16 MB, because a vehicle picture or an import file may be up to 10 MB; raise it when you raise `BACKUP_MAX_MB`.
+Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. The proxy must accept request bodies of at least 16 MB, because a recipe picture may be up to 10 MB.
 
 The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
 
@@ -65,7 +65,7 @@ limit_req_zone $form_limit_key zone=forms:10m rate=30r/m;
 
 server {
     listen 443 ssl;
-    server_name car-log.example.com;
+    server_name cookbook.example.com;
     # ssl_certificate and ssl_certificate_key here
     client_max_body_size 16m;
 
@@ -133,8 +133,6 @@ Run scripts with `npm run <script>` from the repository root.
 - **Data and forms:** TanStack Query, TanStack Form, and Zod.
 - **Database:** PostgreSQL 19 and Prisma with the PostgreSQL adapter.
 - **Interface:** `@tfilo/tope-ui`, Tailwind CSS, and i18next; Slovak translations, English source and documentation.
-- **Charts:** Recharts.
-- **Maps:** Leaflet with Leaflet.markercluster and OpenStreetMap tiles. Browsers give the device's position (Geolocation API) only over HTTPS or on `localhost`.
 - **Server utilities:** Node.js native Argon2id, Sharp images, and Nodemailer/Handlebars email.
 - **Tooling:** Vitest, Playwright, ESLint, Prettier, Docker Compose, and GitHub Actions.
 
@@ -142,24 +140,22 @@ Run scripts with `npm run <script>` from the repository root.
 
 All configuration is read and validated in one place, `src/config/env.server.ts`. If a variable is missing or invalid, the server refuses to start and lists every problem. The check that `SMTP_USER` and `SMTP_PASSWORD` are set together runs only once every other variable is valid, so it can show up on a later start. For development, copy `.env.example` to `.env`; the dev server and `npm start` read it. In containers, set the variables in the environment.
 
-| Variable               | Required | Description                                                                                                                                                                                                                                                            | Example                                                             |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `DATABASE_URL`         | yes      | PostgreSQL connection URL                                                                                                                                                                                                                                              | `postgresql://carlog:carlog@localhost:5432/carlog`                  |
-| `REGISTRATION_ENABLED` | yes      | `true` or `false`. Whether visitors can register on their own                                                                                                                                                                                                          | `true`                                                              |
-| `APP_URL`              | yes      | Public base URL of the app, used to build links in emails                                                                                                                                                                                                              | `https://car-log.example.com`                                       |
-| `SMTP_HOST`            | yes      | SMTP server host                                                                                                                                                                                                                                                       | `smtp.example.com`                                                  |
-| `SMTP_PORT`            | yes      | SMTP server port                                                                                                                                                                                                                                                       | `587`                                                               |
-| `SMTP_USER`            | no       | SMTP user name. Leave empty, together with `SMTP_PASSWORD`, for a server without authentication                                                                                                                                                                        | `mailer`                                                            |
-| `SMTP_PASSWORD`        | no       | SMTP password. Required when `SMTP_USER` is set                                                                                                                                                                                                                        | `secret`                                                            |
-| `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                                                                                                                                                                                               | `"Denník vozidla <noreply@example.com>"`                            |
-| `UPLOAD_DIR`           | yes      | Directory for uploaded vehicle pictures, outside the public folder                                                                                                                                                                                                     | `/data/uploads`                                                     |
-| `VEHICLE_PICTURE_SIZE` | no       | Most pixels the longer side of a vehicle picture may have. Defaults to `800`. A change applies to pictures uploaded from then on                                                                                                                                       | `800`                                                               |
-| `BACKUP_MAX_MB`        | no       | Largest backup file the import reads, in MB, from 1 to 500. Defaults to `10`. The reverse proxy must accept request bodies a few MB larger                                                                                                                             | `10`                                                                |
-| `PASSWORD_PEPPER`      | yes      | Secret, at least 32 characters, mixed into every password hash and never stored in the database. Generate it with `openssl rand -base64 32`. Changing or losing it makes every stored password stop matching, so keep it, and back it up, for the life of the database | `dGhpcyBpcyBub3QgYSByZWFsIHBlcHBlciwgbWFrZSBvbmU=`                  |
-| `ARGON2_MEMORY`        | no       | Argon2id memory cost of new password hashes, in KiB. Defaults to `65536` (64 MiB). At least 8 for each lane of `ARGON2_PARALLELISM`                                                                                                                                    | `65536`                                                             |
-| `ARGON2_PASSES`        | no       | Argon2id passes of new password hashes. Defaults to `3`                                                                                                                                                                                                                | `3`                                                                 |
-| `ARGON2_PARALLELISM`   | no       | Argon2id lanes of new password hashes. Defaults to `1`                                                                                                                                                                                                                 | `1`                                                                 |
-| `SHADOW_DATABASE_URL`  | no       | Empty database that `db:migration` and `db:check` replay migrations into. Not read by the app. Prisma empties it on every run, so never point it at real data                                                                                                          | `postgresql://carlog:carlog@localhost:5432/carlog_shadow` (default) |
+| Variable               | Required | Description                                                                                                                                                                                                                                                            | Example                                                                   |
+| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `DATABASE_URL`         | yes      | PostgreSQL connection URL                                                                                                                                                                                                                                              | `postgresql://cookbook:cookbook@localhost:5432/cookbook`                  |
+| `REGISTRATION_ENABLED` | yes      | `true` or `false`. Whether visitors can register on their own                                                                                                                                                                                                          | `true`                                                                    |
+| `APP_URL`              | yes      | Public base URL of the app, used to build links in emails                                                                                                                                                                                                              | `https://cookbook.example.com`                                            |
+| `SMTP_HOST`            | yes      | SMTP server host                                                                                                                                                                                                                                                       | `smtp.example.com`                                                        |
+| `SMTP_PORT`            | yes      | SMTP server port                                                                                                                                                                                                                                                       | `587`                                                                     |
+| `SMTP_USER`            | no       | SMTP user name. Leave empty, together with `SMTP_PASSWORD`, for a server without authentication                                                                                                                                                                        | `mailer`                                                                  |
+| `SMTP_PASSWORD`        | no       | SMTP password. Required when `SMTP_USER` is set                                                                                                                                                                                                                        | `secret`                                                                  |
+| `SMTP_FROM`            | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                                                                                                                                                                                               | `"Kuchárska kniha <noreply@example.com>"`                                 |
+| `UPLOAD_DIR`           | yes      | Directory for uploaded recipe pictures, outside the public folder                                                                                                                                                                                                      | `/data/uploads`                                                           |
+| `PASSWORD_PEPPER`      | yes      | Secret, at least 32 characters, mixed into every password hash and never stored in the database. Generate it with `openssl rand -base64 32`. Changing or losing it makes every stored password stop matching, so keep it, and back it up, for the life of the database | `dGhpcyBpcyBub3QgYSByZWFsIHBlcHBlciwgbWFrZSBvbmU=`                        |
+| `ARGON2_MEMORY`        | no       | Argon2id memory cost of new password hashes, in KiB. Defaults to `65536` (64 MiB). At least 8 for each lane of `ARGON2_PARALLELISM`                                                                                                                                    | `65536`                                                                   |
+| `ARGON2_PASSES`        | no       | Argon2id passes of new password hashes. Defaults to `3`                                                                                                                                                                                                                | `3`                                                                       |
+| `ARGON2_PARALLELISM`   | no       | Argon2id lanes of new password hashes. Defaults to `1`                                                                                                                                                                                                                 | `1`                                                                       |
+| `SHADOW_DATABASE_URL`  | no       | Empty database that `db:migration` and `db:check` replay migrations into. Not read by the app. Prisma empties it on every run, so never point it at real data                                                                                                          | `postgresql://cookbook:cookbook@localhost:5432/cookbook_shadow` (default) |
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
 
@@ -179,7 +175,7 @@ The cleanup runs once when the server starts and then every hour, from the Nitro
 
 `compose.yaml` runs the services the app needs for development and testing:
 
-- **PostgreSQL 19** on `localhost:5432` (user and password `carlog`). On first start it creates four databases: `carlog` for development, `carlog_test` for Vitest, `carlog_e2e` for Playwright and `carlog_shadow`, the empty shadow database Prisma needs to compare the migrations with the schema.
+- **PostgreSQL 19** on `localhost:5432` (user and password `cookbook`). On first start it creates four databases: `cookbook` for development, `cookbook_test` for Vitest, `cookbook_e2e` for Playwright and `cookbook_shadow`, the empty shadow database Prisma needs to compare the migrations with the schema.
 - **MailDev 2.2.1**: SMTP on `localhost:1025`, web UI and REST API on <http://localhost:1080>. Every email the app sends lands here.
 
 First run:
@@ -198,18 +194,18 @@ npm run dev                # http://localhost:3000
 Tests need the Compose services running:
 
 ```sh
-npm test                   # Vitest against carlog_test; migrates it first and empties every table before each test
+npm test                   # Vitest against cookbook_test; migrates it first and empties every table before each test
 npx playwright install chromium   # once
-npm run test:e2e           # builds the app, starts it on port 3100 against carlog_e2e and MailDev, runs Playwright
+npm run test:e2e           # builds the app, starts it on port 3100 against cookbook_e2e and MailDev, runs Playwright
 ```
 
 `npm run test:e2e` builds into `.output`, the same folder `npm start` serves, so it replaces any build you made before. Run `npm run build` again before `npm start` if you need your own build. With `CI` set, it skips the build and tests the existing `.output`, so a pipeline runs `npm run build` once, then tests and ships that same build.
 
 Override the test databases with `TEST_DATABASE_URL` and `E2E_DATABASE_URL`, and MailDev with `MAILDEV_URL`. In Playwright tests, read emails with the helpers in `e2e/maildev.ts`.
 
-The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`. You don't need to for `carlog_shadow`: on an older volume, `db:migration`, `db:check` and `db:migrate` create it the first time they run.
+The databases are created only when the `postgres-data` volume is new. To start from scratch, run `docker compose down -v`. You don't need to for `cookbook_shadow`: on an older volume, `db:migration`, `db:check` and `db:migrate` create it the first time they run.
 
-After changing `prisma/schema.prisma`, run `npm run db:migration -- <change>` to create a migration, where `<change>` is snake_case (for example `vehicle_picture`). It asks nothing, so agents can run it too. It writes Prisma's SQL to `prisma/migrations/<timestamp>_<change>/migration.sql`, refuses when the schema has nothing to migrate, and then applies the migration to the development database with `prisma migrate deploy` (with no `DATABASE_URL` it prints `npm run db:deploy` as the next step instead). Edit the SQL before committing when the change needs data moved, then check with `npm run db:check` that the migrations still build the schema. `npm run db:migrate -- --name <change>` (`prisma migrate dev`) still works, but only in an interactive terminal. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`. Every date and time, system timestamps included, is `DateTime @db.Timestamp(0)` with no default, holding wall-clock time (ADR-0001); convert values with `toDbDateTime`/`fromDbDateTime` from `src/date-time.server.ts`.
+After changing `prisma/schema.prisma`, run `npm run db:migration -- <change>` to create a migration, where `<change>` is snake_case (for example `recipe_picture`). It asks nothing, so agents can run it too. It writes Prisma's SQL to `prisma/migrations/<timestamp>_<change>/migration.sql`, refuses when the schema has nothing to migrate, and then applies the migration to the development database with `prisma migrate deploy` (with no `DATABASE_URL` it prints `npm run db:deploy` as the next step instead). Edit the SQL before committing when the change needs data moved, then check with `npm run db:check` that the migrations still build the schema. `npm run db:migrate -- --name <change>` (`prisma migrate dev`) still works, but only in an interactive terminal. Every primary key uses `@default(dbgenerated("uuidv7()")) @db.Uuid`. Every date and time, system timestamps included, is `DateTime @db.Timestamp(0)` with no default, holding wall-clock time (ADR-0001); convert values with `toDbDateTime`/`fromDbDateTime` from `src/date-time.server.ts`.
 
 ### CI/CD Pipeline
 
@@ -222,10 +218,10 @@ One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its o
 3. **Format check:** `npm run prettier` over the whole repository.
 4. **Typecheck:** `npm run typecheck`.
 5. **Start services:** `npm run services:up` starts PostgreSQL and MailDev from `compose.yaml`, the same services used locally.
-6. **Migrations check:** `npm run db:check` replays `prisma/migrations` into `carlog_shadow` and fails when the result differs from `prisma/schema.prisma`, printing the SQL that is missing. It compares structure only, not data migrations.
-7. **Unit tests:** `npm test` (Vitest against `carlog_test`).
+6. **Migrations check:** `npm run db:check` replays `prisma/migrations` into `cookbook_shadow` and fails when the result differs from `prisma/schema.prisma`, printing the SQL that is missing. It compares structure only, not data migrations.
+7. **Unit tests:** `npm test` (Vitest against `cookbook_test`).
 8. **Build:** `npm run build` with no `DATABASE_URL` and no `.env`, so a build that needs a database fails.
-9. **E2E:** `npm run test:e2e` (Playwright against `carlog_e2e` and MailDev). With `CI` set it serves the `.output` from the build step, so the tested build is the shipped build.
+9. **E2E:** `npm run test:e2e` (Playwright against `cookbook_e2e` and MailDev). With `CI` set it serves the `.output` from the build step, so the tested build is the shipped build.
 
 When the e2e step fails, the Playwright report and test results (traces included) are uploaded as the `playwright-report` artifact.
 
@@ -233,21 +229,21 @@ The pre-commit hook runs ESLint and Prettier on staged files only. The typecheck
 
 ### Naming conventions
 
-| Item                      | Convention                           | Short example                     |
-| ------------------------- | ------------------------------------ | --------------------------------- |
-| Files                     | Lowercase kebab-case                 | `vehicle-form.tsx`                |
-| Server-only modules       | `.server.ts` suffix                  | `vehicle.server.ts`               |
-| Type-only modules         | `.types.ts` suffix                   | `vehicle.types.ts`                |
-| Validation schemas        | `*.schema.ts`                        | `vehicle.schema.ts`               |
-| Query options             | `*.queries.ts`                       | `vehicle.queries.ts`              |
-| Error codes/helpers       | `*.errors.ts`                        | `vehicle.errors.ts`               |
-| Unit/integration tests    | `*.test.ts`                          | `vehicles.test.ts`                |
-| Browser tests             | `*.spec.ts`                          | `vehicles.spec.ts`                |
-| React components/types    | PascalCase                           | `VehicleForm`, `SessionUser`      |
-| Functions/variables       | camelCase                            | `createOwnedVehicle`, `vehicleId` |
-| Finite application values | PascalCase object; uppercase members | `ResultKind.CREATED`              |
-| Database models           | Singular PascalCase                  | `Vehicle`, `FuelRecord`           |
-| Environment variables     | UPPER_SNAKE_CASE                     | `APP_URL`                         |
-| Migrations                | Timestamp plus snake_case            | `20261114210000_data_transfer`    |
+| Item                      | Convention                           | Short example                  |
+| ------------------------- | ------------------------------------ | ------------------------------ |
+| Files                     | Lowercase kebab-case                 | `recipe-form.tsx`              |
+| Server-only modules       | `.server.ts` suffix                  | `recipe.server.ts`             |
+| Type-only modules         | `.types.ts` suffix                   | `recipe.types.ts`              |
+| Validation schemas        | `*.schema.ts`                        | `recipe.schema.ts`             |
+| Query options             | `*.queries.ts`                       | `recipe.queries.ts`            |
+| Error codes/helpers       | `*.errors.ts`                        | `recipe.errors.ts`             |
+| Unit/integration tests    | `*.test.ts`                          | `recipes.test.ts`              |
+| Browser tests             | `*.spec.ts`                          | `recipes.spec.ts`              |
+| React components/types    | PascalCase                           | `RecipeForm`, `SessionUser`    |
+| Functions/variables       | camelCase                            | `createRecipe`, `recipeId`     |
+| Finite application values | PascalCase object; uppercase members | `ResultKind.CREATED`           |
+| Database models           | Singular PascalCase                  | `Recipe`, `UnitGroup`          |
+| Environment variables     | UPPER_SNAKE_CASE                     | `APP_URL`                      |
+| Migrations                | Timestamp plus snake_case            | `20261114210000_data_transfer` |
 
-Route files follow TanStack Router conventions, for example `_authenticated` for a layout and `$vehicleId` for a parameter. Source identifiers and documentation are English; Slovak user-facing text belongs in `src/i18n/locales/sk/`. Use the generated Prisma enums for roles, statuses, and fuel types.
+Route files follow TanStack Router conventions, for example `_authenticated` for a layout and `$recipeId` for a parameter. Source identifiers and documentation are English; Slovak user-facing text belongs in `src/i18n/locales/sk/`. Use the generated Prisma enums for roles and statuses.

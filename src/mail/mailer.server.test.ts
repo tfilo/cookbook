@@ -11,7 +11,7 @@ function firstHref(html: string): string | undefined {
 
 describe('renderEmail', () => {
     it('renders the Slovak verification email, with a Slovak subject and the link as a clickable address', () => {
-        const link = 'https://car-log.example.com/register/verify?token=abc_DEF-123';
+        const link = 'https://cookbook.example.com/register/verify?token=abc_DEF-123';
 
         const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-verification', variables: { link } });
 
@@ -35,7 +35,7 @@ describe('renderEmail', () => {
 
 describe('renderEmail for an address that already belongs to a User', () => {
     it('renders the Slovak notice with a login link', () => {
-        const loginLink = 'https://car-log.example.com/login';
+        const loginLink = 'https://cookbook.example.com/login';
 
         const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-user-exists', variables: { loginLink } });
 
@@ -47,7 +47,7 @@ describe('renderEmail for an address that already belongs to a User', () => {
 
 describe('renderEmail for Approval', () => {
     it('renders the Slovak notice to Admins, naming the Pending User and linking to Používatelia', () => {
-        const usersLink = 'https://car-log.example.com/users';
+        const usersLink = 'https://cookbook.example.com/users';
 
         const rendered = renderEmail({
             to: 'jana@example.com',
@@ -62,7 +62,7 @@ describe('renderEmail for Approval', () => {
     });
 
     it('renders the Slovak "User approved" email with a login link', () => {
-        const loginLink = 'https://car-log.example.com/login';
+        const loginLink = 'https://cookbook.example.com/login';
 
         const rendered = renderEmail({
             to: 'peter@example.com',
@@ -86,7 +86,7 @@ describe('renderEmail for Approval', () => {
 
 describe('renderEmail for password reset', () => {
     it('renders the Slovak reset email, naming the User and linking to the reset page', () => {
-        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+        const link = 'https://cookbook.example.com/reset-password?token=abc_DEF-123';
 
         const rendered = renderEmail({
             to: 'jana@example.com',
@@ -103,7 +103,7 @@ describe('renderEmail for password reset', () => {
 
 describe('renderEmail for a User an Admin created', () => {
     it('renders the Slovak email, telling the person a User was created for them and linking to the page to set a password', () => {
-        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+        const link = 'https://cookbook.example.com/reset-password?token=abc_DEF-123';
 
         const rendered = renderEmail({
             to: 'peter@example.com',
@@ -124,7 +124,7 @@ describe('renderEmail for a User an Admin created', () => {
         [5, 'Odkaz platí 5 hodín'],
         [24, 'Odkaz platí 24 hodín']
     ])('states a link valid for %i hours in correct Slovak', (validHours, text) => {
-        const link = 'https://car-log.example.com/reset-password?token=abc_DEF-123';
+        const link = 'https://cookbook.example.com/reset-password?token=abc_DEF-123';
 
         const rendered = renderEmail({
             to: 'peter@example.com',
@@ -138,7 +138,7 @@ describe('renderEmail for a User an Admin created', () => {
 
 describe('renderEmail for an email change', () => {
     it('renders the Slovak verification email for the new address, naming the User and how long the link works', () => {
-        const link = 'https://car-log.example.com/verify-email?token=abc_DEF-123';
+        const link = 'https://cookbook.example.com/verify-email?token=abc_DEF-123';
 
         const rendered = renderEmail({
             to: 'jana.nova@example.com',

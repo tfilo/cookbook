@@ -1,6 +1,6 @@
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { Header, type MenuItem } from '@tfilo/tope-ui';
-import { BanknotesIcon, BeakerIcon, ChartBarIcon, HomeIcon, TruckIcon, UsersIcon } from '@heroicons/react/16/solid';
+import { BookOpenIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { authErrorKey } from '../auth/auth-error-key';
@@ -14,8 +14,6 @@ export function AppHeader() {
     const router = useRouter();
     const user = useRouteContext({ from: '__root__', select: (context) => context.user });
     const pathname = useRouterState({ select: (state) => state.location.pathname });
-    // The selected Vehicle, kept when moving between the pages that share it.
-    const vehicleId = useRouterState({ select: (state) => state.location.search.vehicleId });
 
     if (!user) {
         return null;
@@ -23,34 +21,10 @@ export function AppHeader() {
 
     const menu: MenuItem[] = [
         {
-            label: t('navigation.dashboard'),
-            icon: HomeIcon,
+            label: t('navigation.recipes'),
+            icon: BookOpenIcon,
             active: pathname === '/',
             onClick: () => router.navigate({ to: '/' })
-        },
-        {
-            label: t('navigation.refuelings'),
-            icon: BeakerIcon,
-            active: pathname.startsWith('/refuelings'),
-            onClick: () => router.navigate({ to: '/refuelings', search: { vehicleId } })
-        },
-        {
-            label: t('navigation.expenses'),
-            icon: BanknotesIcon,
-            active: pathname.startsWith('/expenses'),
-            onClick: () => router.navigate({ to: '/expenses', search: { vehicleId } })
-        },
-        {
-            label: t('navigation.statistics'),
-            icon: ChartBarIcon,
-            active: pathname.startsWith('/statistics'),
-            onClick: () => router.navigate({ to: '/statistics', search: { vehicleId } })
-        },
-        {
-            label: t('navigation.vehicles'),
-            icon: TruckIcon,
-            active: pathname.startsWith('/vehicles'),
-            onClick: () => router.navigate({ to: '/vehicles' })
         },
         // Admin only; the page and its server functions refuse everyone else too.
         ...(user.role === Role.ADMIN

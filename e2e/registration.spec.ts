@@ -37,8 +37,9 @@ test('the first person registers, verifies the email, logs in as Admin and logs 
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
 
-    await expect(page.getByTestId('dashboard_title')).toHaveText('Nástenka');
-    await expect(page.getByTestId('header_menu_item_0')).toHaveAccessibleName('Nástenka');
+    await expect(page.getByTestId('recipes_title')).toHaveText('Recepty');
+    await expect(page.getByTestId('header_menu_item_0')).toHaveAccessibleName('Recepty');
+    await expect(page.getByTestId('recipes-empty')).toHaveText('Zatiaľ tu nie sú žiadne recepty.');
     const cookies = await page.context().cookies();
     expect(cookies.find((cookie) => cookie.name === 'session')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax' });
 
@@ -46,7 +47,7 @@ test('the first person registers, verifies the email, logs in as Admin and logs 
     await expect(page.getByTestId('login_title')).toHaveText('Prihlásenie');
     await expect(page.getByTestId('header_logout')).toHaveCount(0);
 
-    // The session is gone, so the dashboard sends the visitor back to login.
+    // The session is gone, so Recepty sends the visitor back to login.
     await page.goto('/');
     await expect(page.getByTestId('login_title')).toBeVisible();
 });

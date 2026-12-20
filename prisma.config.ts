@@ -16,7 +16,7 @@ export default defineConfig({
         // (run by build, dev, typecheck and the Vitest global setup) loads this config but needs no database.
         url: process.env.DATABASE_URL,
         // The empty database that `prisma migrate diff --from-migrations` replays the migrations into
-        // (`carlog_shadow` from compose.yaml). Prisma empties it on every run, so it must never be a real database.
-        shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? 'postgresql://carlog:carlog@localhost:5432/carlog_shadow'
+        // (`cookbook_shadow` from compose.yaml). Prisma empties it on every run, so it must never be a real database.
+        shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? 'postgresql://cookbook:cookbook@localhost:5432/cookbook_shadow'
     }
 });

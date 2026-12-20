@@ -10,32 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
-import { Route as BackupExportRouteImport } from './routes/backup-export'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
-import { Route as AuthenticatedRefuelingsRouteImport } from './routes/_authenticated/refuelings'
-import { Route as AuthenticatedStatisticsRouteImport } from './routes/_authenticated/statistics'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as RegisterVerifyRouteImport } from './routes/register/verify'
-import { Route as VehiclePicturesPictureIdRouteImport } from './routes/vehicle-pictures/$pictureId'
-import { Route as AuthenticatedVehiclesIndexRouteImport } from './routes/_authenticated/vehicles/index'
-import { Route as AuthenticatedVehiclesVehicleIdRouteImport } from './routes/_authenticated/vehicles/$vehicleId'
-import { Route as AuthenticatedVehiclesNewRouteImport } from './routes/_authenticated/vehicles/new'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BackupExportRoute = BackupExportRouteImport.update({
-  id: '/backup-export',
-  path: '/backup-export',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -68,24 +55,9 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
-  id: '/expenses',
-  path: '/expenses',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedRefuelingsRoute = AuthenticatedRefuelingsRouteImport.update({
-  id: '/refuelings',
-  path: '/refuelings',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedStatisticsRoute = AuthenticatedStatisticsRouteImport.update({
-  id: '/statistics',
-  path: '/statistics',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
@@ -103,167 +75,93 @@ const RegisterVerifyRoute = RegisterVerifyRouteImport.update({
   path: '/register/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VehiclePicturesPictureIdRoute =
-  VehiclePicturesPictureIdRouteImport.update({
-    id: '/vehicle-pictures/$pictureId',
-    path: '/vehicle-pictures/$pictureId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthenticatedVehiclesIndexRoute =
-  AuthenticatedVehiclesIndexRouteImport.update({
-    id: '/vehicles/',
-    path: '/vehicles/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedVehiclesVehicleIdRoute =
-  AuthenticatedVehiclesVehicleIdRouteImport.update({
-    id: '/vehicles/$vehicleId',
-    path: '/vehicles/$vehicleId',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedVehiclesNewRoute =
-  AuthenticatedVehiclesNewRouteImport.update({
-    id: '/vehicles/new',
-    path: '/vehicles/new',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
-  '/backup-export': typeof BackupExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
-  '/expenses': typeof AuthenticatedExpensesRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/refuelings': typeof AuthenticatedRefuelingsRoute
-  '/statistics': typeof AuthenticatedStatisticsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
-  '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
   '/register/': typeof RegisterIndexRoute
-  '/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
-  '/vehicles/new': typeof AuthenticatedVehiclesNewRoute
-  '/vehicles/': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRoutesByTo {
-  '/backup-export': typeof BackupExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
-  '/expenses': typeof AuthenticatedExpensesRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/refuelings': typeof AuthenticatedRefuelingsRoute
-  '/statistics': typeof AuthenticatedStatisticsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
-  '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
   '/': typeof AuthenticatedIndexRoute
   '/register': typeof RegisterIndexRoute
-  '/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
-  '/vehicles/new': typeof AuthenticatedVehiclesNewRoute
-  '/vehicles': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
-  '/backup-export': typeof BackupExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
-  '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
-  '/_authenticated/refuelings': typeof AuthenticatedRefuelingsRoute
-  '/_authenticated/statistics': typeof AuthenticatedStatisticsRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
-  '/vehicle-pictures/$pictureId': typeof VehiclePicturesPictureIdRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/register/': typeof RegisterIndexRoute
-  '/_authenticated/vehicles/$vehicleId': typeof AuthenticatedVehiclesVehicleIdRoute
-  '/_authenticated/vehicles/new': typeof AuthenticatedVehiclesNewRoute
-  '/_authenticated/vehicles/': typeof AuthenticatedVehiclesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/backup-export'
     | '/forgot-password'
     | '/health'
     | '/login'
     | '/reset-password'
     | '/verify-email'
-    | '/expenses'
     | '/profile'
-    | '/refuelings'
-    | '/statistics'
     | '/users'
     | '/register/verify'
-    | '/vehicle-pictures/$pictureId'
     | '/register/'
-    | '/vehicles/$vehicleId'
-    | '/vehicles/new'
-    | '/vehicles/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/backup-export'
     | '/forgot-password'
     | '/health'
     | '/login'
     | '/reset-password'
     | '/verify-email'
-    | '/expenses'
     | '/profile'
-    | '/refuelings'
-    | '/statistics'
     | '/users'
     | '/register/verify'
-    | '/vehicle-pictures/$pictureId'
     | '/'
     | '/register'
-    | '/vehicles/$vehicleId'
-    | '/vehicles/new'
-    | '/vehicles'
   id:
     | '__root__'
     | '/_authenticated'
-    | '/backup-export'
     | '/forgot-password'
     | '/health'
     | '/login'
     | '/reset-password'
     | '/verify-email'
-    | '/_authenticated/expenses'
     | '/_authenticated/profile'
-    | '/_authenticated/refuelings'
-    | '/_authenticated/statistics'
     | '/_authenticated/users'
     | '/register/verify'
-    | '/vehicle-pictures/$pictureId'
     | '/_authenticated/'
     | '/register/'
-    | '/_authenticated/vehicles/$vehicleId'
-    | '/_authenticated/vehicles/new'
-    | '/_authenticated/vehicles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
-  BackupExportRoute: typeof BackupExportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthRoute: typeof HealthRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   RegisterVerifyRoute: typeof RegisterVerifyRoute
-  VehiclePicturesPictureIdRoute: typeof VehiclePicturesPictureIdRoute
   RegisterIndexRoute: typeof RegisterIndexRoute
 }
 
@@ -274,13 +172,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/backup-export': {
-      id: '/backup-export'
-      path: '/backup-export'
-      fullPath: '/backup-export'
-      preLoaderRoute: typeof BackupExportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -325,32 +216,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/expenses': {
-      id: '/_authenticated/expenses'
-      path: '/expenses'
-      fullPath: '/expenses'
-      preLoaderRoute: typeof AuthenticatedExpensesRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/refuelings': {
-      id: '/_authenticated/refuelings'
-      path: '/refuelings'
-      fullPath: '/refuelings'
-      preLoaderRoute: typeof AuthenticatedRefuelingsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/statistics': {
-      id: '/_authenticated/statistics'
-      path: '/statistics'
-      fullPath: '/statistics'
-      preLoaderRoute: typeof AuthenticatedStatisticsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/users': {
@@ -374,59 +244,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vehicle-pictures/$pictureId': {
-      id: '/vehicle-pictures/$pictureId'
-      path: '/vehicle-pictures/$pictureId'
-      fullPath: '/vehicle-pictures/$pictureId'
-      preLoaderRoute: typeof VehiclePicturesPictureIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/vehicles/': {
-      id: '/_authenticated/vehicles/'
-      path: '/vehicles'
-      fullPath: '/vehicles/'
-      preLoaderRoute: typeof AuthenticatedVehiclesIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/vehicles/$vehicleId': {
-      id: '/_authenticated/vehicles/$vehicleId'
-      path: '/vehicles/$vehicleId'
-      fullPath: '/vehicles/$vehicleId'
-      preLoaderRoute: typeof AuthenticatedVehiclesVehicleIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/vehicles/new': {
-      id: '/_authenticated/vehicles/new'
-      path: '/vehicles/new'
-      fullPath: '/vehicles/new'
-      preLoaderRoute: typeof AuthenticatedVehiclesNewRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
   }
 }
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
-  AuthenticatedRefuelingsRoute: typeof AuthenticatedRefuelingsRoute
-  AuthenticatedStatisticsRoute: typeof AuthenticatedStatisticsRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
-  AuthenticatedVehiclesVehicleIdRoute: typeof AuthenticatedVehiclesVehicleIdRoute
-  AuthenticatedVehiclesNewRoute: typeof AuthenticatedVehiclesNewRoute
-  AuthenticatedVehiclesIndexRoute: typeof AuthenticatedVehiclesIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
-  AuthenticatedRefuelingsRoute: AuthenticatedRefuelingsRoute,
-  AuthenticatedStatisticsRoute: AuthenticatedStatisticsRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
-  AuthenticatedVehiclesVehicleIdRoute: AuthenticatedVehiclesVehicleIdRoute,
-  AuthenticatedVehiclesNewRoute: AuthenticatedVehiclesNewRoute,
-  AuthenticatedVehiclesIndexRoute: AuthenticatedVehiclesIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -435,14 +265,12 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
-  BackupExportRoute: BackupExportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthRoute: HealthRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   RegisterVerifyRoute: RegisterVerifyRoute,
-  VehiclePicturesPictureIdRoute: VehiclePicturesPictureIdRoute,
   RegisterIndexRoute: RegisterIndexRoute,
 }
 export const routeTree = rootRouteImport

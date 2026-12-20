@@ -6,20 +6,20 @@ import { UNEXPECTED } from './run-action';
 
 vi.mock('./components/toast', () => ({ showToast: vi.fn() }));
 
-type Code = 'TOO_LOW' | 'DUPLICATE' | 'FUEL_GONE' | 'NOT_FOUND' | typeof UNEXPECTED;
+type Code = 'QUANTITY_REQUIRED' | 'UNIT_GONE' | 'CATEGORY_GONE' | 'NOT_FOUND' | typeof UNEXPECTED;
 
-const fieldOfError = { TOO_LOW: 'odometer', DUPLICATE: 'dateTime', FUEL_GONE: 'fuel' } as const;
+const fieldOfError = { QUANTITY_REQUIRED: 'quantity', UNIT_GONE: 'unit', CATEGORY_GONE: 'category' } as const;
 
 /**
- * A form like the Refueling one, whose `fuel` field is not on screen. The server answers each submit with the next of
+ * A form like the Ingredient one would be, whose `category` field is not on screen. The server answers each submit with the next of
  * `answers`: a code it refuses with, or `null` when it accepts.
  */
 function openForm(...answers: (Code | null)[]) {
     const server = vi.fn<(values: unknown) => Code | null>(() => answers.shift() ?? null);
     const form = new FormApi({
-        defaultValues: { odometer: '100', dateTime: '2026-03-01T10:00', fuel: 'PETROL' },
+        defaultValues: { quantity: '', unit: 'kg', category: 'soups' },
         validators: {
-            onChange: ({ value }) => (value.dateTime === '' ? { fields: { dateTime: 'required' } } : undefined)
+            onChange: ({ value }) => (value.unit === '' ? { fields: { unit: 'required' } } : undefined)
         },
         onSubmit: ({ value, formApi }) => {
             const error = server(value);
@@ -34,11 +34,11 @@ function openForm(...answers: (Code | null)[]) {
         }
     });
     form.mount();
-    const odometer = new FieldApi({ form, name: 'odometer' });
-    const dateTime = new FieldApi({ form, name: 'dateTime' });
-    odometer.mount();
-    dateTime.mount();
-    return { form, odometer, dateTime, server };
+    const quantity = new FieldApi({ form, name: 'quantity' });
+    const unit = new FieldApi({ form, name: 'unit' });
+    quantity.mount();
+    unit.mount();
+    return { form, quantity, unit, server };
 }
 
 describe('placeRefusal', () => {
@@ -47,86 +47,86 @@ describe('placeRefusal', () => {
     });
 
     it('shows a refusal under its field and blocks submitting the same values again', async () => {
-        const { form, odometer, dateTime, server } = openForm('TOO_LOW');
+        const { form, quantity, unit, server } = openForm('QUANTITY_REQUIRED');
 
         await form.handleSubmit();
-        expect(odometer.state.meta.errors).toEqual(['message of TOO_LOW']);
-        expect(dateTime.state.meta.errors).toEqual([]);
+        expect(quantity.state.meta.errors).toEqual(['message of QUANTITY_REQUIRED']);
+        expect(unit.state.meta.errors).toEqual([]);
         expect(showToast).not.toHaveBeenCalled();
 
         await form.handleSubmit();
         expect(server).toHaveBeenCalledTimes(1);
-        expect(odometer.state.meta.errors).toEqual(['message of TOO_LOW']);
+        expect(quantity.state.meta.errors).toEqual(['message of QUANTITY_REQUIRED']);
     });
 
     it('clears the refusal when another field changes, so the form can be submitted again', async () => {
-        const { form, odometer, dateTime, server } = openForm('TOO_LOW');
+        const { form, quantity, unit, server } = openForm('QUANTITY_REQUIRED');
         await form.handleSubmit();
 
-        dateTime.handleChange('2026-02-01T10:00');
-        expect(odometer.state.meta.errors).toEqual([]);
+        unit.handleChange('pinch');
+        expect(quantity.state.meta.errors).toEqual([]);
 
         await form.handleSubmit();
         expect(server).toHaveBeenCalledTimes(2);
     });
 
     it('clears the refusal when its own field changes', async () => {
-        const { form, odometer, server } = openForm('TOO_LOW');
+        const { form, quantity, server } = openForm('QUANTITY_REQUIRED');
         await form.handleSubmit();
 
-        odometer.handleChange('200');
-        expect(odometer.state.meta.errors).toEqual([]);
+        quantity.handleChange('250');
+        expect(quantity.state.meta.errors).toEqual([]);
 
         await form.handleSubmit();
         expect(server).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the refusal when the User only moves between fields', async () => {
-        const { form, odometer, dateTime, server } = openForm('TOO_LOW');
+        const { form, quantity, unit, server } = openForm('QUANTITY_REQUIRED');
         await form.handleSubmit();
 
-        odometer.handleBlur();
-        dateTime.handleBlur();
-        expect(odometer.state.meta.errors).toEqual(['message of TOO_LOW']);
+        quantity.handleBlur();
+        unit.handleBlur();
+        expect(quantity.state.meta.errors).toEqual(['message of QUANTITY_REQUIRED']);
 
         await form.handleSubmit();
         expect(server).toHaveBeenCalledTimes(1);
 
-        dateTime.handleChange('2026-02-01T10:00');
-        expect(odometer.state.meta.errors).toEqual([]);
+        unit.handleChange('pinch');
+        expect(quantity.state.meta.errors).toEqual([]);
     });
 
     it('shows a second refusal after a fix, which can be fixed as well', async () => {
-        const { form, odometer, dateTime, server } = openForm('TOO_LOW', 'DUPLICATE');
+        const { form, quantity, unit, server } = openForm('QUANTITY_REQUIRED', 'UNIT_GONE');
         await form.handleSubmit();
-        dateTime.handleChange('2026-02-01T10:00');
+        unit.handleChange('pinch');
 
         await form.handleSubmit();
-        expect(odometer.state.meta.errors).toEqual([]);
-        expect(dateTime.state.meta.errors).toEqual(['message of DUPLICATE']);
+        expect(quantity.state.meta.errors).toEqual([]);
+        expect(unit.state.meta.errors).toEqual(['message of UNIT_GONE']);
 
-        odometer.handleChange('200');
-        expect(dateTime.state.meta.errors).toEqual([]);
+        quantity.handleChange('250');
+        expect(unit.state.meta.errors).toEqual([]);
         await form.handleSubmit();
         expect(server).toHaveBeenCalledTimes(3);
     });
 
     it("keeps another field's validation error when it clears the refusal", async () => {
-        const { form, odometer, dateTime } = openForm('TOO_LOW');
+        const { form, quantity, unit } = openForm('QUANTITY_REQUIRED');
         await form.handleSubmit();
 
-        dateTime.handleChange('');
-        expect(odometer.state.meta.errors).toEqual([]);
-        expect(dateTime.state.meta.errors).toEqual(['required']);
+        unit.handleChange('');
+        expect(quantity.state.meta.errors).toEqual([]);
+        expect(unit.state.meta.errors).toEqual(['required']);
 
-        odometer.handleChange('200');
-        expect(dateTime.state.meta.errors).toEqual(['required']);
+        quantity.handleChange('250');
+        expect(unit.state.meta.errors).toEqual(['required']);
     });
 
     it.each([
         ['a refusal about no field', 'NOT_FOUND'],
         ['an unexpected failure', UNEXPECTED],
-        ['a refusal about a field that is not on screen', 'FUEL_GONE']
+        ['a refusal about a field that is not on screen', 'CATEGORY_GONE']
     ] as const)('shows %s in a toast and lets the User submit again', async (_, error) => {
         const { form, server } = openForm(error);
 
@@ -141,9 +141,9 @@ describe('placeRefusal', () => {
     });
 
     it('shows a refusal in a toast once its field has left the screen', async () => {
-        const { form, server } = openForm('FUEL_GONE');
-        const unmountFuel = new FieldApi({ form, name: 'fuel' }).mount();
-        unmountFuel();
+        const { form, server } = openForm('CATEGORY_GONE');
+        const unmountCategory = new FieldApi({ form, name: 'category' }).mount();
+        unmountCategory();
 
         await form.handleSubmit();
         expect(showToast).toHaveBeenCalledOnce();
@@ -157,9 +157,9 @@ describe('placeRefusal', () => {
         const refuse = () =>
             placeRefusal(
                 form,
-                // @ts-expect-error -- 'odometr' is a typo; the typecheck fails if it is ever accepted.
-                { TOO_LOW: 'odometr' },
-                { error: 'TOO_LOW', message: '' },
+                // @ts-expect-error -- 'množstvo' is a typo; the typecheck fails if it is ever accepted.
+                { QUANTITY_REQUIRED: 'množstvo' },
+                { error: 'QUANTITY_REQUIRED', message: '' },
                 { testId: 'test-error' }
             );
         expect(refuse).not.toThrow();

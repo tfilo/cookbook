@@ -15,3 +15,7 @@ The five default roles, each label named after its role (`needs-triage`, `needs-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Coding standards and code review
+
+Read `CODING_STANDARDS.md` at the repo root before writing code, and follow it. That includes the user interface rules, such as the pinned Table actions column and icon-only action buttons. When reviewing a change, apply the same rules.

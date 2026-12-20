@@ -15,8 +15,8 @@ describe('translated', () => {
     });
 
     it('puts the values into the message', () => {
-        const schema = z.string().min(1, { error: translated('import.validation.unknownFields', { fields: 'farba, rok' }) });
+        const schema = z.string().min(1, { error: translated('users.deleted', { username: 'jana' }) });
 
-        expect(messagesOf(schema, '')).toEqual(['Neznáme polia: farba, rok.']);
+        expect(messagesOf(schema, '')).toEqual(['Používateľ jana bol natrvalo odstránený spolu so všetkými svojimi údajmi.']);
     });
 });

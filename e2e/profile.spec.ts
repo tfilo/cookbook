@@ -47,5 +47,5 @@ test('a User changes their username, email and password on the Profile page', as
     await page.getByTestId('login-identifier').fill(NEW_EMAIL);
     await page.getByTestId('login-password').fill(NEW_PASSWORD);
     await page.getByTestId('login-submit').click();
-    await expect(page.getByTestId('dashboard_title')).toHaveText('Nástenka');
+    await expect(page.getByTestId('recipes_title')).toHaveText('Recepty');
 });

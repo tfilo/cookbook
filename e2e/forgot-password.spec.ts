@@ -38,5 +38,5 @@ test('a User who forgot their password requests a link, sets a new password and 
     await page.getByTestId('login-password').fill(NEW_PASSWORD);
     await page.getByTestId('login-submit').click();
 
-    await expect(page.getByTestId('dashboard_title')).toHaveText('Nástenka');
+    await expect(page.getByTestId('recipes_title')).toHaveText('Recepty');
 });
