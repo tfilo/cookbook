@@ -157,8 +157,8 @@ describe('placeRefusal', () => {
         const refuse = () =>
             placeRefusal(
                 form,
-                // @ts-expect-error -- 'množstvo' is a typo; the typecheck fails if it is ever accepted.
-                { QUANTITY_REQUIRED: 'množstvo' },
+                // @ts-expect-error -- 'quantty' is a typo; the typecheck fails if it is ever accepted.
+                { QUANTITY_REQUIRED: 'quantty' },
                 { error: 'QUANTITY_REQUIRED', message: '' },
                 { testId: 'test-error' }
             );

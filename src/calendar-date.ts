@@ -13,7 +13,7 @@ function daysInMonth(year: number, month: number): number {
 }
 
 /** Whether `value` is a real date `YYYY-MM-DD` between 1900 and 2100, so not February 30 or month 13. */
-export function isCalendarDate(value: string): boolean {
+function isCalendarDate(value: string): boolean {
     const match = CALENDAR_DATE.exec(value);
     if (!match) {
         return false;
@@ -28,7 +28,7 @@ const WALL_CLOCK_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
  * Whether `value` is a real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`, as the `dateTime` mode of `DateTimeInput`
  * stores it: a calendar date as `isCalendarDate` checks it, and a time from 00:00:00 to 23:59:59 (ADR-0001).
  */
-export function isWallClockDateTime(value: string): boolean {
+function isWallClockDateTime(value: string): boolean {
     const match = WALL_CLOCK_DATE_TIME.exec(value);
     if (!match) {
         return false;
@@ -51,15 +51,6 @@ function splitDateTime(value: string): { year: number; month: number; day: numbe
 function joinDateTime(year: number, month: number, day: number, time: string): string {
     const pad = (part: number, length: number) => String(part).padStart(length, '0');
     return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}T${time}`;
-}
-
-/** The wall-clock date and time `months` later, on the last day of the month when it is shorter: 31.1. + 1 month is 28.2. */
-export function addMonths(value: string, months: number): string {
-    const { year, month, day, time } = splitDateTime(value);
-    const monthIndex = year * 12 + (month - 1) + months;
-    const newYear = Math.floor(monthIndex / 12);
-    const newMonth = (monthIndex % 12) + 1;
-    return joinDateTime(newYear, newMonth, Math.min(day, daysInMonth(newYear, newMonth)), time);
 }
 
 /** Days since 1.1.1970 of a date in the proleptic Gregorian calendar (Howard Hinnant's `days_from_civil`). */
@@ -92,13 +83,6 @@ export function addDays(value: string, days: number): string {
     const { year, month, day, time } = splitDateTime(value);
     const date = fromDayNumber(dayNumber(year, month, day) + days);
     return joinDateTime(date.year, date.month, date.day, time);
-}
-
-/** How many calendar days `to` falls after `from`, negative when before; the time of day is ignored (ADR-0001). */
-export function daysBetween(from: string, to: string): number {
-    const start = splitDateTime(from);
-    const end = splitDateTime(to);
-    return dayNumber(end.year, end.month, end.day) - dayNumber(start.year, start.month, start.day);
 }
 
 /** The wall-clock date and time `hours` later, or earlier when `hours` is negative. Daylight saving is ignored (ADR-0001). */

@@ -235,8 +235,8 @@ export async function changeUserRole(actor: SessionUser, userId: string, role: R
 }
 
 /**
- * Permanently deletes a Disabled User and, through the database's cascading deletes, their sessions and links. The Admin confirms by typing the User's username exactly. An Active User must be disabled first, and a Pending one
- * is rejected instead.
+ * Permanently deletes a Disabled User and, through the database's cascading deletes, their sessions and links.
+ * The Admin confirms by typing the User's username exactly. An Active User must be disabled first, and a Pending one is rejected instead.
  */
 export async function deleteUser(actor: SessionUser, userId: string, confirmationUsername: string): Promise<void> {
     assertAdmin(actor);

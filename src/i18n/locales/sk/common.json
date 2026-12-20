@@ -151,7 +151,7 @@
             "USER": "Používateľ {{username}} už nie je správca."
         },
         "delete": "Odstrániť",
-        "deleted": "Používateľ {{username}} bol natrvalo odstránený spolu so všetkými svojimi údajmi.",
+        "deleted": "Používateľ {{username}} bol natrvalo odstránený.",
         "deleteModal": {
             "title": "Natrvalo odstrániť používateľa",
             "body": "Používateľ {{username}} bude natrvalo odstránený. Túto akciu nie je možné vrátiť.",
