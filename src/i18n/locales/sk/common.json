@@ -1,0 +1,251 @@
+{
+    "appName": "Kuchárska kniha",
+    "toast": {
+        "region": "Upozornenia (Alt+T)",
+        "close": "Zavrieť"
+    },
+    "navigation": {
+        "recipes": "Recepty",
+        "users": "Používatelia"
+    },
+    "recipes": {
+        "title": "Recepty",
+        "empty": "Zatiaľ tu nie sú žiadne recepty."
+    },
+    "validation": {
+        "required": "Toto pole je povinné.",
+        "email": {
+            "invalid": "Zadajte platnú e-mailovú adresu.",
+            "tooLong": "E-mailová adresa môže mať najviac 254 znakov."
+        },
+        "username": {
+            "length": "Používateľské meno musí mať 3 až 32 znakov.",
+            "characters": "Používateľské meno môže obsahovať iba malé písmená a-z, číslice a znaky . _ -",
+            "tooLong": "Používateľské meno môže mať najviac 32 znakov."
+        },
+        "userId": {
+            "invalid": "Neplatný identifikátor používateľa."
+        },
+        "role": {
+            "invalid": "Vyberte rolu Používateľ alebo Správca."
+        },
+        "password": {
+            "tooShort": "Heslo musí mať aspoň 12 znakov.",
+            "tooLong": "Heslo môže mať najviac 128 znakov.",
+            "characters": "Heslo môže obsahovať iba písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "lowercase": "Heslo musí obsahovať aspoň jedno malé písmeno.",
+            "uppercase": "Heslo musí obsahovať aspoň jedno veľké písmeno.",
+            "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
+            "mismatch": "Heslá sa nezhodujú."
+        }
+    },
+    "auth": {
+        "login": {
+            "title": "Prihlásenie",
+            "identifier": "Používateľské meno alebo e-mail",
+            "password": "Heslo",
+            "submit": "Prihlásiť sa",
+            "register": "Nemáte účet? Zaregistrujte sa",
+            "forgotPassword": "Zabudnuté heslo"
+        },
+        "register": {
+            "title": "Registrácia",
+            "email": "E-mail",
+            "submit": "Poslať overovací odkaz",
+            "emailSent": "Na adresu {{email}} sme poslali odkaz na overenie. Odkaz platí 24 hodín a dá sa použiť iba raz.",
+            "backToLogin": "Späť na prihlásenie"
+        },
+        "verify": {
+            "title": "Dokončenie registrácie",
+            "intro": "E-mailová adresa {{email}} je overená. Zvoľte si používateľské meno a heslo.",
+            "username": "Používateľské meno",
+            "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
+            "password": "Heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Heslo znova",
+            "submit": "Vytvoriť účet",
+            "created": "Účet bol vytvorený. Teraz sa môžete prihlásiť.",
+            "createdPending": "Účet bol vytvorený. Prihlásiť sa môžete, keď ho schváli správca."
+        },
+        "showPassword": "Zobraziť heslo",
+        "hidePassword": "Skryť heslo",
+        "errors": {
+            "REGISTRATION_DISABLED": "Registrácia je vypnutá.",
+            "TOKEN_INVALID": "Overovací odkaz je neplatný. Zaregistrujte sa znova.",
+            "TOKEN_EXPIRED": "Platnosť overovacieho odkazu vypršala. Zaregistrujte sa znova.",
+            "TOKEN_USED": "Overovací odkaz už bol použitý.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "K tejto e-mailovej adrese už existuje účet.",
+            "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
+            "USER_PENDING": "Váš účet ešte čaká na schválenie správcom.",
+            "USER_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
+            "RESET_TOKEN_INVALID": "Odkaz na nastavenie hesla je neplatný. Požiadajte o nový.",
+            "RESET_TOKEN_EXPIRED": "Platnosť odkazu na nastavenie hesla vypršala. Požiadajte o nový.",
+            "RESET_TOKEN_USED": "Odkaz na nastavenie hesla už bol použitý.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "forgotPassword": {
+            "title": "Zabudnuté heslo",
+            "intro": "Zadajte svoje používateľské meno alebo e-mail. Pošleme vám odkaz na nastavenie nového hesla.",
+            "identifier": "Používateľské meno alebo e-mail",
+            "submit": "Poslať odkaz",
+            "sent": "Ak k zadaným údajom existuje účet, poslali sme na jeho e-mailovú adresu odkaz na nastavenie nového hesla. Odkaz platí 1 hodinu a dá sa použiť iba raz.",
+            "backToLogin": "Späť na prihlásenie"
+        },
+        "resetPassword": {
+            "title": "Nastavenie nového hesla",
+            "intro": "Zvoľte nové heslo pre účet {{username}}.",
+            "password": "Nové heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Nové heslo znova",
+            "submit": "Nastaviť heslo",
+            "done": "Nové heslo je nastavené. Všetky prihlásenia k účtu boli ukončené, prihláste sa znova.",
+            "requestNew": "Požiadať o nový odkaz"
+        }
+    },
+    "users": {
+        "title": "Používatelia",
+        "columns": {
+            "username": "Používateľské meno",
+            "email": "E-mail",
+            "role": "Rola",
+            "state": "Stav",
+            "actions": "Akcie"
+        },
+        "role": {
+            "USER": "Používateľ",
+            "ADMIN": "Správca"
+        },
+        "state": {
+            "PENDING": "Čaká na schválenie",
+            "ACTIVE": "Aktívny",
+            "DISABLED": "Deaktivovaný"
+        },
+        "approve": "Schváliť",
+        "reject": "Zamietnuť",
+        "approved": "Účet {{username}} bol schválený.",
+        "rejected": "Účet {{username}} bol zamietnutý a odstránený.",
+        "approvedNotNotified": "Účet {{username}} bol schválený, ale e-mail o schválení sa nepodarilo odoslať. Dajte to používateľovi vedieť inak, napríklad na adresu {{email}}.",
+        "rejectedNotNotified": "Účet {{username}} bol zamietnutý a odstránený, ale e-mail o zamietnutí sa nepodarilo odoslať. Dajte to používateľovi vedieť inak, napríklad na adresu {{email}}.",
+        "rejectModal": {
+            "title": "Zamietnuť účet",
+            "body": "Účet {{username}} bude odstránený a používateľ dostane e-mail o zamietnutí. Túto akciu nie je možné vrátiť.",
+            "confirm": "Zamietnuť"
+        },
+        "create": "Pridať používateľa",
+        "created": "Používateľ {{username}} bol vytvorený a dostal e-mail s odkazom na nastavenie hesla.",
+        "createdNotNotified": "Používateľ {{username}} bol vytvorený, ale e-mail s odkazom na nastavenie hesla sa nepodarilo odoslať. Používateľ si môže heslo nastaviť cez „Zabudnuté heslo“ s adresou {{email}}.",
+        "createModal": {
+            "title": "Pridať používateľa",
+            "intro": "Používateľ bude hneď aktívny a dostane e-mail s odkazom, cez ktorý si sám nastaví heslo.",
+            "confirm": "Pridať"
+        },
+        "disable": "Deaktivovať",
+        "disabled": "Používateľ {{username}} bol deaktivovaný a odhlásený.",
+        "enable": "Aktivovať",
+        "enabled": "Používateľ {{username}} bol znova aktivovaný.",
+        "makeAdmin": "Nastaviť ako správcu",
+        "makeUser": "Nastaviť ako používateľa",
+        "roleChanged": {
+            "ADMIN": "Používateľ {{username}} je teraz správca.",
+            "USER": "Používateľ {{username}} už nie je správca."
+        },
+        "delete": "Odstrániť",
+        "deleted": "Používateľ {{username}} bol natrvalo odstránený.",
+        "deleteModal": {
+            "title": "Natrvalo odstrániť používateľa",
+            "body": "Používateľ {{username}} bude natrvalo odstránený. Túto akciu nie je možné vrátiť.",
+            "label": "Pre potvrdenie zadajte používateľské meno {{username}}",
+            "confirm": "Odstrániť natrvalo"
+        },
+        "empty": "Zatiaľ tu nie sú žiadni používatelia.",
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "USER_NOT_FOUND": "Používateľ už neexistuje.",
+            "INVALID_USER_STATE": "Stav používateľa sa medzitým zmenil, táto akcia preň už nie je možná.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
+            "LAST_ADMIN": "Aplikácia musí mať aspoň jedného aktívneho správcu. Najprv nastavte za správcu niekoho iného.",
+            "USERNAME_MISMATCH": "Zadané meno sa nezhoduje s používateľským menom.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    },
+    "email": {
+        "hours_one": "{{count}} hodinu",
+        "hours_few": "{{count}} hodiny",
+        "hours_many": "{{count}} hodiny",
+        "hours_other": "{{count}} hodín",
+        "registrationVerification": {
+            "subject": "Overenie e-mailovej adresy"
+        },
+        "registrationUserExists": {
+            "subject": "K vašej adrese už existuje účet"
+        },
+        "userPending": {
+            "subject": "Nový účet čaká na schválenie"
+        },
+        "userApproved": {
+            "subject": "Váš účet bol schválený"
+        },
+        "userRejected": {
+            "subject": "Váš účet nebol schválený"
+        },
+        "passwordReset": {
+            "subject": "Nastavenie nového hesla"
+        },
+        "userCreated": {
+            "subject": "Bol vám vytvorený účet"
+        },
+        "emailChangeVerification": {
+            "subject": "Overenie novej e-mailovej adresy"
+        },
+        "emailChangeRequested": {
+            "subject": "Žiadosť o zmenu e-mailovej adresy"
+        }
+    },
+    "profile": {
+        "title": "Profil",
+        "password": {
+            "title": "Zmena hesla",
+            "currentPassword": "Súčasné heslo",
+            "password": "Nové heslo",
+            "passwordHint": "12 až 128 znakov, aspoň jedno malé písmeno, jedno veľké písmeno a jedna číslica. Povolené sú písmená a-z, A-Z, číslice a znaky !@#$%^&*",
+            "passwordConfirmation": "Nové heslo znova",
+            "submit": "Zmeniť heslo",
+            "done": "Heslo bolo zmenené. Prihlásenia na všetkých ostatných zariadeniach boli ukončené."
+        },
+        "email": {
+            "title": "Zmena e-mailu",
+            "current": "Súčasná e-mailová adresa: {{email}}",
+            "email": "Nová e-mailová adresa",
+            "currentPassword": "Súčasné heslo",
+            "submit": "Poslať overovací odkaz",
+            "sent": "Na adresu {{email}} sme poslali odkaz na overenie. E-mail sa zmení, až keď odkaz použijete. Odkaz platí 24 hodín a dá sa použiť iba raz."
+        },
+        "username": {
+            "title": "Zmena používateľského mena",
+            "username": "Používateľské meno",
+            "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
+            "submit": "Zmeniť meno",
+            "done": "Používateľské meno bolo zmenené na {{username}}."
+        },
+        "verifyEmail": {
+            "title": "Zmena e-mailu",
+            "intro": "Potvrďte zmenu e-mailovej adresy na {{email}}.",
+            "submit": "Potvrdiť zmenu",
+            "done": "E-mailová adresa bola zmenená na {{email}}.",
+            "toApp": "Pokračovať do aplikácie"
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "WRONG_PASSWORD": "Súčasné heslo nie je správne.",
+            "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
+            "EMAIL_TAKEN": "Táto e-mailová adresa už patrí inému používateľovi.",
+            "EMAIL_UNCHANGED": "Toto je vaša súčasná e-mailová adresa.",
+            "EMAIL_TOKEN_INVALID": "Odkaz na overenie e-mailu je neplatný. Požiadajte o zmenu e-mailu znova.",
+            "EMAIL_TOKEN_EXPIRED": "Platnosť odkazu na overenie e-mailu vypršala. Požiadajte o zmenu e-mailu znova.",
+            "EMAIL_TOKEN_USED": "Odkaz na overenie e-mailu už bol použitý.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
+    }
+}

@@ -1,0 +1,30 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+// Vitest runs against the `cookbook_test` database from compose.yaml (override with TEST_DATABASE_URL).
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? 'postgresql://cookbook:cookbook@localhost:5432/cookbook_test';
+
+export default defineConfig({
+    resolve: {
+        tsconfigPaths: true
+    },
+    test: {
+        include: ['src/**/*.test.ts'],
+        environment: 'node',
+        // All test files share one database, so they must not run at the same time.
+        fileParallelism: false,
+        globalSetup: ['./test/global-setup.ts'],
+        setupFiles: ['./test/setup.ts'],
+        env: {
+            DATABASE_URL: testDatabaseUrl,
+            REGISTRATION_ENABLED: 'true',
+            APP_URL: 'http://localhost:3000',
+            SMTP_HOST: 'localhost',
+            SMTP_PORT: '1025',
+            SMTP_FROM: 'Kuchárska kniha <noreply@localhost>',
+            UPLOAD_DIR: join(tmpdir(), 'cookbook-vitest-uploads'),
+            PASSWORD_PEPPER: 'vitest-pepper-of-at-least-32-characters'
+        }
+    }
+});

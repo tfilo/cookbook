@@ -1,0 +1,10 @@
+node_modules
+.output
+.tanstack
+.env
+.env.*
+!.env.example
+src/generated
+uploads
+test-results
+playwright-report
