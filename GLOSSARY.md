@@ -1,0 +1,91 @@
+# Cookbook (Kuchárska kniha)
+
+A family app for keeping and finding recipes: one's own, the family's and ones found online. Its user interface is Slovak.
+
+## People and access
+
+**User**:
+A person who uses the app. Every **Active** **User** can see all **Recipes**.
+_Avoid_: Account, member
+
+**Role**:
+The level of access a **User** has: **Admin**, **Creator** or **Viewer**.
+
+**Admin**:
+A **User** who manages other **Users**, **Categories**, **Tags**, **Units** and **Unit groups**, and can change or delete any **Recipe**. The first **User** ever registered becomes an **Admin**.
+
+**Creator**:
+A **User** who adds **Recipes** and can change or delete only their own, using the existing **Categories**, **Tags** and **Units**.
+_Avoid_: Editor
+
+**Viewer**:
+A **User** who can only browse **Recipes**. An approved **Registration** starts as a **Viewer**.
+_Avoid_: Reader, guest
+
+**Registration**:
+How a new person becomes a **User** on their own: they verify their email, choose a username and password, then wait for **Approval**.
+_Avoid_: Sign-up
+
+**Approval**:
+An **Admin** accepting a newly registered **User**. Until then the **User** is **Pending**.
+
+**Pending**:
+The state of a **User** who has verified their email but is not yet approved.
+
+**Active**:
+The state of a **User** who can use the app.
+
+**Disabled**:
+The state of a **User** an **Admin** has turned off. Permanently deleting one keeps their **Recipes**, which move to that **Admin**.
+_Avoid_: Blocked, banned
+
+## Recipes
+
+**Recipe** (recept):
+Instructions for preparing a dish, owned by its **Author**. It has a name, **Sections**, its own **Method** and one **Category**, and may have **Tags**, **Sources**, **Pictures** and **Related recipes**.
+
+**Author** (Pridal):
+The **User** who added a **Recipe**, whatever their **Role**.
+_Avoid_: Creator, owner
+
+**Editor** (Upravil):
+The **User** who last changed a **Recipe**. Earlier ones are not kept.
+
+**Section** (sekcia):
+A part of a **Recipe**, such as preparing the meat or the gravy, with a name and at least one of: its own **Ingredients**, its own **Method**.
+_Avoid_: Group, step
+
+**Ingredient** (surovina):
+One line of a **Section**: a name, a **Unit** and, when the **Unit** requires it, a quantity.
+
+**Method** (postup):
+Free text saying how to prepare something. A **Section's** **Method** covers its **Ingredients**; the **Recipe's** own **Method** covers the whole dish, such as combining and serving.
+_Avoid_: Steps, instructions
+
+**Source** (zdroj):
+Free text saying where a **Recipe** came from, often a web address.
+
+**Related recipe** (súvisiaci recept):
+Another **Recipe** that this one refers to, such as a side dish. The reference goes one way only.
+
+**Picture** (obrázok):
+A photo of a **Recipe**. **Pictures** are ordered, and the first is the cover.
+
+**Servings** (počet porcií):
+How many portions the **Ingredient** quantities make.
+
+## Organising
+
+**Category** (kategória):
+The main kind of dish a **Recipe** is, such as Polievky or Dezerty.
+
+**Tag** (značka):
+A label for finding **Recipes**, such as Bezmäsité or Exotika. A **Recipe** can have many.
+_Avoid_: Label, keyword
+
+**Unit** (jednotka):
+What an **Ingredient** is measured in, such as gram. It has a name, an abbreviation, a **Unit group** and says whether a quantity is required.
+
+**Unit group** (kategória jednotiek):
+A set of **Units** of one kind, such as Hmotnosť or Dĺžka. It only organises them; amounts are never converted.
+_Avoid_: Unit category
