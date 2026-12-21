@@ -117,7 +117,6 @@ export async function completeRegistration(deps: RegistrationDeps, input: Regist
                 email: token.email,
                 passwordHash,
                 passwordSetAt: toDbDateTime(now),
-                // Approval keeps the Role: an approved Registration starts as a Viewer.
                 role: isFirstUser ? Role.ADMIN : Role.VIEWER,
                 state: isFirstUser ? UserState.ACTIVE : UserState.PENDING,
                 createdAt: toDbDateTime(now),

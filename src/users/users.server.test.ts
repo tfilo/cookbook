@@ -108,6 +108,16 @@ describe('approveUser', () => {
         ]);
     });
 
+    // Registration always stores a Viewer; Approval does not rely on it.
+    it('makes a Pending User a Viewer whatever Role they were stored with', async () => {
+        const admin = await createAdmin();
+        const peter = await createTestUser('peter', NOW, { state: UserState.PENDING, role: Role.CREATOR });
+
+        await approveUser(setup().deps, admin, peter.id, LATER);
+
+        expect(await roleOf('peter')).toEqual({ role: Role.VIEWER, updatedAt: toDbDateTime(LATER) });
+    });
+
     // The email must describe a decision that is really saved.
     it('sends the email only after the User is saved as Active', async () => {
         const admin = await createAdmin();

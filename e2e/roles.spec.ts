@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { latestToast } from './toasts';
-import { chooseRole, PASSWORD, registerUser, submitLogin } from './users';
+import { chooseRole, registerUser, submitLogin } from './users';
 
 test.beforeEach(async () => {
     await resetDatabase();
@@ -34,10 +34,7 @@ test("an Admin changes a User's Role, and the User's menu follows", async ({ bro
     // Peter, approved as a Viewer, sees only Recepty, in his own browser.
     const peterContext = await browser.newContext();
     const peterPage = await peterContext.newPage();
-    await peterPage.goto('/login');
-    await peterPage.getByTestId('login-identifier').fill('peter');
-    await peterPage.getByTestId('login-password').fill(PASSWORD);
-    await peterPage.getByTestId('login-submit').click();
+    await submitLogin(peterPage, 'peter');
     await expect(peterPage.getByTestId('recipes_title')).toBeVisible();
     await expectMenu(peterPage, ['Recepty']);
 

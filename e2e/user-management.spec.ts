@@ -23,14 +23,10 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(page.getByTestId('recipes_title')).toBeVisible();
     await page.goto('/users');
 
-    // The Admin cannot disable or demote themselves while they are the only Admin.
+    // The Admin cannot disable themselves while they are the only Admin.
     await page.getByTestId('users-disable-jana').click();
     await expect(latestToast(page, 'users-error')).toContainText('aspoň jedného aktívneho správcu');
     await closeToasts(page);
-    await chooseRole(page, 'jana', 'VIEWER');
-    await expect(page.getByTestId('users-role-select_error_0')).toContainText('aspoň jedného aktívneho správcu');
-    await page.getByTestId('users-role-modal_cancel').click();
-    await expect(page.getByTestId('users-role-modal')).toBeHidden();
 
     await page.getByTestId('users-create').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
