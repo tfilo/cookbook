@@ -25,10 +25,41 @@
     },
     "categories": {
         "title": "Kategórie",
-        "empty": "Zatiaľ tu nie sú žiadne kategórie."
+        "empty": "Zatiaľ tu nie sú žiadne kategórie.",
+        "columns": {
+            "name": "Názov",
+            "actions": "Akcie"
+        },
+        "create": "Pridať kategóriu",
+        "created": "Kategória {{name}} bola pridaná.",
+        "createModal": {
+            "title": "Pridať kategóriu",
+            "confirm": "Pridať"
+        },
+        "renamed": "Kategória bola premenovaná na {{name}}.",
+        "renameModal": {
+            "title": "Premenovať kategóriu",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť",
+        "deleted": "Kategória {{name}} bola odstránená.",
+        "deleteModal": {
+            "title": "Odstrániť kategóriu",
+            "body": "Kategória {{name}} bude odstránená. Túto akciu nie je možné vrátiť.",
+            "confirm": "Odstrániť"
+        },
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "CATEGORY_NOT_FOUND": "Kategória už neexistuje.",
+            "NAME_TAKEN": "Kategória s týmto názvom už existuje.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
     },
     "validation": {
         "required": "Toto pole je povinné.",
+        "name": {
+            "tooLong": "Názov môže mať najviac {{max}} znakov."
+        },
         "email": {
             "invalid": "Zadajte platnú e-mailovú adresu.",
             "tooLong": "E-mailová adresa môže mať najviac 254 znakov."
@@ -52,6 +83,9 @@
             "uppercase": "Heslo musí obsahovať aspoň jedno veľké písmeno.",
             "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
             "mismatch": "Heslá sa nezhodujú."
+        },
+        "categoryId": {
+            "invalid": "Neplatný identifikátor kategórie."
         }
     },
     "auth": {
