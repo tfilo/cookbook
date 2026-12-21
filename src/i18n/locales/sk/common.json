@@ -42,7 +42,7 @@
         },
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
-            "TAG_NOT_FOUND": "Značka už neexistuje.",
+            "NOT_FOUND": "Značka už neexistuje.",
             "NAME_TAKEN": "Značka s týmto názvom už existuje.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
@@ -78,7 +78,7 @@
         },
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
-            "CATEGORY_NOT_FOUND": "Kategória už neexistuje.",
+            "NOT_FOUND": "Kategória už neexistuje.",
             "NAME_TAKEN": "Kategória s týmto názvom už existuje.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
@@ -112,11 +112,8 @@
             "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
             "mismatch": "Heslá sa nezhodujú."
         },
-        "categoryId": {
-            "invalid": "Neplatný identifikátor kategórie."
-        },
-        "tagId": {
-            "invalid": "Neplatný identifikátor značky."
+        "id": {
+            "invalid": "Neplatný identifikátor."
         }
     },
     "auth": {
