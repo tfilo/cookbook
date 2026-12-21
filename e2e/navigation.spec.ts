@@ -23,10 +23,11 @@ test('a User sees a loader over the old page while the page chosen in the header
         await route.continue();
     });
 
-    await page.getByTestId('header_menu_item_1').click();
+    // The last item, Používatelia.
+    await page.getByTestId('header_menu_item_4').click();
 
     await expect(page.getByTestId('page-loading')).toBeVisible();
-    await expect(page.getByTestId('header_menu_item_1')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('header_menu_item_4')).toHaveAttribute('aria-current', 'page');
 
     release();
 

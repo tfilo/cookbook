@@ -6,11 +6,26 @@
     },
     "navigation": {
         "recipes": "Recepty",
+        "tags": "Značky",
+        "units": "Jednotky",
+        "categories": "Kategórie",
         "users": "Používatelia"
     },
     "recipes": {
         "title": "Recepty",
         "empty": "Zatiaľ tu nie sú žiadne recepty."
+    },
+    "tags": {
+        "title": "Značky",
+        "empty": "Zatiaľ tu nie sú žiadne značky."
+    },
+    "units": {
+        "title": "Jednotky",
+        "empty": "Zatiaľ tu nie sú žiadne jednotky."
+    },
+    "categories": {
+        "title": "Kategórie",
+        "empty": "Zatiaľ tu nie sú žiadne kategórie."
     },
     "validation": {
         "required": "Toto pole je povinné.",
@@ -27,7 +42,7 @@
             "invalid": "Neplatný identifikátor používateľa."
         },
         "role": {
-            "invalid": "Vyberte rolu Používateľ alebo Správca."
+            "invalid": "Vyberte rolu Správca, Tvorca alebo Čitateľ."
         },
         "password": {
             "tooShort": "Heslo musí mať aspoň 12 znakov.",
@@ -113,8 +128,9 @@
             "actions": "Akcie"
         },
         "role": {
-            "USER": "Používateľ",
-            "ADMIN": "Správca"
+            "ADMIN": "Správca",
+            "CREATOR": "Tvorca",
+            "VIEWER": "Čitateľ"
         },
         "state": {
             "PENDING": "Čaká na schválenie",
@@ -144,11 +160,11 @@
         "disabled": "Používateľ {{username}} bol deaktivovaný a odhlásený.",
         "enable": "Aktivovať",
         "enabled": "Používateľ {{username}} bol znova aktivovaný.",
-        "makeAdmin": "Nastaviť ako správcu",
-        "makeUser": "Nastaviť ako používateľa",
-        "roleChanged": {
-            "ADMIN": "Používateľ {{username}} je teraz správca.",
-            "USER": "Používateľ {{username}} už nie je správca."
+        "changeRole": "Zmeniť rolu",
+        "roleChanged": "Používateľ {{username}} má teraz rolu {{role}}.",
+        "roleModal": {
+            "title": "Rola používateľa {{username}}",
+            "confirm": "Uložiť"
         },
         "delete": "Odstrániť",
         "deleted": "Používateľ {{username}} bol natrvalo odstránený.",

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createUserSchema, deleteUserSchema, userIdSchema, userRoleSchema } from './users.schema';
 
 const INVALID_USER_ID = 'Neplatný identifikátor používateľa.';
-const INVALID_ROLE = 'Vyberte rolu Používateľ alebo Správca.';
+const INVALID_ROLE = 'Vyberte rolu Správca, Tvorca alebo Čitateľ.';
 const REQUIRED = 'Toto pole je povinné.';
 
 describe('userIdSchema', () => {
@@ -28,7 +28,7 @@ describe('userIdSchema', () => {
 const USER_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
 describe('createUserSchema', () => {
-    const valid = { email: 'peter@example.com', username: 'peter', role: 'USER' };
+    const valid = { email: 'peter@example.com', username: 'peter', role: 'VIEWER' };
 
     it('accepts an email, a username and a Role, and trims the email', () => {
         expect(createUserSchema.parse({ ...valid, email: '  peter@example.com ', role: 'ADMIN' })).toEqual({
@@ -69,6 +69,7 @@ describe('createUserSchema', () => {
     // The Role comes from a fixed list on the page, so only a forged request sends another value.
     it.each([
         ['an unknown Role', 'OWNER'],
+        ['the former Role User', 'USER'],
         ['a Role in lowercase', 'admin'],
         ['an empty Role', ''],
         ['a number for the Role', 1]
@@ -88,16 +89,17 @@ describe('createUserSchema', () => {
 });
 
 describe('userRoleSchema', () => {
-    it.each(['USER', 'ADMIN'])('accepts the Role %s', (role) => {
+    it.each(['ADMIN', 'CREATOR', 'VIEWER'])('accepts the Role %s', (role) => {
         expect(userRoleSchema.safeParse({ userId: USER_ID, role }).success).toBe(true);
     });
 
     it.each([
         ['an unknown Role', { userId: USER_ID, role: 'OWNER' }, 'role', INVALID_ROLE],
-        ['a Role in lowercase', { userId: USER_ID, role: 'user' }, 'role', INVALID_ROLE],
+        ['the former Role User', { userId: USER_ID, role: 'USER' }, 'role', INVALID_ROLE],
+        ['a Role in lowercase', { userId: USER_ID, role: 'viewer' }, 'role', INVALID_ROLE],
         ['a missing Role', { userId: USER_ID }, 'role', INVALID_ROLE],
-        ['a malformed userId', { userId: 'peter', role: 'USER' }, 'userId', INVALID_USER_ID],
-        ['a missing userId', { role: 'USER' }, 'userId', INVALID_USER_ID]
+        ['a malformed userId', { userId: 'peter', role: 'VIEWER' }, 'userId', INVALID_USER_ID],
+        ['a missing userId', { role: 'VIEWER' }, 'userId', INVALID_USER_ID]
     ])('rejects %s with a clear message on that field', (_, input, field, message) => {
         expect(userRoleSchema.safeParse(input).error?.issues).toMatchObject([{ path: [field], message }]);
     });

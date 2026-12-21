@@ -21,7 +21,7 @@ describe('database', () => {
 
         const found = await db.user.findUnique({ where: { id: created.id } });
 
-        expect(found).toMatchObject({ username: 'jana', email: 'jana@example.com', role: Role.USER, state: UserState.PENDING });
+        expect(found).toMatchObject({ username: 'jana', email: 'jana@example.com', role: Role.VIEWER, state: UserState.PENDING });
         expect(found?.id).toMatch(UUID_V7);
     });
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails, findLink, waitForEmail } from './maildev';
-import { registerUser, submitLogin } from './users';
+import { chooseRole, registerUser, submitLogin } from './users';
 import { closeToasts, latestToast } from './toasts';
 
 const PETER_PASSWORD = 'Zyxwvutsrq98';
@@ -23,22 +23,23 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(page.getByTestId('recipes_title')).toBeVisible();
     await page.goto('/users');
 
-    // The Admin cannot disable or demote themselves while they are the only Admin.
+    // The Admin cannot disable themselves while they are the only Admin.
     await page.getByTestId('users-disable-jana').click();
-    await expect(latestToast(page, 'users-error')).toContainText('aspoň jedného aktívneho správcu');
-    await page.getByTestId('users-role-jana').click();
     await expect(latestToast(page, 'users-error')).toContainText('aspoň jedného aktívneho správcu');
     await closeToasts(page);
 
     await page.getByTestId('users-create').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
     await page.getByTestId('users-create-username').fill('peter');
+    await page.getByTestId('users-create-role').click();
+    await page.getByTestId('users-create-role_option_CREATOR_btn').click();
     await page.getByTestId('users-create-modal_confirm').click();
     await expect(page.getByTestId('users-create-modal')).toBeHidden();
     await expect(latestToast(page, 'users-notice')).toHaveText(
         'Používateľ peter bol vytvorený a dostal e-mail s odkazom na nastavenie hesla.'
     );
     await expect(page.getByTestId('users-state-peter')).toHaveText('Aktívny');
+    await expect(page.getByTestId('users-table')).toContainText('Tvorca');
 
     // A second User with the same username is refused on the form.
     await page.getByTestId('users-create').click();
@@ -74,8 +75,8 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(peterPage.getByTestId('login_title')).toBeVisible();
     await peterContext.close();
 
-    await page.getByTestId('users-role-peter').click();
-    await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter je teraz správca.');
+    await chooseRole(page, 'peter', 'ADMIN');
+    await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter má teraz rolu Správca.');
 
     // The delete is confirmed by typing the username exactly.
     await page.getByTestId('users-delete-peter').click();
@@ -85,9 +86,7 @@ test('an Admin creates a User, who sets their password by email; the Admin disab
     await expect(page.getByTestId('users-state-peter')).toHaveText('Deaktivovaný');
     await page.getByTestId('users-delete-username').fill('peter');
     await page.getByTestId('users-delete-modal_confirm').click();
-    await expect(latestToast(page, 'users-notice')).toHaveText(
-        'Používateľ peter bol natrvalo odstránený spolu so všetkými svojimi údajmi.'
-    );
+    await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter bol natrvalo odstránený.');
     await expect(page.getByTestId('users-state-peter')).toHaveCount(0);
 });
 
@@ -114,7 +113,7 @@ test('on a phone, an Admin sees each User as a compact row and disables and dele
     // Rows are ordered by username.
     const peter = page.getByTestId('users-table_mobile_row_1');
     await expect(peter).toContainText('peter@example.com');
-    await expect(peter).toContainText('Rola: Používateľ');
+    await expect(peter).toContainText('Rola: Čitateľ');
     await expect(page.getByTestId('users-state-mobile-peter')).toHaveText('Aktívny');
 
     await page.getByTestId('users-disable-mobile-peter').click();
@@ -124,8 +123,6 @@ test('on a phone, an Admin sees each User as a compact row and disables and dele
     await page.getByTestId('users-delete-mobile-peter').click();
     await page.getByTestId('users-delete-username').fill('peter');
     await page.getByTestId('users-delete-modal_confirm').click();
-    await expect(latestToast(page, 'users-notice')).toHaveText(
-        'Používateľ peter bol natrvalo odstránený spolu so všetkými svojimi údajmi.'
-    );
+    await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter bol natrvalo odstránený.');
     await expect(page.getByTestId('users-state-mobile-peter')).toHaveCount(0);
 });

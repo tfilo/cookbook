@@ -21,7 +21,7 @@ export type TestUserOverrides = TestUserPassword & {
 };
 
 /**
- * Creates a User straight in the database: by default an Active User with the Role User, a placeholder password hash
+ * Creates a User straight in the database: by default an Active Viewer, a placeholder password hash
  * and every time set to `now`, the test's own current time (a wall-clock string, ADR 0001).
  */
 export async function createTestUser(username: string, now: string, overrides: TestUserOverrides = {}): Promise<SessionUser> {
@@ -32,7 +32,7 @@ export async function createTestUser(username: string, now: string, overrides: T
             email: overrides.email ?? `${username}@example.com`,
             passwordHash: overrides.password === undefined ? 'not-a-real-hash' : await hashPassword(overrides.password),
             passwordSetAt: overrides.neverSetPassword ? null : createdAt,
-            role: overrides.role ?? Role.USER,
+            role: overrides.role ?? Role.VIEWER,
             state: overrides.state ?? UserState.ACTIVE,
             createdAt,
             updatedAt: createdAt
