@@ -15,29 +15,50 @@ const fieldOfError = {
     [CategoriesErrorCode.NAME_TAKEN]: 'name'
 } as const;
 
+/** What the modal does: add a Category, or rename the one given. */
+export type CategoryEditing = { kind: 'create' } | { kind: 'rename'; category: CategoryListItem };
+
+/** Everything that differs between adding and renaming, decided once. */
+function modeOf(editing: CategoryEditing) {
+    switch (editing.kind) {
+        case 'create':
+            return {
+                modal: 'createModal',
+                savedKey: 'categories.created',
+                initialName: '',
+                save: (name: string) => createCategoryFn({ data: { name } })
+            } as const;
+        case 'rename':
+            return {
+                modal: 'renameModal',
+                savedKey: 'categories.renamed',
+                initialName: editing.category.name,
+                save: (name: string) => renameCategoryFn({ data: { categoryId: editing.category.id, name } })
+            } as const;
+    }
+}
+
 /**
- * The Admin adds a Category, or renames `category`. Rendered only while open, so the name starts empty or at the
- * Category's current name. `onSaved` is told the name that was saved.
+ * The Admin adds a Category, or renames one. Rendered only while open, so the name starts empty or at the Category's
+ * current name. `onSaved` is told the success message to show.
  */
 export function CategoryModal({
-    category,
+    editing,
     onCancel,
     onSaved
-}: Readonly<{ category?: CategoryListItem; onCancel: () => void; onSaved: (name: string) => Promise<void> }>) {
+}: Readonly<{ editing: CategoryEditing; onCancel: () => void; onSaved: (message: string) => Promise<void> }>) {
     const { t } = useTranslation();
     const toastContainerId = useId();
-    const modal = category ? 'renameModal' : 'createModal';
+    const { modal, savedKey, initialName, save } = modeOf(editing);
 
     const form = useAppForm({
-        defaultValues: { name: category?.name ?? '' },
+        defaultValues: { name: initialName },
         validators: {
             onChange: categoryNameFormSchema
         },
         onSubmit: async ({ value, formApi }) => {
             const { name } = categoryNameFormSchema.parse(value);
-            const result = await runAction<unknown, CategoriesErrorCode>(() =>
-                category ? renameCategoryFn({ data: { categoryId: category.id, name } }) : createCategoryFn({ data: { name } })
-            );
+            const result = await runAction<unknown, CategoriesErrorCode>(() => save(name));
             if (!result.ok) {
                 placeRefusal(
                     formApi,
@@ -47,7 +68,7 @@ export function CategoryModal({
                 );
                 return;
             }
-            await onSaved(name);
+            await onSaved(t(savedKey, { name }));
         }
     });
 

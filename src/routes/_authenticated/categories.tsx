@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { categoriesErrorKey } from '../../categories/categories-error-key';
 import { deleteCategoryFn, listCategoriesFn } from '../../categories/categories.functions';
 import type { CategoryListItem } from '../../categories/categories.server';
-import { CategoryModal } from '../../categories/category-modal';
+import { CategoryModal, type CategoryEditing } from '../../categories/category-modal';
 import { DeleteButton } from '../../components/delete-button';
 import { showOutcome } from '../../components/toast';
 import { onlyFor } from '../../permissions/page-guard';
@@ -22,14 +22,11 @@ export const Route = createFileRoute('/_authenticated/categories')({
     component: CategoriesPage
 });
 
-/** What the open modal does: add a Category, or rename the one given. */
-type Editing = { kind: 'create' } | { kind: 'rename'; category: CategoryListItem };
-
 function CategoriesPage() {
     const { t } = useTranslation();
     const router = useRouter();
     const result = Route.useLoaderData();
-    const [editing, setEditing] = useState<Editing | null>(null);
+    const [editing, setEditing] = useState<CategoryEditing | null>(null);
     const [deleting, setDeleting] = useState<CategoryListItem | null>(null);
     const [busy, setBusy] = useState(false);
 
@@ -109,14 +106,11 @@ function CategoriesPage() {
             )}
             {editing && (
                 <CategoryModal
-                    category={editing.kind === 'rename' ? editing.category : undefined}
+                    editing={editing}
                     onCancel={() => setEditing(null)}
-                    onSaved={async (name) => {
+                    onSaved={async (message) => {
                         setEditing(null);
-                        showOutcome('categories', {
-                            kind: 'success',
-                            message: t(editing.kind === 'rename' ? 'categories.renamed' : 'categories.created', { name })
-                        });
+                        showOutcome('categories', { kind: 'success', message });
                         await router.invalidate();
                     }}
                 />

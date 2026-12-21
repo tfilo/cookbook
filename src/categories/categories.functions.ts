@@ -3,8 +3,7 @@
 // translates. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
-import type { SessionUser } from '../auth/auth.types';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/session-cookie.server';
 import { CategoriesError, CategoriesErrorCode, isCategoriesError } from './categories.errors';
 import { categoryIdSchema, createCategorySchema, renameCategorySchema } from './categories.schema';
 import { createCategory, deleteCategory, listCategories, renameCategory, type CategoryListItem } from './categories.server';
@@ -13,13 +12,7 @@ import { createCategory, deleteCategory, listCategories, renameCategory, type Ca
 export type CategoriesResult<T> = ActionResult<T, CategoriesErrorCode>;
 
 /** The logged-in User acting on Categories. Without a session the request is refused like any non-Admin's. */
-async function requireActor(): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw new CategoriesError(CategoriesErrorCode.FORBIDDEN);
-    }
-    return user;
-}
+const requireActor = () => requireSessionUser(() => new CategoriesError(CategoriesErrorCode.FORBIDDEN));
 
 export const listCategoriesFn = createServerFn({ method: 'GET' }).handler((): Promise<CategoriesResult<CategoryListItem[]>> =>
     toResult(isCategoriesError, async () => listCategories(await requireActor()))
