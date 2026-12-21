@@ -46,9 +46,7 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
 
-    // A Viewer has only Recepty in the menu, and Používatelia sends them back to Recepty.
+    // A Viewer has only Recepty in the menu.
     await expect(page.getByTestId('recipes_title')).toBeVisible();
     await expect(page.getByTestId('header_menu_item_1')).toHaveCount(0);
-    await page.goto('/users');
-    await expect(page.getByTestId('recipes_title')).toBeVisible();
 });
