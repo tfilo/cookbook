@@ -44,12 +44,86 @@
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Značka už neexistuje.",
             "NAME_TAKEN": "Značka s týmto názvom už existuje.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu.",
+            "IN_USE": "Značku nie je možné odstrániť, kým sa používa."
+        }
+    },
+    "unitGroups": {
+        "title": "Kategórie jednotiek",
+        "empty": "Zatiaľ tu nie sú žiadne kategórie jednotiek.",
+        "columns": {
+            "name": "Názov",
+            "actions": "Akcie"
+        },
+        "create": "Pridať kategóriu jednotiek",
+        "created": "Kategória jednotiek {{name}} bola pridaná.",
+        "createModal": {
+            "title": "Pridať kategóriu jednotiek",
+            "confirm": "Pridať"
+        },
+        "renamed": "Kategória jednotiek bola premenovaná na {{name}}.",
+        "renameModal": {
+            "title": "Premenovať kategóriu jednotiek",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť",
+        "deleted": "Kategória jednotiek {{name}} bola odstránená.",
+        "deleteModal": {
+            "title": "Odstrániť kategóriu jednotiek",
+            "body": "Kategória jednotiek {{name}} bude odstránená. Túto akciu nie je možné vrátiť.",
+            "confirm": "Odstrániť"
+        },
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "NOT_FOUND": "Kategória jednotiek už neexistuje.",
+            "NAME_TAKEN": "Kategória jednotiek s týmto názvom už existuje.",
+            "IN_USE": "Kategóriu jednotiek nie je možné odstrániť, kým obsahuje jednotky. Najprv ich presuňte do inej kategórie alebo odstráňte.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
     "units": {
         "title": "Jednotky",
-        "empty": "Zatiaľ tu nie sú žiadne jednotky."
+        "sectionTitle": "Jednotky",
+        "empty": "Zatiaľ tu nie sú žiadne jednotky.",
+        "needsUnitGroup": "Jednotku pridáte, keď bude existovať aspoň jedna kategória jednotiek.",
+        "columns": {
+            "name": "Názov",
+            "abbreviation": "Skratka",
+            "unitGroup": "Kategória jednotiek",
+            "requiresQuantity": "Vyžaduje množstvo",
+            "actions": "Akcie"
+        },
+        "requiresQuantity": {
+            "yes": "Áno",
+            "no": "Nie"
+        },
+        "create": "Pridať jednotku",
+        "created": "Jednotka {{name}} bola pridaná.",
+        "createModal": {
+            "title": "Pridať jednotku",
+            "confirm": "Pridať"
+        },
+        "updated": "Jednotka {{name}} bola uložená.",
+        "updateModal": {
+            "title": "Upraviť jednotku",
+            "confirm": "Uložiť"
+        },
+        "requiresQuantityHint": "Vypnite pri jednotkách ako „Podľa potreby“, pri ktorých surovina nemá množstvo.",
+        "delete": "Odstrániť",
+        "deleted": "Jednotka {{name}} bola odstránená.",
+        "deleteModal": {
+            "title": "Odstrániť jednotku",
+            "body": "Jednotka {{name}} bude odstránená. Túto akciu nie je možné vrátiť.",
+            "confirm": "Odstrániť"
+        },
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "NOT_FOUND": "Jednotka už neexistuje.",
+            "NAME_TAKEN": "Jednotka s týmto názvom už existuje.",
+            "UNIT_GROUP_NOT_FOUND": "Vybraná kategória jednotiek už neexistuje.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        },
+        "chooseUnitGroup": "Vyberte kategóriu jednotiek"
     },
     "categories": {
         "title": "Kategórie",
@@ -80,7 +154,8 @@
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Kategória už neexistuje.",
             "NAME_TAKEN": "Kategória s týmto názvom už existuje.",
-            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu.",
+            "IN_USE": "Kategóriu nie je možné odstrániť, kým ju používajú recepty."
         }
     },
     "validation": {
@@ -114,6 +189,12 @@
         },
         "id": {
             "invalid": "Neplatný identifikátor."
+        },
+        "abbreviation": {
+            "tooLong": "Skratka môže mať najviac {{max}} znakov."
+        },
+        "unitGroup": {
+            "required": "Vyberte kategóriu jednotiek."
         }
     },
     "auth": {

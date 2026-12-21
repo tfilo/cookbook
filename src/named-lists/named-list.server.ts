@@ -1,4 +1,4 @@
-// The services behind a named list (Kategórie, Značky): an Admin lists, adds, renames and deletes its items.
+// The services behind a named list (Kategórie, Značky, the Unit groups on Jednotky): an Admin lists, adds, renames and deletes its items.
 import type { SessionUser } from '../auth/auth.types';
 import { Prisma } from '../generated/prisma/client';
 import { NamedListError, NamedListErrorCode } from './named-list.errors';
@@ -28,6 +28,18 @@ async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
             throw new NamedListError(NamedListErrorCode.NAME_TAKEN);
+        }
+        throw error;
+    }
+}
+
+/** Turns a foreign key's refusal to delete an item that something still refers to into IN_USE. */
+async function refuseItemInUse<T>(remove: () => Promise<T>): Promise<T> {
+    try {
+        return await remove();
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+            throw new NamedListError(NamedListErrorCode.IN_USE);
         }
         throw error;
     }
@@ -70,10 +82,13 @@ export function namedListService(table: NamedListTable, canManage: (actor: Sessi
             assertFound(await refuseTakenName(() => table.updateMany({ where: { id: input.id }, data: { name: input.name } })));
         },
 
-        /** Deletes an item. Refused when it was deleted meanwhile. */
+        /**
+         * Deletes an item. Refused when it was deleted meanwhile, or while something refers to it (a foreign key with
+         * RESTRICT), such as a Unit in a Unit group.
+         */
         async remove(actor: SessionUser, id: string): Promise<void> {
             assertCanManage(actor);
-            assertFound(await table.deleteMany({ where: { id } }));
+            assertFound(await refuseItemInUse(() => table.deleteMany({ where: { id } })));
         }
     };
 }
