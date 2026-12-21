@@ -3,7 +3,7 @@ import { Button } from '@tfilo/tope-ui';
 import type { ReactNode } from 'react';
 
 // An Ingredient takes one line on every screen: its name 60 %, its quantity 20 % and its Unit 20 % of the width left
-// beside the remove button. The header and the rows share these widths, so the labels stand above their fields.
+// beside the remove button.
 // `min-w-none` lets a column, and the input in it (100 px at least in tope-ui), shrink so the line fits a phone.
 const SHRINKING = 'min-w-none [&_input]:min-w-none';
 const NAME = `${SHRINKING} flex-3`;
@@ -11,49 +11,13 @@ const QUANTITY = `${SHRINKING} flex-1`;
 const UNIT = `${SHRINKING} flex-1`;
 const REMOVE = 'shrink-0';
 
-/** The icon-only remove button. The header holds an invisible one, so its labels line up with the fields. */
-function RemoveButton({
-    label,
-    onClick,
-    testId,
-    hidden = false
-}: Readonly<{ label: string; onClick?: () => void; testId?: string; hidden?: boolean }>) {
-    return (
-        <Button
-            data-testid={testId}
-            icon={TrashIcon}
-            variant='transparent'
-            showChildren={false}
-            tabIndex={hidden ? -1 : undefined}
-            onClick={onClick}
-        >
-            {label}
-        </Button>
-    );
-}
-
-/** The labels above a Section's Ingredients, in place of a label on each field. */
-export function IngredientHeader({ name, quantity, unit }: Readonly<{ name: string; quantity: string; unit: string }>) {
-    return (
-        <div
-            aria-hidden
-            className='flex gap-md text-sm text-secondary'
-        >
-            <span className={`${NAME} truncate`}>{name}</span>
-            <span className={`${QUANTITY} truncate`}>{quantity}</span>
-            <span className={`${UNIT} truncate`}>{unit}</span>
-            <div className={`${REMOVE} invisible h-none`}>
-                <RemoveButton
-                    label=''
-                    hidden
-                />
-            </div>
-        </div>
-    );
+/** The one label above a Section's Ingredients; each field names itself with its placeholder. */
+export function IngredientHeader({ label }: Readonly<{ label: string }>) {
+    return <p>{label}</p>;
 }
 
 type IngredientRowProps = Readonly<{
-    /** The fields, each without a visible label: IngredientHeader shows them. */
+    /** The fields, each without a visible label: a placeholder names it, and IngredientHeader labels them all. */
     name: ReactNode;
     quantity: ReactNode;
     unit: ReactNode;
@@ -71,11 +35,15 @@ export function IngredientRow({ name, quantity, unit, removeLabel, onRemove, 'da
             <div className={QUANTITY}>{quantity}</div>
             <div className={UNIT}>{unit}</div>
             <div className={REMOVE}>
-                <RemoveButton
-                    label={removeLabel}
+                <Button
+                    data-testid={testId}
+                    icon={TrashIcon}
+                    variant='transparent'
+                    showChildren={false}
                     onClick={onRemove}
-                    testId={testId}
-                />
+                >
+                    {removeLabel}
+                </Button>
             </div>
         </div>
     );

@@ -243,11 +243,7 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                             {(ingredients) => (
                                                 <>
                                                     {ingredients.state.value.length > 0 && (
-                                                        <IngredientHeader
-                                                            name={t('recipes.fields.ingredientName')}
-                                                            quantity={t('recipes.fields.quantity')}
-                                                            unit={t('recipes.fields.unit')}
-                                                        />
+                                                        <IngredientHeader label={t('recipes.fields.ingredient')} />
                                                     )}
                                                     {ingredients.state.value.map((_, ingredientIndex) => {
                                                         const prefix = `recipe-section-${index}-ingredient-${ingredientIndex}`;
@@ -267,6 +263,7 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                                                             <field.Input
                                                                                 data-testid={`${prefix}-name`}
                                                                                 aria-label={t('recipes.fields.ingredientName')}
+                                                                                placeholder={t('recipes.fields.ingredientName')}
                                                                                 autoComplete='off'
                                                                                 maxLength={INGREDIENT_NAME_MAX_LENGTH}
                                                                             />
@@ -279,6 +276,7 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                                                             <field.Input
                                                                                 data-testid={`${prefix}-quantity`}
                                                                                 aria-label={t('recipes.fields.quantity')}
+                                                                                placeholder={t('recipes.fields.quantity')}
                                                                                 autoComplete='off'
                                                                                 inputMode='decimal'
                                                                             />
