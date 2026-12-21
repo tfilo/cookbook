@@ -8,14 +8,11 @@ import { canAddRecipe } from '../permissions/permissions';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
 import type { RecipeInput } from './recipes.schema';
 
-/** A Recipe on Recepty: what its card shows. The short description, Category and Tags are shown only here. */
+/** A Recipe on Recepty: what its card shows. The short description is shown only here. */
 export type RecipeCard = {
     id: string;
     name: string;
     description: string | null;
-    category: string;
-    /** The names of its Tags, sorted the Slovak way. */
-    tags: string[];
 };
 
 /** A Recipe as its page shows it. */
@@ -40,13 +37,7 @@ export type RecipeFormOptions = { categories: NamedItem[]; tags: NamedItem[] };
 const nameOrder = { name: 'asc' } as const;
 const namedItemSelect = { id: true, name: true } as const;
 
-const cardSelect = {
-    id: true,
-    name: true,
-    description: true,
-    category: { select: { name: true } },
-    tags: { select: { name: true }, orderBy: nameOrder }
-} as const;
+const cardSelect = { id: true, name: true, description: true } as const;
 
 const detailSelect = {
     id: true,
@@ -99,12 +90,7 @@ async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
 export const recipesService = {
     /** Every Recipe as a card, the last changed first; ties are broken by id so the order is stable. */
     async list(): Promise<RecipeCard[]> {
-        const recipes = await db.recipe.findMany({ select: cardSelect, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
-        return recipes.map(({ category, tags, ...recipe }) => ({
-            ...recipe,
-            category: category.name,
-            tags: tags.map((tag) => tag.name)
-        }));
+        return db.recipe.findMany({ select: cardSelect, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
     },
 
     /** A Recipe as its page shows it, for any User. Refused when it does not exist. */

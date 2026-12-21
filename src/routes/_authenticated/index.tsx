@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, Card, Flex, Grid, Notice, Page, Tag } from '@tfilo/tope-ui';
+import { Button, Card, Flex, Grid, Notice, Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { canAddRecipe } from '../../permissions/permissions';
 import { recipeErrorKey } from '../../recipes/recipes.errors';
@@ -62,38 +62,14 @@ function RecipesPage() {
     );
 }
 
-/**
- * A Recipe's card: a placeholder picture, its name and short description, and under the card its Category and Tags,
- * which tope-ui's Card has no place for. Clicking the card opens the Recipe.
- */
+/** A Recipe's card: a placeholder picture, its name and short description. Clicking it opens the Recipe. */
 function RecipeCard({ recipe, onOpen }: Readonly<{ recipe: RecipeCardData; onOpen: () => void }>) {
-    const testId = `recipes-card-${recipe.id}`;
-
     return (
-        <div
-            data-testid={`${testId}-cell`}
-            className='flex flex-col gap-sm'
-        >
-            <Card
-                data-testid={testId}
-                title={recipe.name}
-                description={recipe.description ?? undefined}
-                onClick={onOpen}
-            />
-            <div className='flex flex-wrap items-center'>
-                <Tag
-                    data-testid={`${testId}-category`}
-                    label={recipe.category}
-                />
-                {recipe.tags.map((tag, index) => (
-                    <Tag
-                        key={tag}
-                        data-testid={`${testId}-tag-${index}`}
-                        label={tag}
-                        variant='outline'
-                    />
-                ))}
-            </div>
-        </div>
+        <Card
+            data-testid={`recipes-card-${recipe.id}`}
+            title={recipe.name}
+            description={recipe.description ?? undefined}
+            onClick={onOpen}
+        />
     );
 }

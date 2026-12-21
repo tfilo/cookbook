@@ -117,23 +117,18 @@ describe('create and get', () => {
 
 describe('list', () => {
     it('lists every Recipe as a card, the last changed first', async () => {
-        const { admin, soups, desserts, mushrooms, meatless } = await setUp();
+        const { admin, soups, desserts } = await setUp();
         const creator = await createTestUser('peter', NOW, { role: Role.CREATOR });
         const soup = await recipesService.create(
             creator,
-            {
-                ...minimal(soups.id, 'Hríbová polievka'),
-                description: 'Z čerstvých hríbov.',
-                tagIds: [mushrooms.id, meatless.id]
-            },
+            { ...minimal(soups.id, 'Hríbová polievka'), description: 'Z čerstvých hríbov.' },
             NOW
         );
         const cake = await recipesService.create(admin, minimal(desserts.id, 'Bábovka'), LATER);
 
         expect(await recipesService.list()).toEqual([
-            { id: cake.id, name: 'Bábovka', description: null, category: 'Dezerty', tags: [] },
-            // Tags sorted the Slovak way.
-            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', category: 'Polievky', tags: ['Bezmäsité', 'Huby'] }
+            { id: cake.id, name: 'Bábovka', description: null },
+            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.' }
         ]);
     });
 
@@ -190,12 +185,13 @@ describe('deleting what a Recipe uses', () => {
         await expect(tagsService.countRecipes(user, mushrooms.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     });
 
-    it('deletes a Tag that Recipes have, removing it from them', async () => {
+    it('deletes a Tag that Recipes have, keeping the Recipes and their other Tags', async () => {
         const { admin, soups, mushrooms, meatless } = await setUp();
-        await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, meatless.id] }, NOW);
+        const { id } = await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, meatless.id] }, NOW);
 
         await tagsService.remove(admin, mushrooms.id);
 
-        expect((await recipesService.list()).map((recipe) => recipe.tags)).toEqual([['Bezmäsité']]);
+        expect((await recipesService.list()).map((recipe) => recipe.id)).toEqual([id]);
+        expect(await tagsService.countRecipes(admin, meatless.id)).toBe(1);
     });
 });
