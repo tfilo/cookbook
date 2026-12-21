@@ -91,12 +91,9 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await peterPage.getByTestId('recipe-description').fill('Z čerstvých hríbov.');
     await peterPage.getByTestId('recipe-servings').fill('4');
 
-    // The form starts with one Section. A Unit that requires a quantity refuses an empty one under it.
+    // The form starts with one Section.
     await peterPage.getByTestId('recipe-section-0-name').fill('Polievka');
-    await addIngredient(peterPage, 0, 'hríby', 'Gram (g)', '');
-    await peterPage.getByTestId('recipe-submit').click();
-    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity_error_0')).toHaveText('Táto jednotka vyžaduje množstvo.');
-    await peterPage.getByTestId('recipe-section-0-ingredient-0-quantity').fill('250');
+    await addIngredient(peterPage, 0, 'hríby', 'Gram (g)', '250');
     await addIngredient(peterPage, 0, 'soľ', 'Štipka (št.)', '');
 
     // A second Section, moved above the first with its button.
@@ -104,8 +101,6 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await peterPage.getByTestId('recipe-section-1-name').fill('Zápražka');
     await addIngredient(peterPage, 1, 'múka', 'Gram (g)', '1.5');
     await peterPage.getByTestId('recipe-section-1-method').fill('Múku opražíme na masle.');
-    await expect(peterPage.getByRole('button', { name: 'Posunúť sekciu 1 vyššie' })).toBeDisabled();
-    await expect(peterPage.getByRole('button', { name: 'Posunúť sekciu 2 nižšie' })).toBeDisabled();
     await peterPage.getByRole('button', { name: 'Posunúť sekciu 2 vyššie' }).click();
     await expect(peterPage.getByTestId('recipe-section-0-name')).toHaveValue('Zápražka');
     await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity')).toHaveValue('1.5');

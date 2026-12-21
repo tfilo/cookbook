@@ -23,8 +23,8 @@ export const SECTION_NAME_MAX_LENGTH = 100;
 export const INGREDIENTS_MAX = 50;
 export const INGREDIENT_NAME_MAX_LENGTH = 100;
 /** The smallest and the largest quantity of an Ingredient, with at most two decimals. */
-export const QUANTITY_MIN = 0.01;
-export const QUANTITY_MAX = 99_999.99;
+const QUANTITY_MIN = 0.01;
+const QUANTITY_MAX = 99_999.99;
 
 /** A whole number written with digits only: no sign, decimal point, comma or exponent. */
 const WHOLE_NUMBER = /^\d+$/;

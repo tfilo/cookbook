@@ -222,6 +222,42 @@ describe('recipeFormSchema', () => {
             ['sections', 0, 'ingredients', 0, 'name'],
             NAME_TOO_LONG
         ],
+        ['a missing Sections list', { sections: undefined }, ['sections'], REQUIRED],
+        ['Sections that are not a list', { sections: 'Cesto' }, ['sections'], REQUIRED],
+        ['a missing Section name', { sections: [section({ name: undefined })] }, ['sections', 0, 'name'], REQUIRED],
+        ['a missing Section Method', { sections: [section({ method: undefined })] }, ['sections', 0, 'method'], REQUIRED],
+        ['a missing Ingredients list', { sections: [section({ ingredients: undefined })] }, ['sections', 0, 'ingredients'], REQUIRED],
+        ['Ingredients that are not a list', { sections: [section({ ingredients: 'múka' })] }, ['sections', 0, 'ingredients'], REQUIRED],
+        [
+            'a missing Ingredient name',
+            { sections: [section({ ingredients: [{ unitId: UNIT_ID, quantity: '1' }] })] },
+            ['sections', 0, 'ingredients', 0, 'name'],
+            REQUIRED
+        ],
+        [
+            'a missing quantity',
+            { sections: [section({ ingredients: [{ name: 'múka', unitId: UNIT_ID }] })] },
+            ['sections', 0, 'ingredients', 0, 'quantity'],
+            REQUIRED
+        ],
+        [
+            'a missing Unit',
+            { sections: [section({ ingredients: [{ name: 'múka', quantity: '1' }] })] },
+            ['sections', 0, 'ingredients', 0, 'unitId'],
+            NO_UNIT
+        ],
+        [
+            'a Unit id with a missing digit',
+            { sections: [section({ ingredients: [ingredient('1', UNIT_ID.slice(0, -1))] })] },
+            ['sections', 0, 'ingredients', 0, 'unitId'],
+            NO_UNIT
+        ],
+        [
+            'a Unit given by its name',
+            { sections: [section({ ingredients: [ingredient('1', 'Gram')] })] },
+            ['sections', 0, 'ingredients', 0, 'unitId'],
+            NO_UNIT
+        ],
         [
             'an Ingredient without a Unit',
             { sections: [section({ ingredients: [ingredient('1', '')] })] },

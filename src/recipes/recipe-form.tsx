@@ -239,13 +239,15 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                         >
                                             {(ingredients) => (
                                                 <>
-                                                    {ingredients.state.value.map((_, line) => {
-                                                        const prefix = `recipe-section-${index}-ingredient-${line}`;
+                                                    {ingredients.state.value.map((_, ingredientIndex) => {
+                                                        const prefix = `recipe-section-${index}-ingredient-${ingredientIndex}`;
                                                         return (
                                                             // An Ingredient has no identity of its own while it is edited: its position is its key.
-                                                            <Grid key={line}>
+                                                            <Grid key={ingredientIndex}>
                                                                 <Column colspan={2}>
-                                                                    <form.AppField name={`sections[${index}].ingredients[${line}].name`}>
+                                                                    <form.AppField
+                                                                        name={`sections[${index}].ingredients[${ingredientIndex}].name`}
+                                                                    >
                                                                         {(field) => (
                                                                             <field.Input
                                                                                 data-testid={`${prefix}-name`}
@@ -258,7 +260,9 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                                                     </form.AppField>
                                                                 </Column>
                                                                 <Column>
-                                                                    <form.AppField name={`sections[${index}].ingredients[${line}].unitId`}>
+                                                                    <form.AppField
+                                                                        name={`sections[${index}].ingredients[${ingredientIndex}].unitId`}
+                                                                    >
                                                                         {(field) => (
                                                                             <field.Select
                                                                                 data-testid={`${prefix}-unit`}
@@ -274,7 +278,7 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                                                 </Column>
                                                                 <Column>
                                                                     <form.AppField
-                                                                        name={`sections[${index}].ingredients[${line}].quantity`}
+                                                                        name={`sections[${index}].ingredients[${ingredientIndex}].quantity`}
                                                                     >
                                                                         {(field) => (
                                                                             <field.Input
@@ -285,9 +289,9 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                                                                 endAction={{
                                                                                     icon: TrashIcon,
                                                                                     title: t('recipes.fields.removeIngredient', {
-                                                                                        number: line + 1
+                                                                                        number: ingredientIndex + 1
                                                                                     }),
-                                                                                    onClick: () => ingredients.removeValue(line)
+                                                                                    onClick: () => ingredients.removeValue(ingredientIndex)
                                                                                 }}
                                                                             />
                                                                         )}

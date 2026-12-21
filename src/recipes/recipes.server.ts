@@ -90,7 +90,7 @@ const UNIT_FOREIGN_KEY = 'Ingredient_unitId_fkey';
 
 /**
  * Turns the database's refusals of a new Recipe into the Recipe's: the Category's foreign key refusing a Category
- * deleted meanwhile (CATEGORY_NOT_FOUND), the Unit's refusing a Unit deleted after assertQuantities read it
+ * deleted meanwhile (CATEGORY_NOT_FOUND), the Unit's refusing a Unit deleted after assertIngredientUnits read it
  * (UNIT_NOT_FOUND), and connecting a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key that refuses is the
  * Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session (FORBIDDEN).
  */
@@ -118,7 +118,7 @@ async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
  * Refuses the first Ingredient, in the order shown, whose Unit was deleted meanwhile (UNIT_NOT_FOUND) or requires a
  * quantity it lacks (QUANTITY_REQUIRED), saying which Ingredient it is.
  */
-async function assertQuantities(tx: Prisma.TransactionClient, sections: RecipeInput['sections']) {
+async function assertIngredientUnits(tx: Prisma.TransactionClient, sections: RecipeInput['sections']) {
     const unitIds = [...new Set(sections.flatMap((section) => section.ingredients.map((ingredient) => ingredient.unitId)))];
     const units = await tx.unit.findMany({ where: { id: { in: unitIds } }, select: { id: true, requiresQuantity: true } });
     const requiresQuantity = new Map(units.map((unit) => [unit.id, unit.requiresQuantity]));
@@ -210,7 +210,7 @@ export const recipesService = {
         const time = toDbDateTime(now);
         return refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
-                await assertQuantities(tx, sections);
+                await assertIngredientUnits(tx, sections);
                 return tx.recipe.create({
                     data: {
                         ...fields,
