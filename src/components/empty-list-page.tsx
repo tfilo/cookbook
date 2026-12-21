@@ -2,7 +2,7 @@ import { Notice, Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 
 /** A list page that cannot be filled yet: its title and its empty state, both from the translation keys under `list`. */
-export function EmptyListPage({ list }: Readonly<{ list: 'tags' | 'units' }>) {
+export function EmptyListPage({ list }: Readonly<{ list: 'units' }>) {
     const { t } = useTranslation();
 
     return (
