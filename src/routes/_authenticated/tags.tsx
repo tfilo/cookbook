@@ -4,7 +4,7 @@ import { NamedListPage, type NamedListFunctions } from '../../named-lists/named-
 import { onlyFor } from '../../permissions/page-guard';
 import { canManageTags } from '../../permissions/permissions';
 import { runAction } from '../../run-action';
-import { createTagFn, deleteTagFn, listTagsFn, renameTagFn } from '../../tags/tags.functions';
+import { countTagRecipesFn, createTagFn, deleteTagFn, listTagsFn, renameTagFn } from '../../tags/tags.functions';
 
 // Značky: the Admin's named list of Tags. Each server function checks canManageTags itself.
 export const Route = createFileRoute('/_authenticated/tags')({
@@ -16,7 +16,8 @@ export const Route = createFileRoute('/_authenticated/tags')({
 const functions: NamedListFunctions = {
     create: (name) => createTagFn({ data: { name } }),
     rename: (id, name) => renameTagFn({ data: { id, name } }),
-    remove: (id) => deleteTagFn({ data: { id } })
+    remove: (id) => deleteTagFn({ data: { id } }),
+    countUses: (id) => countTagRecipesFn({ data: { id } })
 };
 
 function TagsPage() {

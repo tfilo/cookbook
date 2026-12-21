@@ -14,10 +14,13 @@ export type NamedListResult<T> = ActionResult<T, NamedListErrorCode>;
 /** The logged-in User acting on a named list. Without a session the request is refused like any non-Admin's. */
 const requireActor = () => requireSessionUser(() => new NamedListError(NamedListErrorCode.FORBIDDEN));
 
+/** Runs `act` for the logged-in User, turning a refusal into its error code: for a list's own extra actions. */
+export const runNamedListAction = <T>(act: (actor: SessionUser) => Promise<T>): Promise<NamedListResult<T>> =>
+    toResult(isNamedListError, async () => act(await requireActor()));
+
 /** The actions of the named list that `service` manages, for the logged-in User. */
 export function namedListActions(service: NamedListService) {
-    const run = <T>(act: (actor: SessionUser) => Promise<T>): Promise<NamedListResult<T>> =>
-        toResult(isNamedListError, async () => act(await requireActor()));
+    const run = runNamedListAction;
 
     return {
         list: () => run((actor) => service.list(actor)),

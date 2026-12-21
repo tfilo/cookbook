@@ -1,0 +1,130 @@
+/* eslint-disable react-refresh/only-export-components */
+import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { Grid, Column, List, Notice, Page, Section } from '@tfilo/tope-ui';
+import { useTranslation } from 'react-i18next';
+import { formatDateTime } from '../../../date-time-format';
+import { RecipeErrorCode, recipeErrorKey } from '../../../recipes/recipes.errors';
+import { getRecipeFn } from '../../../recipes/recipes.functions';
+import { recipeIdSchema } from '../../../recipes/recipes.schema';
+import type { RecipeDetail } from '../../../recipes/recipes.server';
+import { sourceLink } from '../../../recipes/source-link';
+import { runAction } from '../../../run-action';
+
+// A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty.
+export const Route = createFileRoute('/_authenticated/recipes/$recipeId')({
+    loader: ({ params }) =>
+        // An address that names no Recipe is answered like a deleted one.
+        recipeIdSchema.safeParse({ id: params.recipeId }).success
+            ? runAction(() => getRecipeFn({ data: { id: params.recipeId } }))
+            : ({ ok: false, error: RecipeErrorCode.NOT_FOUND } as const),
+    component: RecipePage
+});
+
+function RecipePage() {
+    const { t } = useTranslation();
+    const router = useRouter();
+    const recipe = Route.useLoaderData();
+    const back = () => router.navigate({ to: '/' });
+
+    if (!recipe.ok) {
+        return (
+            <Page
+                data-testid='recipe'
+                onBack={back}
+            >
+                <Notice
+                    variant='danger'
+                    data-testid='recipe-load-error'
+                >
+                    {t(recipeErrorKey(recipe.error))}
+                </Notice>
+            </Page>
+        );
+    }
+    return (
+        <RecipeView
+            recipe={recipe.value}
+            onBack={back}
+        />
+    );
+}
+
+/** The Recipe's name, its Method, its Sources and, last, who added it and who last changed it, and when. */
+function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
+    const { t } = useTranslation();
+
+    return (
+        <Page
+            data-testid='recipe'
+            title={recipe.name}
+            onBack={onBack}
+        >
+            {recipe.method !== null && (
+                <Section title={t('recipes.detail.method')}>
+                    {/* Kept exactly as typed: line breaks and empty lines included. */}
+                    <p
+                        data-testid='recipe-method'
+                        className='wrap-anywhere whitespace-pre-wrap'
+                    >
+                        {recipe.method}
+                    </p>
+                </Section>
+            )}
+            {recipe.sources.length > 0 && (
+                <Section title={t('recipes.detail.sources')}>
+                    <List
+                        data-testid='recipe-sources'
+                        items={recipe.sources.map((source, index) => (
+                            // A Source has no identity of its own: its position is its key.
+                            <SourceText
+                                key={index}
+                                source={source}
+                                testId={`recipe-source-${index}`}
+                            />
+                        ))}
+                    />
+                </Section>
+            )}
+            <Grid maxRows={2}>
+                <Column>
+                    <p data-testid='recipe-author'>
+                        <span className='text-secondary'>{t('recipes.detail.author')}: </span>
+                        {t('recipes.detail.byAt', { username: recipe.author, dateTime: formatDateTime(recipe.createdAt) })}
+                    </p>
+                </Column>
+                <Column>
+                    <p data-testid='recipe-editor'>
+                        <span className='text-secondary'>{t('recipes.detail.editor')}: </span>
+                        {t('recipes.detail.byAt', { username: recipe.editor, dateTime: formatDateTime(recipe.updatedAt) })}
+                    </p>
+                </Column>
+            </Grid>
+        </Page>
+    );
+}
+
+/** A Source: a link opening in a new tab when it is a web address (sourceLink), otherwise plain text. */
+function SourceText({ source, testId }: Readonly<{ source: string; testId: string }>) {
+    const href = sourceLink(source);
+    if (href === null) {
+        return (
+            <span
+                data-testid={testId}
+                className='wrap-anywhere'
+            >
+                {source}
+            </span>
+        );
+    }
+    return (
+        <a
+            data-testid={testId}
+            href={href}
+            target='_blank'
+            rel='noopener noreferrer'
+            className='wrap-anywhere text-primary underline'
+        >
+            {source}
+        </a>
+    );
+}

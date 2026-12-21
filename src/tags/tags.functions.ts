@@ -1,6 +1,6 @@
 // Server functions for the Admin's Značky page. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
-import { namedListActions } from '../named-lists/named-list-actions.server';
+import { namedListActions, runNamedListAction } from '../named-lists/named-list-actions.server';
 import { nameFormSchema, namedItemIdSchema, renameNamedItemSchema } from '../named-lists/named-list.schema';
 import { tagsService } from './tags.server';
 
@@ -17,3 +17,8 @@ export const renameTagFn = createServerFn({ method: 'POST' })
 export const deleteTagFn = createServerFn({ method: 'POST' })
     .validator(namedItemIdSchema)
     .handler(({ data }) => namedListActions(tagsService).remove(data));
+
+/** How many Recipes have the Tag, for the question before it is deleted. */
+export const countTagRecipesFn = createServerFn({ method: 'GET' })
+    .validator(namedItemIdSchema)
+    .handler(({ data }) => runNamedListAction((actor) => tagsService.recipeCount(actor, data.id)));
