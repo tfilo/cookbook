@@ -15,10 +15,24 @@ export type RecipeCard = {
     description: string | null;
 };
 
+/** One line of a Section as the Recipe page shows it. */
+export type IngredientDetail = {
+    name: string;
+    /** Exact, with a decimal dot, such as "0.5". Null when none was given. */
+    quantity: string | null;
+    /** The abbreviation of its Unit, such as "g". */
+    unit: string;
+};
+
+/** A Section as the Recipe page shows it. */
+export type SectionDetail = { name: string; ingredients: IngredientDetail[]; method: string | null };
+
 /** A Recipe as its page shows it. */
 export type RecipeDetail = {
     id: string;
     name: string;
+    /** In the order they were given. */
+    sections: SectionDetail[];
     method: string | null;
     /** In the order they were given. */
     sources: string[];
@@ -31,19 +45,32 @@ export type RecipeDetail = {
     updatedAt: string;
 };
 
-/** What the Recipe form offers to choose from. */
-export type RecipeFormOptions = { categories: NamedItem[]; tags: NamedItem[] };
+/** A Unit the Recipe form offers for an Ingredient, with the name of its Unit group, under which it is listed. */
+export type RecipeUnit = { id: string; name: string; abbreviation: string; requiresQuantity: boolean; unitGroupName: string };
+
+/** What the Recipe form offers to choose from. Units are sorted by their Unit group's name, then by their own. */
+export type RecipeFormOptions = { categories: NamedItem[]; tags: NamedItem[]; units: RecipeUnit[] };
 
 const nameOrder = { name: 'asc' } as const;
 const namedItemSelect = { id: true, name: true } as const;
 
 const cardSelect = { id: true, name: true, description: true } as const;
 
+const positionOrder = { position: 'asc' } as const;
+
 const detailSelect = {
     id: true,
     name: true,
+    sections: {
+        select: {
+            name: true,
+            method: true,
+            ingredients: { select: { name: true, quantity: true, unit: { select: { abbreviation: true } } }, orderBy: positionOrder }
+        },
+        orderBy: positionOrder
+    },
     method: true,
-    sources: { select: { text: true }, orderBy: { position: 'asc' } },
+    sources: { select: { text: true }, orderBy: positionOrder },
     authorId: true,
     author: { select: { username: true } },
     createdAt: true,
@@ -57,14 +84,15 @@ function assertCanAdd(actor: SessionUser) {
     }
 }
 
-/** The foreign key from a Recipe to its Category, as the database names it in a refusal. */
+/** The foreign keys from a Recipe to its Category and from an Ingredient to its Unit, as the database names them in a refusal. */
 const CATEGORY_FOREIGN_KEY = 'Recipe_categoryId_fkey';
+const UNIT_FOREIGN_KEY = 'Ingredient_unitId_fkey';
 
 /**
  * Turns the database's refusals of a new Recipe into the Recipe's: the Category's foreign key refusing a Category
- * deleted meanwhile (CATEGORY_NOT_FOUND), and connecting a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key
- * that refuses is the Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session
- * (FORBIDDEN).
+ * deleted meanwhile (CATEGORY_NOT_FOUND), the Unit's refusing a Unit deleted after assertIngredientUnits read it
+ * (UNIT_NOT_FOUND), and connecting a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key that refuses is the
+ * Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session (FORBIDDEN).
  */
 async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
     try {
@@ -72,8 +100,11 @@ async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
             if (error.code === 'P2003') {
-                const categoryGone = JSON.stringify(error.meta ?? {}).includes(CATEGORY_FOREIGN_KEY);
-                throw new RecipeError(categoryGone ? RecipeErrorCode.CATEGORY_NOT_FOUND : RecipeErrorCode.FORBIDDEN);
+                const meta = JSON.stringify(error.meta ?? {});
+                if (meta.includes(CATEGORY_FOREIGN_KEY)) {
+                    throw new RecipeError(RecipeErrorCode.CATEGORY_NOT_FOUND);
+                }
+                throw new RecipeError(meta.includes(UNIT_FOREIGN_KEY) ? RecipeErrorCode.UNIT_NOT_FOUND : RecipeErrorCode.FORBIDDEN);
             }
             if (error.code === 'P2025') {
                 throw new RecipeError(RecipeErrorCode.TAG_NOT_FOUND);
@@ -81,6 +112,39 @@ async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
         }
         throw error;
     }
+}
+
+/**
+ * Refuses the first Ingredient, in the order shown, whose Unit was deleted meanwhile (UNIT_NOT_FOUND) or requires a
+ * quantity it lacks (QUANTITY_REQUIRED), saying which Ingredient it is.
+ */
+async function assertIngredientUnits(tx: Prisma.TransactionClient, sections: RecipeInput['sections']) {
+    const unitIds = [...new Set(sections.flatMap((section) => section.ingredients.map((ingredient) => ingredient.unitId)))];
+    const units = await tx.unit.findMany({ where: { id: { in: unitIds } }, select: { id: true, requiresQuantity: true } });
+    const requiresQuantity = new Map(units.map((unit) => [unit.id, unit.requiresQuantity]));
+    sections.forEach((section, sectionIndex) =>
+        section.ingredients.forEach(({ unitId, quantity }, ingredientIndex) => {
+            const position = { section: sectionIndex, ingredient: ingredientIndex };
+            const required = requiresQuantity.get(unitId);
+            if (required === undefined) {
+                throw new RecipeError(RecipeErrorCode.UNIT_NOT_FOUND, position);
+            }
+            if (required && quantity === null) {
+                throw new RecipeError(RecipeErrorCode.QUANTITY_REQUIRED, position);
+            }
+        })
+    );
+}
+
+/** The Sections to create with a Recipe, each with its Ingredients, keeping the order given. */
+function createSections(sections: RecipeInput['sections']) {
+    return {
+        create: sections.map(({ ingredients, ...section }, position) => ({
+            ...section,
+            position,
+            ingredients: { create: ingredients.map((ingredient, position) => ({ ...ingredient, position })) }
+        }))
+    };
 }
 
 /**
@@ -99,9 +163,17 @@ export const recipesService = {
         if (!recipe) {
             throw new RecipeError(RecipeErrorCode.NOT_FOUND);
         }
-        const { sources, author, editor, createdAt, updatedAt, ...rest } = recipe;
+        const { sections, sources, author, editor, createdAt, updatedAt, ...rest } = recipe;
         return {
             ...rest,
+            sections: sections.map((section) => ({
+                ...section,
+                ingredients: section.ingredients.map(({ name, quantity, unit }) => ({
+                    name,
+                    quantity: quantity === null ? null : quantity.toString(),
+                    unit: unit.abbreviation
+                }))
+            })),
             sources: sources.map((source) => source.text),
             author: author.username,
             createdAt: fromDbDateTime(createdAt),
@@ -110,35 +182,48 @@ export const recipesService = {
         };
     },
 
-    /** Every Category and Tag the Recipe form offers, sorted the Slovak way. Only for those who add Recipes. */
+    /** Every Category, Tag and Unit the Recipe form offers, sorted the Slovak way. Only for those who add Recipes. */
     async formOptions(actor: SessionUser): Promise<RecipeFormOptions> {
         assertCanAdd(actor);
-        const [categories, tags] = await Promise.all([
+        const [categories, tags, units] = await Promise.all([
             db.category.findMany({ select: namedItemSelect, orderBy: nameOrder }),
-            db.tag.findMany({ select: namedItemSelect, orderBy: nameOrder })
+            db.tag.findMany({ select: namedItemSelect, orderBy: nameOrder }),
+            db.unit.findMany({
+                select: { id: true, name: true, abbreviation: true, requiresQuantity: true, unitGroup: { select: { name: true } } },
+                orderBy: [{ unitGroup: nameOrder }, nameOrder]
+            })
         ]);
-        return { categories, tags };
+        return {
+            categories,
+            tags,
+            units: units.map(({ unitGroup, ...unit }) => ({ ...unit, unitGroupName: unitGroup.name }))
+        };
     },
 
     /**
-     * Adds a Recipe, with the acting User as its Author and Editor and `now` as both its created and changed time.
-     * Refused for a Viewer, and when its Category or one of its Tags was deleted meanwhile.
+     * Adds a Recipe, whole in one transaction, with the acting User as its Author and Editor and `now` as both its
+     * created and changed time. Refused for a Viewer, when its Category, one of its Tags or a Unit of one of its
+     * Ingredients was deleted meanwhile, and when an Ingredient lacks the quantity its Unit requires.
      */
-    async create(actor: SessionUser, { tagIds, sources, ...fields }: RecipeInput, now: string): Promise<{ id: string }> {
+    async create(actor: SessionUser, { tagIds, sources, sections, ...fields }: RecipeInput, now: string): Promise<{ id: string }> {
         assertCanAdd(actor);
         const time = toDbDateTime(now);
         return refuseMissingChoices(() =>
-            db.recipe.create({
-                data: {
-                    ...fields,
-                    tags: { connect: tagIds.map((id) => ({ id })) },
-                    sources: { create: sources.map((text, position) => ({ text, position })) },
-                    authorId: actor.id,
-                    createdAt: time,
-                    editorId: actor.id,
-                    updatedAt: time
-                },
-                select: { id: true }
+            db.$transaction(async (tx) => {
+                await assertIngredientUnits(tx, sections);
+                return tx.recipe.create({
+                    data: {
+                        ...fields,
+                        tags: { connect: tagIds.map((id) => ({ id })) },
+                        sources: { create: sources.map((text, position) => ({ text, position })) },
+                        sections: createSections(sections),
+                        authorId: actor.id,
+                        createdAt: time,
+                        editorId: actor.id,
+                        updatedAt: time
+                    },
+                    select: { id: true }
+                });
             })
         );
     }

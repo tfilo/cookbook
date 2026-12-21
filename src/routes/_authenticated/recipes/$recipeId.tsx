@@ -7,6 +7,7 @@ import { RecipeErrorCode, recipeErrorKey } from '../../../recipes/recipes.errors
 import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { recipeIdSchema } from '../../../recipes/recipes.schema';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
+import { ingredientLine } from '../../../recipes/ingredient-line';
 import { sourceLink } from '../../../recipes/source-link';
 import { runAction } from '../../../run-action';
 
@@ -49,7 +50,7 @@ function RecipePage() {
     );
 }
 
-/** The Recipe's name, its Method, its Sources and, last, who added it and who last changed it, and when. */
+/** The Recipe's name, its Sections, its own Method, its Sources and, last, who added it and who last changed it, and when. */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
 
@@ -59,6 +60,29 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
             title={recipe.name}
             onBack={onBack}
         >
+            {recipe.sections.map((section, index) => (
+                // Sections are shown in their saved order, which does not change on this page.
+                <Section
+                    key={index}
+                    title={section.name}
+                >
+                    {section.ingredients.length > 0 && (
+                        <List
+                            data-testid={`recipe-section-${index}-ingredients`}
+                            items={section.ingredients.map(ingredientLine)}
+                        />
+                    )}
+                    {section.method !== null && (
+                        // Kept exactly as typed: line breaks and empty lines included.
+                        <p
+                            data-testid={`recipe-section-${index}-method`}
+                            className='wrap-anywhere whitespace-pre-wrap'
+                        >
+                            {section.method}
+                        </p>
+                    )}
+                </Section>
+            ))}
             {recipe.method !== null && (
                 <Section title={t('recipes.detail.method')}>
                     {/* Kept exactly as typed: line breaks and empty lines included. */}

@@ -10,7 +10,9 @@ export const UnitErrorCode = {
     /** Another Unit, in any Unit group, has this name, whatever its letter case. */
     NAME_TAKEN: 'NAME_TAKEN',
     /** The chosen Unit group was deleted meanwhile. */
-    UNIT_GROUP_NOT_FOUND: 'UNIT_GROUP_NOT_FOUND'
+    UNIT_GROUP_NOT_FOUND: 'UNIT_GROUP_NOT_FOUND',
+    /** An Ingredient uses the Unit, so it cannot be deleted. */
+    IN_USE: 'IN_USE'
 } as const;
 
 export type UnitErrorCode = (typeof UnitErrorCode)[keyof typeof UnitErrorCode];

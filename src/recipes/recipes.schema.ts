@@ -1,6 +1,7 @@
 // Validation shared by the Recipe form (browser) and the Recipes server functions.
 // Messages are looked up when a value is validated, so they always follow the current language.
 import { z } from 'zod';
+import { i18n } from '../i18n';
 import { translated } from '../validation';
 
 /** The longest name of a Recipe. */
@@ -15,9 +16,20 @@ export const METHOD_MAX_LENGTH = 10_000;
 /** The most Sources a Recipe can have, and the longest one. */
 export const SOURCES_MAX = 20;
 export const SOURCE_MAX_LENGTH = 500;
+/** The most Sections a Recipe can have, and the longest name of one. */
+export const SECTIONS_MAX = 20;
+export const SECTION_NAME_MAX_LENGTH = 100;
+/** The most Ingredients a Section can have, and the longest name of one. */
+export const INGREDIENTS_MAX = 50;
+export const INGREDIENT_NAME_MAX_LENGTH = 100;
+/** The smallest and the largest quantity of an Ingredient, with at most two decimals. */
+const QUANTITY_MIN = 0.01;
+const QUANTITY_MAX = 99_999.99;
 
 /** A whole number written with digits only: no sign, decimal point, comma or exponent. */
 const WHOLE_NUMBER = /^\d+$/;
+/** A positive number with at most two decimals after a dot: no sign, exponent or thousands separator. */
+const QUANTITY = /^\d+(\.\d{1,2})?$/;
 
 const required = translated('validation.required');
 
@@ -52,6 +64,41 @@ const methodSchema = z
     .max(METHOD_MAX_LENGTH, { error: translated('validation.method.tooLong') })
     .transform((method) => (method.trim() === '' ? null : method));
 
+/**
+ * A quantity as typed, with a decimal comma or a dot: none when empty, otherwise a number from QUANTITY_MIN to
+ * QUANTITY_MAX with at most two decimals, given as written with a dot (such as "0.5") so no precision is lost.
+ */
+const quantitySchema = z
+    .string({ error: required })
+    .trim()
+    .transform((text) => text.replace(',', '.'))
+    .refine((text) => text === '' || (QUANTITY.test(text) && Number(text) >= QUANTITY_MIN && Number(text) <= QUANTITY_MAX), {
+        error: translated('validation.quantity.invalid')
+    })
+    .transform((text) => (text === '' ? null : text));
+
+/** One line of a Section: its name, the id of its Unit and its quantity, which only some Units require. */
+const ingredientSchema = z.object({
+    name: requiredText(INGREDIENT_NAME_MAX_LENGTH, 'validation.name.tooLong'),
+    unitId: z.uuid({ error: translated('validation.unit.required') }),
+    quantity: quantitySchema
+});
+
+/** A Section: a name and at least one Ingredient or a Method that is not only whitespace. */
+const sectionSchema = z
+    .object({
+        name: requiredText(SECTION_NAME_MAX_LENGTH, 'validation.name.tooLong'),
+        ingredients: z
+            .array(ingredientSchema, { error: required })
+            .max(INGREDIENTS_MAX, { error: translated('validation.ingredients.tooMany', { max: INGREDIENTS_MAX }) }),
+        method: methodSchema
+    })
+    .refine((section) => section.ingredients.length > 0 || section.method !== null, {
+        // Shown under the Section's Method, where the User can fix it without adding an Ingredient.
+        path: ['method'],
+        error: translated('validation.section.empty')
+    });
+
 /** Everything a Creator or an Admin enters for a new Recipe, as the form holds it. */
 export const recipeFormSchema = z.object({
     name: requiredText(RECIPE_NAME_MAX_LENGTH, 'validation.name.tooLong'),
@@ -62,8 +109,35 @@ export const recipeFormSchema = z.object({
     method: methodSchema,
     sources: z
         .array(requiredText(SOURCE_MAX_LENGTH, 'validation.source.tooLong'), { error: required })
-        .max(SOURCES_MAX, { error: translated('validation.sources.tooMany', { max: SOURCES_MAX }) })
+        .max(SOURCES_MAX, { error: translated('validation.sources.tooMany', { max: SOURCES_MAX }) }),
+    sections: z
+        .array(sectionSchema, { error: required })
+        .max(SECTIONS_MAX, { error: translated('validation.sections.tooMany', { max: SECTIONS_MAX }) })
 });
+
+/** A Unit as the Recipe form knows it: whether its Ingredients need a quantity. */
+export type UnitRequirement = { id: string; requiresQuantity: boolean };
+
+/**
+ * The Recipe form's validation in the browser: recipeFormSchema, and a quantity under every Ingredient whose Unit, one
+ * of `units`, requires one. The server checks the same against the Units as they are when the Recipe is saved.
+ */
+export function recipeFormSchemaFor(units: readonly UnitRequirement[]) {
+    const requiring = new Set(units.filter((unit) => unit.requiresQuantity).map((unit) => unit.id));
+    return recipeFormSchema.superRefine((recipe, context) => {
+        recipe.sections.forEach((section, sectionIndex) =>
+            section.ingredients.forEach((ingredient, ingredientIndex) => {
+                if (ingredient.quantity === null && requiring.has(ingredient.unitId)) {
+                    context.addIssue({
+                        code: 'custom',
+                        path: ['sections', sectionIndex, 'ingredients', ingredientIndex, 'quantity'],
+                        message: i18n.t('validation.quantity.required')
+                    });
+                }
+            })
+        );
+    });
+}
 
 /** Names the Recipe to open. */
 export const recipeIdSchema = z.object({ id: z.uuid({ error: translated('validation.id.invalid') }) });
