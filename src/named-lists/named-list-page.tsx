@@ -15,7 +15,15 @@ import type { NamedItem } from './named-list.server';
 /** The list's server functions the page calls. */
 export type NamedListFunctions = NamedItemSaving & {
     remove: (id: string) => Promise<NamedListResult<unknown>>;
+    /**
+     * How many Recipes use an item, for a list whose items deleting removes from Recipes, such as Tags: the question
+     * before deleting says how many. Without it, the question names only the item.
+     */
+    countRecipes?: (id: string) => Promise<NamedListResult<number>>;
 };
+
+/** The item the User asked to delete, and how many Recipes use it when the list counts them. */
+type Deleting = { item: NamedItem; uses: number };
 
 type NamedListProps = Readonly<{
     list: NamedListKey;
@@ -47,7 +55,7 @@ export function NamedList({ list, items, functions }: NamedListProps) {
     const router = useRouter();
     const errorKey = namedListErrorKey(list);
     const [editing, setEditing] = useState<NamedItemEditing | null>(null);
-    const [deleting, setDeleting] = useState<NamedItem | null>(null);
+    const [deleting, setDeleting] = useState<Deleting | null>(null);
     const [busy, setBusy] = useState(false);
 
     /** Deletes an item, then reloads the list in every case: a refusal usually means another Admin acted first. */
@@ -67,6 +75,26 @@ export function NamedList({ list, items, functions }: NamedListProps) {
         }
     };
 
+    /** Asks before deleting an item, saying how many Recipes use it when the list counts them. */
+    const askToDelete = async (item: NamedItem) => {
+        if (!functions.countRecipes) {
+            setDeleting({ item, uses: 0 });
+            return;
+        }
+        const countRecipes = functions.countRecipes;
+        setBusy(true);
+        try {
+            const outcome = await runAction(() => countRecipes(item.id));
+            if (outcome.ok) {
+                setDeleting({ item, uses: outcome.value });
+            } else {
+                showOutcome(list, { kind: 'error', message: t(errorKey(outcome.error)) });
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const columns = createColumns<NamedItem>([
         { header: t(`${list}.columns.name`), accessor: 'name' },
         {
@@ -78,7 +106,7 @@ export function NamedList({ list, items, functions }: NamedListProps) {
                     data-testid={`${list}-delete-${item.name}`}
                     label={t(`${list}.delete`)}
                     disabled={busy}
-                    onClick={() => setDeleting(item)}
+                    onClick={() => void askToDelete(item)}
                 />
             )
         }
@@ -139,10 +167,14 @@ export function NamedList({ list, items, functions }: NamedListProps) {
                 openModal={deleting !== null}
                 variant='danger'
                 title={t(`${list}.deleteModal.title`)}
-                body={t(`${list}.deleteModal.body`, { name: deleting?.name ?? '' })}
+                body={
+                    deleting && deleting.uses > 0
+                        ? t(`${list}.deleteModal.bodyInUse`, { name: deleting.item.name, count: deleting.uses })
+                        : t(`${list}.deleteModal.body`, { name: deleting?.item.name ?? '' })
+                }
                 confirmLabel={t(`${list}.deleteModal.confirm`)}
                 onClose={async (confirm) => {
-                    const item = deleting;
+                    const item = deleting?.item;
                     setDeleting(null);
                     if (confirm && item) {
                         await remove(item);

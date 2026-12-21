@@ -28,9 +28,11 @@ export function AppHeader() {
         onClick: () => router.navigate({ to })
     });
 
-    // Items a User may not use are left out; their pages and server functions refuse them too.
+    // Items a User may not use are left out; their pages and server functions refuse them too. Recepty stays active on
+    // the pages of its Recipes.
+    const recipes = item(t('navigation.recipes'), BookOpenIcon, '/');
     const menu: MenuItem[] = [
-        item(t('navigation.recipes'), BookOpenIcon, '/'),
+        { ...recipes, active: recipes.active || pathname.startsWith('/recipes/') },
         ...(canManageTags(user) ? [item(t('navigation.tags'), TagIcon, '/tags')] : []),
         ...(canManageUnits(user) ? [item(t('navigation.units'), ScaleIcon, '/units')] : []),
         ...(canManageCategories(user) ? [item(t('navigation.categories'), FolderIcon, '/categories')] : []),

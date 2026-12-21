@@ -13,7 +13,43 @@
     },
     "recipes": {
         "title": "Recepty",
-        "empty": "Zatiaľ tu nie sú žiadne recepty."
+        "empty": "Zatiaľ tu nie sú žiadne recepty.",
+        "create": "Pridať recept",
+        "created": "Recept {{name}} bol pridaný.",
+        "createPage": {
+            "title": "Pridať recept",
+            "submit": "Uložiť",
+            "cancel": "Zrušiť",
+            "noCategories": "Recept sa nedá pridať, kým nie je žiadna kategória. Požiadajte správcu, aby nejakú pridal."
+        },
+        "fields": {
+            "name": "Názov",
+            "description": "Krátky popis",
+            "descriptionHint": "Zobrazí sa iba na karte receptu v zozname.",
+            "servings": "Počet porcií",
+            "category": "Kategória",
+            "chooseCategory": "Vyberte kategóriu",
+            "tags": "Značky",
+            "method": "Postup",
+            "sources": "Zdroje",
+            "source": "Zdroj {{number}}",
+            "addSource": "Pridať zdroj",
+            "removeSource": "Odstrániť zdroj {{number}}"
+        },
+        "detail": {
+            "method": "Postup",
+            "sources": "Zdroje",
+            "author": "Pridal",
+            "editor": "Upravil",
+            "byAt": "{{username}}, {{dateTime}}"
+        },
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "NOT_FOUND": "Recept neexistuje. Možno ho medzitým niekto odstránil.",
+            "CATEGORY_NOT_FOUND": "Vybraná kategória medzitým zanikla. Vyberte inú.",
+            "TAG_NOT_FOUND": "Niektorá z vybraných značiek medzitým zanikla. Skontrolujte značky.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
     },
     "tags": {
         "title": "Značky",
@@ -38,6 +74,10 @@
         "deleteModal": {
             "title": "Odstrániť značku",
             "body": "Značka {{name}} bude odstránená. Túto akciu nie je možné vrátiť.",
+            "bodyInUse_one": "Značku {{name}} má {{count}} recept. Bude odstránená a zmizne z neho. Túto akciu nie je možné vrátiť.",
+            "bodyInUse_few": "Značku {{name}} majú {{count}} recepty. Bude odstránená a zmizne z nich. Túto akciu nie je možné vrátiť.",
+            "bodyInUse_many": "Značku {{name}} má {{count}} receptu. Bude odstránená a zmizne z nich. Túto akciu nie je možné vrátiť.",
+            "bodyInUse_other": "Značku {{name}} má {{count}} receptov. Bude odstránená a zmizne z nich. Túto akciu nie je možné vrátiť.",
             "confirm": "Odstrániť"
         },
         "errors": {
@@ -195,6 +235,27 @@
         },
         "unitGroup": {
             "required": "Vyberte kategóriu jednotiek."
+        },
+        "description": {
+            "tooLong": "Krátky popis môže mať najviac {{max}} znakov."
+        },
+        "servings": {
+            "invalid": "Počet porcií musí byť celé číslo od {{min}} do {{max}}."
+        },
+        "category": {
+            "required": "Vyberte kategóriu."
+        },
+        "tag": {
+            "invalid": "Neplatná značka."
+        },
+        "method": {
+            "tooLong": "Postup môže mať najviac 10 000 znakov."
+        },
+        "source": {
+            "tooLong": "Zdroj môže mať najviac {{max}} znakov."
+        },
+        "sources": {
+            "tooMany": "Recept môže mať najviac {{max}} zdrojov."
         }
     },
     "auth": {

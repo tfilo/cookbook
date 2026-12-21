@@ -28,7 +28,7 @@ const WALL_CLOCK_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
  * Whether `value` is a real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`, as the `dateTime` mode of `DateTimeInput`
  * stores it: a calendar date as `isCalendarDate` checks it, and a time from 00:00:00 to 23:59:59 (ADR-0001).
  */
-function isWallClockDateTime(value: string): boolean {
+export function isWallClockDateTime(value: string): boolean {
     const match = WALL_CLOCK_DATE_TIME.exec(value);
     if (!match) {
         return false;

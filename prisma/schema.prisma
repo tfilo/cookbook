@@ -47,6 +47,8 @@ model User {
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   emailChangeTokens   EmailVerificationToken[]
+  authoredRecipes     Recipe[]                 @relation("RecipeAuthor")
+  editedRecipes       Recipe[]                 @relation("RecipeEditor")
 }
 
 // A link sent by email to prove the address belongs to the person: for Registration, or for a User changing their email.
@@ -103,16 +105,20 @@ model Session {
 
 // The main kind of dish a Recipe is, such as Polievky. Its name is unique whatever its letter case (citext) and sorts
 // the Slovak way: the migration gives the column the "sk-x-icu" collation, which Prisma cannot declare.
+// A Category that a Recipe is in cannot be deleted (Restrict).
 model Category {
-  id   String @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name String @unique @db.Citext
+  id      String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name    String   @unique @db.Citext
+  recipes Recipe[]
 }
 
 // A label for finding Recipes, such as Exotika. Its name is unique whatever its letter case (citext) and sorts the
-// Slovak way: the migration gives the column the "sk-x-icu" collation, which Prisma cannot declare.
+// Slovak way: the migration gives the column the "sk-x-icu" collation, which Prisma cannot declare. Deleting a Tag
+// removes it from every Recipe that has it.
 model Tag {
-  id   String @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name String @unique @db.Citext
+  id      String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name    String   @unique @db.Citext
+  recipes Recipe[]
 }
 
 // A set of Units of one kind, such as Hmotnosť. Its name is unique whatever its letter case (citext) and sorts the
@@ -137,4 +143,43 @@ model Unit {
   unitGroup        UnitGroup @relation(fields: [unitGroupId], references: [id], onDelete: Restrict)
 
   @@index([unitGroupId])
+}
+
+// Instructions for preparing a dish. Its name need not be unique and sorts the Slovak way: the migration gives the
+// column the "sk-x-icu" collation, which Prisma cannot declare. Its Author and Editor cannot be deleted while it refers
+// to them (Restrict).
+model Recipe {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String
+  // The short description shown on its card. Null when none was given.
+  description String?
+  // How many portions the Ingredient quantities make, 1 to 100. Null when not given.
+  servings    Int?
+  // The Recipe's own Method, exactly as typed. Null when none was given or it was only whitespace.
+  method      String?
+  categoryId  String   @db.Uuid
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  tags        Tag[]
+  sources     Source[]
+  authorId    String   @db.Uuid
+  author      User     @relation("RecipeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @db.Timestamp(0)
+  editorId    String   @db.Uuid
+  editor      User     @relation("RecipeEditor", fields: [editorId], references: [id], onDelete: Restrict)
+  updatedAt   DateTime @db.Timestamp(0)
+
+  @@index([categoryId])
+  @@index([authorId])
+  @@index([editorId])
+}
+
+// Free text saying where a Recipe came from, often a web address. Shown in the order of `position`, from 0.
+model Source {
+  id       String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId String @db.Uuid
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  position Int
+  text     String
+
+  @@unique([recipeId, position])
 }
