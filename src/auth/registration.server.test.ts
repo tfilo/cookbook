@@ -92,13 +92,13 @@ describe('completeRegistration', () => {
         expect(user).toMatchObject({ username: 'jana', email: 'jana@example.com', role: Role.ADMIN, state: UserState.ACTIVE });
     });
 
-    it('makes every later User Pending', async () => {
+    it('makes every later User a Pending Viewer', async () => {
         const { deps } = setup();
         await complete(deps, await registrationToken(deps, 'jana@example.com'), 'jana');
 
         const user = await complete(deps, await registrationToken(deps, 'peter@example.com'), 'peter');
 
-        expect(user).toMatchObject({ role: Role.USER, state: UserState.PENDING });
+        expect(user).toMatchObject({ role: Role.VIEWER, state: UserState.PENDING });
     });
 
     it('emails every Active Admin about a new Pending User, and nobody else', async () => {

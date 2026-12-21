@@ -1,12 +1,12 @@
 import { useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { Header, type MenuItem } from '@tfilo/tope-ui';
-import { BookOpenIcon, UsersIcon } from '@heroicons/react/16/solid';
+import { BookOpenIcon, FolderIcon, ScaleIcon, TagIcon, UsersIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { showToast } from './toast';
-import { Role } from '../generated/prisma/enums';
+import { mayManageCatalog, mayManageUsers } from '../permissions/permissions';
 
 /** The app's header with the main menu, Profile and Logout. Shown only to a logged-in User. */
 export function AppHeader() {
@@ -19,24 +19,25 @@ export function AppHeader() {
         return null;
     }
 
+    /** A menu item that opens `to`, and is active on it and on the pages under it. */
+    const item = (label: string, icon: MenuItem['icon'], to: '/' | '/tags' | '/units' | '/categories' | '/users'): MenuItem => ({
+        label,
+        icon,
+        active: to === '/' ? pathname === '/' : pathname.startsWith(to),
+        onClick: () => router.navigate({ to })
+    });
+
+    // Items a User may not use are left out; their pages and server functions refuse them too.
     const menu: MenuItem[] = [
-        {
-            label: t('navigation.recipes'),
-            icon: BookOpenIcon,
-            active: pathname === '/',
-            onClick: () => router.navigate({ to: '/' })
-        },
-        // Admin only; the page and its server functions refuse everyone else too.
-        ...(user.role === Role.ADMIN
+        item(t('navigation.recipes'), BookOpenIcon, '/'),
+        ...(mayManageCatalog(user)
             ? [
-                  {
-                      label: t('navigation.users'),
-                      icon: UsersIcon,
-                      active: pathname.startsWith('/users'),
-                      onClick: () => router.navigate({ to: '/users' })
-                  }
+                  item(t('navigation.tags'), TagIcon, '/tags'),
+                  item(t('navigation.units'), ScaleIcon, '/units'),
+                  item(t('navigation.categories'), FolderIcon, '/categories')
               ]
-            : [])
+            : []),
+        ...(mayManageUsers(user) ? [item(t('navigation.users'), UsersIcon, '/users')] : [])
     ];
 
     const handleLogout = async () => {

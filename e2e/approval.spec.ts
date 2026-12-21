@@ -28,12 +28,14 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
     await expect(page.getByTestId('recipes_title')).toBeVisible();
     await page.goto(findLink(notice, `${baseURL}/users`));
 
-    await expect(page.getByTestId('header_menu_item_1')).toHaveAccessibleName('Používatelia');
+    await expect(page.getByTestId('header_menu_item_4')).toHaveAccessibleName('Používatelia');
     await expect(page.getByTestId('users-state-peter')).toHaveText('Čaká na schválenie');
     await page.getByTestId('users-approve-peter').click();
     await expect(latestToast(page, 'users-notice')).toHaveText('Účet peter bol schválený.');
     await expect(page.getByTestId('users-state-peter')).toHaveText('Aktívny');
     await expect(page.getByTestId('users-approve-peter')).toHaveCount(0);
+    // An approved Registration starts as a Viewer.
+    await expect(page.getByTestId('users-table')).toContainText('Čitateľ');
 
     const approved = await waitForEmail('peter@example.com');
     expect(approved.subject).toBe('Váš účet bol schválený');
@@ -44,7 +46,7 @@ test('a new person registers, waits for Approval, an Admin approves them, and th
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
 
-    // A User who is not an Admin has no Používatelia item, and the page sends them back to Recepty.
+    // A Viewer has only Recepty in the menu, and Používatelia sends them back to Recepty.
     await expect(page.getByTestId('recipes_title')).toBeVisible();
     await expect(page.getByTestId('header_menu_item_1')).toHaveCount(0);
     await page.goto('/users');

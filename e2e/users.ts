@@ -21,6 +21,14 @@ export async function registerUser(page: Page, baseURL: string, { email, usernam
     await expect(latestToast(page, 'verify-created')).toBeVisible();
 }
 
+/** On Používatelia, opens the Role of a User, chooses a Role by its value (such as `CREATOR`) and saves it. */
+export async function chooseRole(page: Page, username: string, role: string) {
+    await page.getByTestId(`users-role-${username}`).click();
+    await page.getByTestId('users-role-select').click();
+    await page.getByTestId(`users-role-select_option_${role}_btn`).click();
+    await page.getByTestId('users-role-modal_confirm').click();
+}
+
 /** Fills in and submits the login form. */
 export async function submitLogin(page: Page, identifier: string) {
     await page.goto('/login');

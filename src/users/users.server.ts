@@ -6,6 +6,7 @@ import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
+import { mayManageUsers } from '../permissions/permissions';
 import { UsersError, UsersErrorCode } from './users.errors';
 import { lockAndFindTakenIdentity } from './user-identity.server';
 import type { CreateUserInput } from './users.schema';
@@ -25,9 +26,9 @@ export type UserListItem = {
     state: UserState;
 };
 
-/** Refuses the operation unless the acting User is an Admin. The caller resolved them from an Active session. */
+/** Refuses the operation unless the acting User may manage Users. The caller resolved them from an Active session. */
 function assertAdmin(actor: SessionUser) {
-    if (actor.role !== Role.ADMIN) {
+    if (!mayManageUsers(actor)) {
         throw new UsersError(UsersErrorCode.FORBIDDEN);
     }
 }
@@ -121,7 +122,7 @@ async function notify<T extends string>(user: NotifiedUser, template: T, send: (
 }
 
 /**
- * Approval: makes a Pending User Active, then emails the person that they can log in.
+ * Approval: makes a Pending User Active, keeping the Viewer Role their Registration gave them, then emails the person that they can log in.
  * The email is sent after the change is committed, so it never announces a decision that was not saved, and the row is
  * not kept locked while the mail server answers.
  */
@@ -216,8 +217,8 @@ export async function enableUser(actor: SessionUser, userId: string, now: string
 }
 
 /**
- * Changes a User's Role between User and Admin. A Pending User is approved first. The last Active Admin cannot be made
- * a User, not even by themselves. Their open sessions see the new Role on their next request.
+ * Changes a User's Role to Admin, Creator or Viewer. A Pending User is approved first. The last Active Admin cannot be
+ * made a Creator or a Viewer, not even by themselves. Their open sessions see the new Role on their next request.
  */
 export async function changeUserRole(actor: SessionUser, userId: string, role: Role, now: string): Promise<void> {
     assertAdmin(actor);

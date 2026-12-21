@@ -24,6 +24,9 @@ import { AuthErrorCode } from '../auth/auth.errors';
 
 const NOW = '2026-12-08T10:00:00';
 
+/** Every Role that is refused managing Users. */
+const NON_ADMIN_ROLES = [Role.CREATOR, Role.VIEWER];
+
 afterEach(() => {
     vi.restoreAllMocks();
 });
@@ -74,23 +77,23 @@ describe('listUsers', () => {
         const users = await listUsers(admin);
 
         expect(users.map(({ username, email, state, role }) => ({ username, email, state, role }))).toEqual([
-            { username: 'zuzana', email: 'zuzana@example.com', state: UserState.PENDING, role: Role.USER },
-            { username: 'boris', email: 'boris@example.com', state: UserState.PENDING, role: Role.USER },
-            { username: 'adam', email: 'adam@example.com', state: UserState.DISABLED, role: Role.USER },
-            { username: 'cyril', email: 'cyril@example.com', state: UserState.ACTIVE, role: Role.USER },
+            { username: 'zuzana', email: 'zuzana@example.com', state: UserState.PENDING, role: Role.VIEWER },
+            { username: 'boris', email: 'boris@example.com', state: UserState.PENDING, role: Role.VIEWER },
+            { username: 'adam', email: 'adam@example.com', state: UserState.DISABLED, role: Role.VIEWER },
+            { username: 'cyril', email: 'cyril@example.com', state: UserState.ACTIVE, role: Role.VIEWER },
             { username: 'jana', email: 'jana@example.com', state: UserState.ACTIVE, role: Role.ADMIN }
         ]);
     });
 
-    it('is refused to a User who is not an Admin', async () => {
-        const user = await createTestUser('peter', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s', async (role) => {
+        const user = await createTestUser('peter', NOW, { role });
 
         await expect(listUsers(user)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
     });
 });
 
 describe('approveUser', () => {
-    it('makes a Pending User Active, emails them that they were approved and reports them notified', async () => {
+    it('makes a Pending User an Active Viewer, emails them that they were approved and reports them notified', async () => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
@@ -99,6 +102,7 @@ describe('approveUser', () => {
 
         expect(outcome).toEqual({ notified: true, username: 'peter', email: 'peter@example.com' });
         expect(await stateOf('peter')).toEqual({ state: UserState.ACTIVE, updatedAt: toDbDateTime(LATER) });
+        expect(await roleOf('peter')).toMatchObject({ role: Role.VIEWER });
         expect(mailer.sent).toEqual([
             { to: 'peter@example.com', template: 'user-approved', variables: { username: 'peter', loginLink: `${APP_URL}/login` } }
         ]);
@@ -152,8 +156,8 @@ describe('approveUser', () => {
         expect(mailer.sent).toEqual([]);
     });
 
-    it('is refused to a User who is not an Admin, and changes and sends nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes and sends nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
@@ -226,8 +230,8 @@ describe('rejectUser', () => {
         expect(mailer.sent).toHaveLength(1);
     });
 
-    it('is refused to a User who is not an Admin, and deletes and sends nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and deletes and sends nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
 
@@ -276,6 +280,18 @@ function userCreatedTokenOf(email: Email | undefined): string {
 const NEW_PASSWORD = 'Abcdefghij12';
 
 describe('createUser', () => {
+    it.each([Role.ADMIN, Role.CREATOR, Role.VIEWER])('creates an Active User with the Role %s', async (role) => {
+        const admin = await createAdmin();
+        const { deps } = setup();
+
+        await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role }, LATER);
+
+        expect(await db.user.findUnique({ where: { username: 'peter' }, select: { role: true, state: true } })).toEqual({
+            role,
+            state: UserState.ACTIVE
+        });
+    });
+
     it('creates an Active User with the given Role and emails them that a User was created, with a link to set a password', async () => {
         const admin = await createAdmin();
         const { mailer, deps } = setup();
@@ -302,7 +318,7 @@ describe('createUser', () => {
     it('sends a link that works for 72 hours and lets the new User set their password and log in', async () => {
         const admin = await createAdmin();
         const { mailer, deps } = setup();
-        await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.USER }, LATER);
+        await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.VIEWER }, LATER);
         const token = userCreatedTokenOf(mailer.sent[0]);
 
         await expect(checkPasswordResetToken(token, '2026-12-12T08:30:00')).rejects.toMatchObject({
@@ -321,7 +337,7 @@ describe('createUser', () => {
     it('cannot be logged into before the User sets a password', async () => {
         const admin = await createAdmin();
         const { deps } = setup();
-        await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.USER }, LATER);
+        await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.VIEWER }, LATER);
 
         const { passwordHash } = (await db.user.findUnique({ where: { username: 'peter' }, select: { passwordHash: true } }))!;
 
@@ -341,7 +357,7 @@ describe('createUser', () => {
         await createTestUser('fero', NOW);
         const { mailer, deps } = setup();
 
-        await expect(createUserAsAdmin(deps, admin, { ...input, role: Role.USER }, LATER)).rejects.toMatchObject({ code });
+        await expect(createUserAsAdmin(deps, admin, { ...input, role: Role.VIEWER }, LATER)).rejects.toMatchObject({ code });
 
         expect(await db.user.count()).toBe(2);
         expect(mailer.sent).toEqual([]);
@@ -355,7 +371,7 @@ describe('createUser', () => {
         const outcome = await createUserAsAdmin(
             { mailer: failingMailer, appUrl: APP_URL },
             admin,
-            { email: 'peter@example.com', username: 'peter', role: Role.USER },
+            { email: 'peter@example.com', username: 'peter', role: Role.VIEWER },
             LATER
         );
 
@@ -367,8 +383,8 @@ describe('createUser', () => {
         );
     });
 
-    it('is refused to a User who is not an Admin, and creates and sends nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and creates and sends nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
         const { mailer, deps } = setup();
 
         await expect(
@@ -491,8 +507,8 @@ describe('disableUser', () => {
         });
     });
 
-    it('is refused to a User who is not an Admin, and changes nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW);
 
         await expect(disableUser(fero, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
@@ -530,8 +546,8 @@ describe('enableUser', () => {
         });
     });
 
-    it('is refused to a User who is not an Admin, and changes nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
         await expect(enableUser(fero, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
@@ -545,31 +561,36 @@ function roleOf(username: string) {
 }
 
 describe('changeUserRole', () => {
-    it('makes a User an Admin', async () => {
+    it.each([
+        [Role.VIEWER, Role.CREATOR],
+        [Role.VIEWER, Role.ADMIN],
+        [Role.CREATOR, Role.VIEWER],
+        [Role.CREATOR, Role.ADMIN]
+    ])('makes a %s a %s', async (from, to) => {
         const admin = await createAdmin();
-        const peter = await createTestUser('peter', NOW);
+        const peter = await createTestUser('peter', NOW, { role: from });
 
-        await changeUserRole(admin, peter.id, Role.ADMIN, LATER);
+        await changeUserRole(admin, peter.id, to, LATER);
 
-        expect(await roleOf('peter')).toEqual({ role: Role.ADMIN, updatedAt: toDbDateTime(LATER) });
+        expect(await roleOf('peter')).toEqual({ role: to, updatedAt: toDbDateTime(LATER) });
     });
 
-    it('makes an Admin a User while another Admin stays Active', async () => {
+    it.each([Role.CREATOR, Role.VIEWER])('makes an Admin a %s while another Admin stays Active', async (role) => {
         const admin = await createAdmin();
         const jozef = await createAdmin('jozef');
 
-        await changeUserRole(admin, jozef.id, Role.USER, LATER);
+        await changeUserRole(admin, jozef.id, role, LATER);
 
-        expect(await roleOf('jozef')).toEqual({ role: Role.USER, updatedAt: toDbDateTime(LATER) });
+        expect(await roleOf('jozef')).toEqual({ role, updatedAt: toDbDateTime(LATER) });
     });
 
-    it('lets an Admin make themselves a User while another Admin stays Active', async () => {
+    it('lets an Admin make themselves a Viewer while another Admin stays Active', async () => {
         const admin = await createAdmin();
         await createAdmin('jozef');
 
-        await changeUserRole(admin, admin.id, Role.USER, LATER);
+        await changeUserRole(admin, admin.id, Role.VIEWER, LATER);
 
-        expect(await roleOf('jana')).toMatchObject({ role: Role.USER });
+        expect(await roleOf('jana')).toMatchObject({ role: Role.VIEWER });
     });
 
     it('changes the Role of a Disabled User, and demotes a Disabled Admin even when they are not the only Admin left', async () => {
@@ -577,26 +598,26 @@ describe('changeUserRole', () => {
         await createTestUser('jozef', NOW, { role: Role.ADMIN, state: UserState.DISABLED });
         const jozef = (await db.user.findUnique({ where: { username: 'jozef' } }))!;
 
-        await changeUserRole(admin, jozef.id, Role.USER, LATER);
+        await changeUserRole(admin, jozef.id, Role.VIEWER, LATER);
 
-        expect(await roleOf('jozef')).toMatchObject({ role: Role.USER });
+        expect(await roleOf('jozef')).toMatchObject({ role: Role.VIEWER });
     });
 
-    it('refuses to make the last Active Admin a User, when they target themselves', async () => {
+    it.each([Role.CREATOR, Role.VIEWER])('refuses to make the last Active Admin a %s, when they target themselves', async (role) => {
         const admin = await createAdmin();
         await createTestUser('jozef', NOW, { role: Role.ADMIN, state: UserState.DISABLED });
 
-        await expect(changeUserRole(admin, admin.id, Role.USER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
+        await expect(changeUserRole(admin, admin.id, role, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
 
         expect(await roleOf('jana')).toEqual({ role: Role.ADMIN, updatedAt: toDbDateTime(NOW) });
     });
 
-    it('refuses to make the last Admin who has set a password a User, even when an Admin created by an Admin has not set one yet', async () => {
+    it('refuses to make the last Admin who has set a password a Viewer, even when an Admin created by an Admin has not set one yet', async () => {
         const admin = await createAdmin();
         const { deps } = setup();
         await createUserAsAdmin(deps, admin, { email: 'jozef@example.com', username: 'jozef', role: Role.ADMIN }, LATER);
 
-        await expect(changeUserRole(admin, admin.id, Role.USER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
+        await expect(changeUserRole(admin, admin.id, Role.VIEWER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
 
         expect(await roleOf('jana')).toMatchObject({ role: Role.ADMIN });
     });
@@ -608,16 +629,16 @@ describe('changeUserRole', () => {
         const token = userCreatedTokenOf(mailer.sent[0]);
         await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, LATER);
 
-        await changeUserRole(admin, admin.id, Role.USER, LATER);
+        await changeUserRole(admin, admin.id, Role.VIEWER, LATER);
 
-        expect(await roleOf('jana')).toMatchObject({ role: Role.USER });
+        expect(await roleOf('jana')).toMatchObject({ role: Role.VIEWER });
     });
 
     it('keeps exactly one Active Admin when every Admin demotes another at the same time', async () => {
         const admins = await Promise.all(['ada', 'bea', 'cyril', 'dana', 'emil', 'filip'].map((username) => createAdmin(username)));
 
         const results = await Promise.allSettled(
-            admins.map((admin, index) => changeUserRole(admin, admins[(index + 1) % admins.length].id, Role.USER, LATER))
+            admins.map((admin, index) => changeUserRole(admin, admins[(index + 1) % admins.length].id, Role.VIEWER, LATER))
         );
 
         expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(admins.length - 1);
@@ -628,7 +649,7 @@ describe('changeUserRole', () => {
         const jana = await createAdmin('jana');
         const jozef = await createAdmin('jozef');
 
-        await Promise.allSettled([disableUser(jana, jozef.id, LATER), changeUserRole(jozef, jana.id, Role.USER, LATER)]);
+        await Promise.allSettled([disableUser(jana, jozef.id, LATER), changeUserRole(jozef, jana.id, Role.VIEWER, LATER)]);
 
         expect(await db.user.count({ where: { role: Role.ADMIN, state: UserState.ACTIVE } })).toBe(1);
     });
@@ -639,7 +660,7 @@ describe('changeUserRole', () => {
 
         await expect(changeUserRole(admin, peter.id, Role.ADMIN, LATER)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
-        expect(await roleOf('peter')).toEqual({ role: Role.USER, updatedAt: toDbDateTime(NOW) });
+        expect(await roleOf('peter')).toEqual({ role: Role.VIEWER, updatedAt: toDbDateTime(NOW) });
     });
 
     it('refuses a User who does not exist', async () => {
@@ -650,12 +671,12 @@ describe('changeUserRole', () => {
         });
     });
 
-    it('is refused to a User who is not an Admin, and changes nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
 
         await expect(changeUserRole(fero, fero.id, Role.ADMIN, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
-        expect(await roleOf('fero')).toMatchObject({ role: Role.USER });
+        expect(await roleOf('fero')).toMatchObject({ role });
     });
 });
 
@@ -665,7 +686,7 @@ describe('deleteUser', () => {
         const peter = await createTestUser('peter', NOW);
         await logIn('peter');
         const { deps } = setup();
-        await createUserAsAdmin(deps, admin, { email: 'eva@example.com', username: 'eva', role: Role.USER }, NOW);
+        await createUserAsAdmin(deps, admin, { email: 'eva@example.com', username: 'eva', role: Role.VIEWER }, NOW);
         await disableUser(admin, peter.id, NOW);
         await db.passwordResetToken.create({
             data: { tokenHash: 'peters-token', userId: peter.id, expiresAt: toDbDateTime(LATER), createdAt: toDbDateTime(NOW) }
@@ -729,8 +750,8 @@ describe('deleteUser', () => {
         await expect(deleteUser(admin, peter.id, 'peter')).rejects.toMatchObject({ code: UsersErrorCode.USER_NOT_FOUND });
     });
 
-    it('is refused to a User who is not an Admin, and deletes nothing', async () => {
-        const fero = await createTestUser('fero', NOW);
+    it.each(NON_ADMIN_ROLES)('is refused to a %s, and deletes nothing', async (role) => {
+        const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
         await expect(deleteUser(fero, peter.id, 'peter')).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });

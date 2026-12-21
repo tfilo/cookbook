@@ -30,7 +30,7 @@ export function CreateUserModal({
     const toastContainerId = useId();
 
     const form = useAppForm({
-        defaultValues: { email: '', username: '', role: Role.USER as string },
+        defaultValues: { email: '', username: '', role: Role.VIEWER as string },
         validators: {
             onChange: createUserSchema
         },

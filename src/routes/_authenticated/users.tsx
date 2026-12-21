@@ -1,35 +1,29 @@
 /* eslint-disable react-refresh/only-export-components */
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, NoSymbolIcon, PlayIcon, PlusIcon, XMarkIcon } from '@heroicons/react/16/solid';
+import { CheckIcon, KeyIcon, NoSymbolIcon, PlayIcon, PlusIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Button, createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usersErrorKey } from '../../users/users-error-key';
+import { ChangeRoleModal } from '../../users/change-role-modal';
 import { CreateUserModal } from '../../users/create-user-modal';
 import { DeleteUserModal } from '../../users/delete-user-modal';
-import {
-    approveUserFn,
-    changeUserRoleFn,
-    disableUserFn,
-    enableUserFn,
-    listUsersFn,
-    rejectUserFn,
-    type UsersResult
-} from '../../users/users.functions';
+import { approveUserFn, disableUserFn, enableUserFn, listUsersFn, rejectUserFn, type UsersResult } from '../../users/users.functions';
 import type { NotifiedOutcome, UserListItem } from '../../users/users.server';
 import { DeleteButton } from '../../components/delete-button';
 import { showOutcome, type Outcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
-import { Role, UserState } from '../../generated/prisma/enums';
+import { UserState } from '../../generated/prisma/enums';
+import { mayManageUsers } from '../../permissions/permissions';
 import { runAction, type ActionOutcome } from '../../run-action';
 import type { UsersErrorCode } from '../../users/users.errors';
 
 // Používatelia: the Admin's list of every User, with Approval of Pending ones, and creating, disabling, enabling,
 // changing the Role of and permanently deleting Users.
 export const Route = createFileRoute('/_authenticated/users')({
-    // Guards the page only; the server functions check that the User is an Admin themselves.
+    // Guards the page only; the server functions check the same permission themselves.
     beforeLoad: ({ context }) => {
-        if (context.user.role !== Role.ADMIN) {
+        if (!mayManageUsers(context.user)) {
             throw redirect({ to: '/' });
         }
     },
@@ -54,12 +48,6 @@ const decisions = {
 
 type Decision = keyof typeof decisions;
 
-/** For a User's current Role: the Role the button changes it to, and how the button looks. */
-const roleChanges = {
-    [Role.ADMIN]: { role: Role.USER, icon: ArrowDownIcon, labelKey: 'users.makeUser' },
-    [Role.USER]: { role: Role.ADMIN, icon: ArrowUpIcon, labelKey: 'users.makeAdmin' }
-} as const;
-
 /** Where a User's action buttons are: in the Table's actions column, or in the row laid out for narrow screens. */
 type Layout = 'table' | 'mobile';
 
@@ -75,10 +63,11 @@ function UsersPage() {
     const [rejecting, setRejecting] = useState<UserListItem | null>(null);
     const [creating, setCreating] = useState(false);
     const [deleting, setDeleting] = useState<UserListItem | null>(null);
+    const [changingRole, setChangingRole] = useState<UserListItem | null>(null);
 
     /**
      * Runs an action on a User, then reloads the list in every case: a refusal usually means another Admin acted first.
-     * After the Admin disables or demotes themselves, the reload also takes them off this page.
+     * After the Admin disables themselves, the reload also takes them off this page.
      */
     const act = async <T,>(user: UserListItem, call: () => Promise<UsersResult<T>>, describe: (value: T) => Outcome) => {
         setBusyUserId(user.id);
@@ -104,10 +93,6 @@ function UsersPage() {
 
     const disable = (user: UserListItem) => act(user, () => disableUserFn({ data: { userId: user.id } }), success('users.disabled', user));
     const enable = (user: UserListItem) => act(user, () => enableUserFn({ data: { userId: user.id } }), success('users.enabled', user));
-    const changeRole = (user: UserListItem) => {
-        const { role } = roleChanges[user.role];
-        return act(user, () => changeUserRoleFn({ data: { userId: user.id, role } }), success(`users.roleChanged.${role}`, user));
-    };
 
     const busy = busyUserId !== null;
 
@@ -166,13 +151,13 @@ function UsersPage() {
                 )}
                 <Button
                     data-testid={actionTestId('role', user, layout)}
-                    icon={roleChanges[user.role].icon}
+                    icon={KeyIcon}
                     variant='transparent'
                     disabled={busy}
-                    onClick={() => changeRole(user)}
+                    onClick={() => setChangingRole(user)}
                     showChildren={false}
                 >
-                    {t(roleChanges[user.role].labelKey)}
+                    {t('users.changeRole')}
                 </Button>
                 {user.state === UserState.DISABLED && (
                     <DeleteButton
@@ -284,6 +269,21 @@ function UsersPage() {
                     await router.invalidate();
                 }}
             />
+            {changingRole && (
+                <ChangeRoleModal
+                    user={changingRole}
+                    onCancel={() => setChangingRole(null)}
+                    onChanged={async (user, role) => {
+                        setChangingRole(null);
+                        showOutcome('users', {
+                            kind: 'success',
+                            message: t('users.roleChanged', { username: user.username, role: t(`users.role.${role}`) })
+                        });
+                        // After the Admin changes their own Role, the reload also takes them off this page.
+                        await router.invalidate();
+                    }}
+                />
+            )}
             {deleting && (
                 <DeleteUserModal
                     user={deleting}

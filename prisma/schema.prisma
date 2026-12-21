@@ -13,9 +13,11 @@ datasource db {
   provider = "postgresql"
 }
 
+// A User's level of access. What each Role may do is decided in src/permissions/permissions.ts.
 enum Role {
-  USER
   ADMIN
+  CREATOR
+  VIEWER
 }
 
 enum UserState {
@@ -38,7 +40,7 @@ model User {
   // When the User last chose their own password. Null for a User an Admin created who has not set one yet: nobody
   // can log in as them, so they do not count as an Active Admin who keeps the app managed.
   passwordSetAt       DateTime?                @db.Timestamp(0)
-  role                Role                     @default(USER)
+  role                Role                     @default(VIEWER)
   state               UserState                @default(PENDING)
   createdAt           DateTime                 @db.Timestamp(0)
   updatedAt           DateTime                 @db.Timestamp(0)
