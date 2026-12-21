@@ -44,7 +44,6 @@
             "removeSection": "Odstrániť sekciu {{number}}",
             "ingredientName": "Surovina",
             "unit": "Jednotka",
-            "chooseUnit": "Vyberte jednotku",
             "quantity": "Množstvo",
             "addIngredient": "Pridať surovinu",
             "removeIngredient": "Odstrániť surovinu {{number}}"

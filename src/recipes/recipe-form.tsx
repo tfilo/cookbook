@@ -4,6 +4,7 @@ import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/to
 import { useTranslation } from 'react-i18next';
 import { showToast } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
+import { IngredientHeader, IngredientRow } from './ingredient-row';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
@@ -79,6 +80,8 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
     const router = useRouter();
 
     const unitOptions = toUnitOptions(options.units);
+    /** A chosen Unit shows only its abbreviation, which fits the narrow field. */
+    const abbreviations = new Map(options.units.map((unit) => [unit.id, unit.abbreviation]));
 
     const form = useAppForm({
         defaultValues: EMPTY,
@@ -239,65 +242,67 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                         >
                                             {(ingredients) => (
                                                 <>
+                                                    {ingredients.state.value.length > 0 && (
+                                                        <IngredientHeader
+                                                            name={t('recipes.fields.ingredientName')}
+                                                            quantity={t('recipes.fields.quantity')}
+                                                            unit={t('recipes.fields.unit')}
+                                                        />
+                                                    )}
                                                     {ingredients.state.value.map((_, ingredientIndex) => {
                                                         const prefix = `recipe-section-${index}-ingredient-${ingredientIndex}`;
+                                                        const path = `sections[${index}].ingredients[${ingredientIndex}]` as const;
                                                         return (
                                                             // An Ingredient has no identity of its own while it is edited: its position is its key.
-                                                            <Grid key={ingredientIndex}>
-                                                                <Column colspan={2}>
-                                                                    <form.AppField
-                                                                        name={`sections[${index}].ingredients[${ingredientIndex}].name`}
-                                                                    >
+                                                            <IngredientRow
+                                                                key={ingredientIndex}
+                                                                data-testid={`${prefix}-remove`}
+                                                                removeLabel={t('recipes.fields.removeIngredient', {
+                                                                    number: ingredientIndex + 1
+                                                                })}
+                                                                onRemove={() => ingredients.removeValue(ingredientIndex)}
+                                                                name={
+                                                                    <form.AppField name={`${path}.name`}>
                                                                         {(field) => (
                                                                             <field.Input
                                                                                 data-testid={`${prefix}-name`}
-                                                                                label={t('recipes.fields.ingredientName')}
+                                                                                aria-label={t('recipes.fields.ingredientName')}
                                                                                 autoComplete='off'
                                                                                 maxLength={INGREDIENT_NAME_MAX_LENGTH}
-                                                                                required
                                                                             />
                                                                         )}
                                                                     </form.AppField>
-                                                                </Column>
-                                                                <Column>
-                                                                    <form.AppField
-                                                                        name={`sections[${index}].ingredients[${ingredientIndex}].unitId`}
-                                                                    >
+                                                                }
+                                                                quantity={
+                                                                    <form.AppField name={`${path}.quantity`}>
+                                                                        {(field) => (
+                                                                            <field.Input
+                                                                                data-testid={`${prefix}-quantity`}
+                                                                                aria-label={t('recipes.fields.quantity')}
+                                                                                autoComplete='off'
+                                                                                inputMode='decimal'
+                                                                            />
+                                                                        )}
+                                                                    </form.AppField>
+                                                                }
+                                                                unit={
+                                                                    <form.AppField name={`${path}.unitId`}>
                                                                         {(field) => (
                                                                             <field.Select
                                                                                 data-testid={`${prefix}-unit`}
-                                                                                label={t('recipes.fields.unit')}
+                                                                                aria-label={t('recipes.fields.unit')}
                                                                                 title={t('recipes.fields.unit')}
                                                                                 compact
-                                                                                placeholder={t('recipes.fields.chooseUnit')}
-                                                                                required
+                                                                                placeholder={t('recipes.fields.unit')}
+                                                                                getSelectedLabel={(option) =>
+                                                                                    abbreviations.get(option.value) ?? option.label
+                                                                                }
                                                                                 options={unitOptions}
                                                                             />
                                                                         )}
                                                                     </form.AppField>
-                                                                </Column>
-                                                                <Column>
-                                                                    <form.AppField
-                                                                        name={`sections[${index}].ingredients[${ingredientIndex}].quantity`}
-                                                                    >
-                                                                        {(field) => (
-                                                                            <field.Input
-                                                                                data-testid={`${prefix}-quantity`}
-                                                                                label={t('recipes.fields.quantity')}
-                                                                                autoComplete='off'
-                                                                                inputMode='decimal'
-                                                                                endAction={{
-                                                                                    icon: TrashIcon,
-                                                                                    title: t('recipes.fields.removeIngredient', {
-                                                                                        number: ingredientIndex + 1
-                                                                                    }),
-                                                                                    onClick: () => ingredients.removeValue(ingredientIndex)
-                                                                                }}
-                                                                            />
-                                                                        )}
-                                                                    </form.AppField>
-                                                                </Column>
-                                                            </Grid>
+                                                                }
+                                                            />
                                                         );
                                                     })}
                                                     <Flex>
