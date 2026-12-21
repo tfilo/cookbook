@@ -1,4 +1,4 @@
-// What a User may do, by their Role. The one place that decides it: every server function checks it, and the user
+// What a User can do, by their Role. The one place that decides it: every server function checks it, and the user
 // interface uses the same answers only to hide menu items and buttons. It runs in the browser too, so it reads nothing
 // but its arguments.
 import { Role } from '../generated/prisma/enums';
@@ -9,26 +9,40 @@ export type Actor = { id: string; role: Role };
 /** The part of a Recipe that decides who may change it. */
 export type AuthoredRecipe = { authorId: string };
 
-/** Only an Admin manages Users on Používatelia. */
-export function mayManageUsers(actor: Pick<Actor, 'role'>): boolean {
+function isAdmin(actor: Pick<Actor, 'role'>): boolean {
     return actor.role === Role.ADMIN;
 }
 
-/** Only an Admin manages Tags (Značky), Categories (Kategórie), Units and Unit groups (Jednotky). */
-export function mayManageCatalog(actor: Pick<Actor, 'role'>): boolean {
-    return actor.role === Role.ADMIN;
+/** Only an Admin manages Users on Používatelia. */
+export function canManageUsers(actor: Pick<Actor, 'role'>): boolean {
+    return isAdmin(actor);
+}
+
+/** Only an Admin manages Tags on Značky. */
+export function canManageTags(actor: Pick<Actor, 'role'>): boolean {
+    return isAdmin(actor);
+}
+
+/** Only an Admin manages Units and Unit groups on Jednotky. */
+export function canManageUnits(actor: Pick<Actor, 'role'>): boolean {
+    return isAdmin(actor);
+}
+
+/** Only an Admin manages Categories on Kategórie. */
+export function canManageCategories(actor: Pick<Actor, 'role'>): boolean {
+    return isAdmin(actor);
 }
 
 /** An Admin or a Creator adds Recipes; a Viewer only browses them. */
-export function mayAddRecipe(actor: Pick<Actor, 'role'>): boolean {
-    return actor.role === Role.ADMIN || actor.role === Role.CREATOR;
+export function canAddRecipe(actor: Pick<Actor, 'role'>): boolean {
+    return isAdmin(actor) || actor.role === Role.CREATOR;
 }
 
 /**
  * An Admin changes any Recipe, a Creator only one they are the Author of, and a Viewer none, not even one they added
  * while they were a Creator: the Role alone decides.
  */
-export function mayChangeRecipe(actor: Actor, recipe: AuthoredRecipe): boolean {
+export function canChangeRecipe(actor: Actor, recipe: AuthoredRecipe): boolean {
     switch (actor.role) {
         case Role.ADMIN:
             return true;
@@ -39,7 +53,7 @@ export function mayChangeRecipe(actor: Actor, recipe: AuthoredRecipe): boolean {
     }
 }
 
-/** Whoever may change a Recipe may also delete it. */
-export function mayDeleteRecipe(actor: Actor, recipe: AuthoredRecipe): boolean {
-    return mayChangeRecipe(actor, recipe);
+/** Whoever can change a Recipe may also delete it. */
+export function canDeleteRecipe(actor: Actor, recipe: AuthoredRecipe): boolean {
+    return canChangeRecipe(actor, recipe);
 }

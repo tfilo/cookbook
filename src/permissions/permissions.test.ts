@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Role } from '../generated/prisma/enums';
-import { mayAddRecipe, mayChangeRecipe, mayDeleteRecipe, mayManageCatalog, mayManageUsers } from './permissions';
+import {
+    canAddRecipe,
+    canChangeRecipe,
+    canDeleteRecipe,
+    canManageCategories,
+    canManageTags,
+    canManageUnits,
+    canManageUsers
+} from './permissions';
 
 const AUTHOR_ID = '0193a5e2-7c1d-7000-8000-000000000001';
 const OTHER_ID = '0193a5e2-7c1d-7000-8000-000000000002';
@@ -14,17 +22,21 @@ describe('managing Users', () => {
         [Role.CREATOR, false],
         [Role.VIEWER, false]
     ])('%s: %s', (role, allowed) => {
-        expect(mayManageUsers(user(role))).toBe(allowed);
+        expect(canManageUsers(user(role))).toBe(allowed);
     });
 });
 
-describe('managing Tags, Categories, Units and Unit groups', () => {
+describe.each([
+    ['Tags', canManageTags],
+    ['Units and Unit groups', canManageUnits],
+    ['Categories', canManageCategories]
+])('managing %s', (_, canManage) => {
     it.each([
         [Role.ADMIN, true],
         [Role.CREATOR, false],
         [Role.VIEWER, false]
     ])('%s: %s', (role, allowed) => {
-        expect(mayManageCatalog(user(role))).toBe(allowed);
+        expect(canManage(user(role))).toBe(allowed);
     });
 });
 
@@ -34,13 +46,13 @@ describe('adding a Recipe', () => {
         [Role.CREATOR, true],
         [Role.VIEWER, false]
     ])('%s: %s', (role, allowed) => {
-        expect(mayAddRecipe(user(role))).toBe(allowed);
+        expect(canAddRecipe(user(role))).toBe(allowed);
     });
 });
 
 describe.each([
-    ['changing', mayChangeRecipe],
-    ['deleting', mayDeleteRecipe]
+    ['changing', canChangeRecipe],
+    ['deleting', canDeleteRecipe]
 ])('%s a Recipe', (_, may) => {
     it.each([
         ['an Admin who is its Author', Role.ADMIN, AUTHOR_ID, true],

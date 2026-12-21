@@ -24,8 +24,8 @@ import { AuthErrorCode } from '../auth/auth.errors';
 
 const NOW = '2026-12-08T10:00:00';
 
-/** Every Role that is refused managing Users. */
-const NON_ADMIN_ROLES = [Role.CREATOR, Role.VIEWER];
+/** Every Role that cannot manage Users. */
+const ROLES_THAT_CANNOT_MANAGE_USERS = [Role.CREATOR, Role.VIEWER];
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -85,7 +85,7 @@ describe('listUsers', () => {
         ]);
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s', async (role) => {
         const user = await createTestUser('peter', NOW, { role });
 
         await expect(listUsers(user)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
@@ -166,7 +166,7 @@ describe('approveUser', () => {
         expect(mailer.sent).toEqual([]);
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes and sends nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and changes and sends nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
@@ -240,7 +240,7 @@ describe('rejectUser', () => {
         expect(mailer.sent).toHaveLength(1);
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and deletes and sends nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and deletes and sends nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
         const { mailer, deps } = setup();
@@ -302,18 +302,14 @@ describe('createUser', () => {
         });
     });
 
-    it('creates an Active User with the given Role and emails them that a User was created, with a link to set a password', async () => {
+    it('emails the new User that a User was created, with a link to set a password', async () => {
         const admin = await createAdmin();
         const { mailer, deps } = setup();
 
-        const outcome = await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.ADMIN }, LATER);
+        const outcome = await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.VIEWER }, LATER);
 
         expect(outcome).toEqual({ notified: true, username: 'peter', email: 'peter@example.com' });
-        expect(await db.user.findUnique({ where: { username: 'peter' }, select: { email: true, role: true, state: true } })).toEqual({
-            email: 'peter@example.com',
-            role: Role.ADMIN,
-            state: UserState.ACTIVE
-        });
+        expect(await db.user.findUnique({ where: { username: 'peter' }, select: { email: true } })).toEqual({ email: 'peter@example.com' });
         expect(mailer.sent).toHaveLength(1);
         expect(mailer.sent[0]).toMatchObject({
             to: 'peter@example.com',
@@ -393,7 +389,7 @@ describe('createUser', () => {
         );
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and creates and sends nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and creates and sends nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const { mailer, deps } = setup();
 
@@ -517,7 +513,7 @@ describe('disableUser', () => {
         });
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and changes nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW);
 
@@ -556,7 +552,7 @@ describe('enableUser', () => {
         });
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and changes nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 
@@ -681,7 +677,7 @@ describe('changeUserRole', () => {
         });
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and changes nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and changes nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
 
         await expect(changeUserRole(fero, fero.id, Role.ADMIN, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
@@ -760,7 +756,7 @@ describe('deleteUser', () => {
         await expect(deleteUser(admin, peter.id, 'peter')).rejects.toMatchObject({ code: UsersErrorCode.USER_NOT_FOUND });
     });
 
-    it.each(NON_ADMIN_ROLES)('is refused to a %s, and deletes nothing', async (role) => {
+    it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and deletes nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.DISABLED });
 

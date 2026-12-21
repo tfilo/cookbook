@@ -6,7 +6,7 @@ import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
 import type { Mailer } from '../mail/mailer.types';
-import { mayManageUsers } from '../permissions/permissions';
+import { canManageUsers } from '../permissions/permissions';
 import { UsersError, UsersErrorCode } from './users.errors';
 import { lockAndFindTakenIdentity } from './user-identity.server';
 import type { CreateUserInput } from './users.schema';
@@ -27,8 +27,8 @@ export type UserListItem = {
 };
 
 /** Refuses the operation unless the acting User may manage Users. The caller resolved them from an Active session. */
-function assertMayManageUsers(actor: SessionUser) {
-    if (!mayManageUsers(actor)) {
+function assertCanManageUsers(actor: SessionUser) {
+    if (!canManageUsers(actor)) {
         throw new UsersError(UsersErrorCode.FORBIDDEN);
     }
 }
@@ -37,7 +37,7 @@ const userListSelect = { id: true, username: true, email: true, role: true, stat
 
 /** Every User, for an Admin: Pending Users first, longest waiting first, then everyone else by username. */
 export async function listUsers(actor: SessionUser): Promise<UserListItem[]> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     // One query, so a User approved meanwhile is listed exactly once.
     const users = (await db.user.findMany({ select: userListSelect, orderBy: { username: 'asc' } })).map(({ createdAt, ...user }) => ({
         ...user,
@@ -127,7 +127,7 @@ async function notify<T extends string>(user: NotifiedUser, template: T, send: (
  * not kept locked while the mail server answers.
  */
 export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: string, now: string): Promise<NotifiedOutcome> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     const user = await db.$transaction(async (tx) => {
         // The row lock lets only one of a simultaneous approve and reject act on the User.
         const pending = await lockUser(tx, userId, UserState.PENDING);
@@ -148,7 +148,7 @@ export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: s
  * not kept locked while the mail server answers.
  */
 export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<NotifiedOutcome> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     const user = await db.$transaction(async (tx) => {
         const pending = await lockUser(tx, userId, UserState.PENDING);
         await tx.user.delete({ where: { id: pending.id } });
@@ -167,7 +167,7 @@ export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: st
  * link with "Zabudnuté heslo"; the outcome says whether they were notified.
  */
 export async function createUser(deps: UsersDeps, actor: SessionUser, input: CreateUserInput, now: string): Promise<NotifiedOutcome> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     // A hash of a random secret nobody knows, so no password logs in until the User sets one, and a login attempt
     // takes as long as for any other User.
     const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
@@ -200,7 +200,7 @@ export async function createUser(deps: UsersDeps, actor: SessionUser, input: Cre
  * Their data is kept. The last Active Admin cannot be disabled, not even by themselves.
  */
 export async function disableUser(actor: SessionUser, userId: string, now: string): Promise<void> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
         await lockAdmins(tx);
         const user = await lockUser(tx, userId, UserState.ACTIVE);
@@ -212,7 +212,7 @@ export async function disableUser(actor: SessionUser, userId: string, now: strin
 
 /** Makes a Disabled User Active again, so they can log in. A Pending User is approved instead. */
 export async function enableUser(actor: SessionUser, userId: string, now: string): Promise<void> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
         const user = await lockUser(tx, userId, UserState.DISABLED);
         await tx.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE, updatedAt: toDbDateTime(now) } });
@@ -221,10 +221,11 @@ export async function enableUser(actor: SessionUser, userId: string, now: string
 
 /**
  * Changes a User's Role to Admin, Creator or Viewer. A Pending User is refused: Approval makes them a Viewer, and their
- * Role can be changed after that. The last Active Admin cannot be made a Creator or a Viewer, not even by themselves. Their open sessions see the new Role on their next request.
+ * Role can be changed after that. The last Active Admin cannot be made a Creator or a Viewer, not even by themselves.
+ * Their open sessions see the new Role on their next request.
  */
 export async function changeUserRole(actor: SessionUser, userId: string, role: Role, now: string): Promise<void> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
         await lockAdmins(tx);
         const user = await lockUser(tx, userId);
@@ -243,7 +244,7 @@ export async function changeUserRole(actor: SessionUser, userId: string, role: R
  * The Admin confirms by typing the User's username exactly. An Active User must be disabled first, and a Pending one is rejected instead.
  */
 export async function deleteUser(actor: SessionUser, userId: string, confirmationUsername: string): Promise<void> {
-    assertMayManageUsers(actor);
+    assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
         const user = await lockUser(tx, userId, UserState.DISABLED);
         if (confirmationUsername !== user.username) {

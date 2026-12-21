@@ -11,6 +11,9 @@ import { changeUserRoleFn } from './users.functions';
 import { userRoleSchema } from './users.schema';
 import type { UserListItem } from './users.server';
 
+/** The form's only field: the Role, checked as the server function checks it. */
+const roleFormSchema = userRoleSchema.pick({ role: true });
+
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
     [UsersErrorCode.LAST_ADMIN]: 'role'
@@ -30,6 +33,10 @@ export function ChangeRoleModal({
 
     const form = useAppForm({
         defaultValues: { role: user.role as string },
+        validators: {
+            // A value the Select does not offer is refused under the field, so the parse below always succeeds.
+            onChange: roleFormSchema
+        },
         onSubmit: async ({ value, formApi }) => {
             const data = userRoleSchema.parse({ userId: user.id, role: value.role });
             const result = await runAction(() => changeUserRoleFn({ data }));

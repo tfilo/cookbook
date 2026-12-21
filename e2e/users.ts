@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import type { Role } from '../src/generated/prisma/enums';
 import { findLink, waitForEmail } from './maildev';
 import { latestToast } from './toasts';
 
@@ -21,8 +22,8 @@ export async function registerUser(page: Page, baseURL: string, { email, usernam
     await expect(latestToast(page, 'verify-created')).toBeVisible();
 }
 
-/** On Používatelia, opens the Role of a User, chooses a Role by its value (such as `CREATOR`) and saves it. */
-export async function chooseRole(page: Page, username: string, role: string) {
+/** On Používatelia, opens the Role of a User, chooses a Role and saves it. */
+export async function chooseRole(page: Page, username: string, role: Role) {
     await page.getByTestId(`users-role-${username}`).click();
     await page.getByTestId('users-role-select').click();
     await page.getByTestId(`users-role-select_option_${role}_btn`).click();

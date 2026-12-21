@@ -6,7 +6,8 @@ import { logoutFn } from '../auth/auth.functions';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { showToast } from './toast';
-import { mayManageCatalog, mayManageUsers } from '../permissions/permissions';
+import { canManageCategories, canManageTags, canManageUnits, canManageUsers } from '../permissions/permissions';
+import type { FileRouteTypes } from '../routeTree.gen';
 
 /** The app's header with the main menu, Profile and Logout. Shown only to a logged-in User. */
 export function AppHeader() {
@@ -20,7 +21,7 @@ export function AppHeader() {
     }
 
     /** A menu item that opens `to`, and is active on it and on the pages under it. */
-    const item = (label: string, icon: MenuItem['icon'], to: '/' | '/tags' | '/units' | '/categories' | '/users'): MenuItem => ({
+    const item = (label: string, icon: MenuItem['icon'], to: FileRouteTypes['to']): MenuItem => ({
         label,
         icon,
         active: to === '/' ? pathname === '/' : pathname.startsWith(to),
@@ -30,14 +31,10 @@ export function AppHeader() {
     // Items a User may not use are left out; their pages and server functions refuse them too.
     const menu: MenuItem[] = [
         item(t('navigation.recipes'), BookOpenIcon, '/'),
-        ...(mayManageCatalog(user)
-            ? [
-                  item(t('navigation.tags'), TagIcon, '/tags'),
-                  item(t('navigation.units'), ScaleIcon, '/units'),
-                  item(t('navigation.categories'), FolderIcon, '/categories')
-              ]
-            : []),
-        ...(mayManageUsers(user) ? [item(t('navigation.users'), UsersIcon, '/users')] : [])
+        ...(canManageTags(user) ? [item(t('navigation.tags'), TagIcon, '/tags')] : []),
+        ...(canManageUnits(user) ? [item(t('navigation.units'), ScaleIcon, '/units')] : []),
+        ...(canManageCategories(user) ? [item(t('navigation.categories'), FolderIcon, '/categories')] : []),
+        ...(canManageUsers(user) ? [item(t('navigation.users'), UsersIcon, '/users')] : [])
     ];
 
     const handleLogout = async () => {

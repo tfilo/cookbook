@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { CheckIcon, KeyIcon, NoSymbolIcon, PlayIcon, PlusIcon, XMarkIcon } from '@heroicons/react/16/solid';
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,19 +14,15 @@ import { DeleteButton } from '../../components/delete-button';
 import { showOutcome, type Outcome } from '../../components/toast';
 import { MobileRow } from '../../components/mobile-row';
 import { UserState } from '../../generated/prisma/enums';
-import { mayManageUsers } from '../../permissions/permissions';
+import { onlyFor } from '../../permissions/page-guard';
+import { canManageUsers } from '../../permissions/permissions';
 import { runAction, type ActionOutcome } from '../../run-action';
 import type { UsersErrorCode } from '../../users/users.errors';
 
 // Používatelia: the Admin's list of every User, with Approval of Pending ones, and creating, disabling, enabling,
 // changing the Role of and permanently deleting Users.
 export const Route = createFileRoute('/_authenticated/users')({
-    // Guards the page only; the server functions check the same permission themselves.
-    beforeLoad: ({ context }) => {
-        if (!mayManageUsers(context.user)) {
-            throw redirect({ to: '/' });
-        }
-    },
+    beforeLoad: onlyFor(canManageUsers),
     loader: () => runAction(() => listUsersFn()),
     component: UsersPage
 });

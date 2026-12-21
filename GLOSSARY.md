@@ -11,14 +11,14 @@ _Avoid_: Account, member
 **Role**:
 The level of access a **User** has: **Admin**, **Creator** or **Viewer**.
 
-**Admin**:
+**Admin** (administrátor):
 A **User** who manages other **Users**, **Categories**, **Tags**, **Units** and **Unit groups**, and can change or delete any **Recipe**. The first **User** ever registered becomes an **Admin**.
 
-**Creator**:
+**Creator** (tvorca):
 A **User** who adds **Recipes** and can change or delete only their own, using the existing **Categories**, **Tags** and **Units**.
 _Avoid_: Editor
 
-**Viewer**:
+**Viewer** (čitateľ):
 A **User** who can only browse **Recipes**. An approved **Registration** starts as a **Viewer**.
 _Avoid_: Reader, guest
 

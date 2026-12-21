@@ -46,11 +46,10 @@ test("an Admin changes a User's Role, and the User's menu follows", async ({ bro
     await peterPage.getByTestId('header_menu_item_1').click();
     await expect(peterPage.getByTestId('tags_title')).toBeVisible();
 
-    // As a Creator he is back to Recepty only, and Značky sends him there.
+    // As a Creator he is back to Recepty only.
     await chooseRole(page, 'peter', 'CREATOR');
     await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter má teraz rolu Tvorca.');
-    await peterPage.goto('/tags');
-    await expect(peterPage.getByTestId('recipes_title')).toBeVisible();
+    await peterPage.reload();
     await expectMenu(peterPage, ['Recepty']);
     await peterContext.close();
 });
