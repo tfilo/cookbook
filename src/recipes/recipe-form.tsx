@@ -81,7 +81,8 @@ export type EditedRecipe = { id: string; values: RecipeFormValues };
 export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOptions; recipe?: EditedRecipe }>) {
     const { t } = useTranslation();
     const router = useRouter();
-    const texts = recipe ? 'recipes.editPage' : 'recipes.createPage';
+    /** Where the page's title and button labels are in the translations. */
+    const pageKeys = recipe ? 'recipes.editPage' : 'recipes.createPage';
     /** Back and Cancel return to the Recipe being changed, or to Recepty. */
     const leave = () =>
         recipe ? router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } }) : router.navigate({ to: '/' });
@@ -108,6 +109,10 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                     { error: result.error, message: t(recipeErrorKey(result.error)) },
                     { testId: 'recipe-form-error' }
                 );
+                // A Recipe someone deleted meanwhile cannot be saved again: leave the form for Recepty.
+                if (result.error === RecipeErrorCode.NOT_FOUND) {
+                    await router.navigate({ to: '/' });
+                }
                 return;
             }
             showToast('success', t(recipe ? 'recipes.updated' : 'recipes.created', { name: value.name.trim() }), {
@@ -127,7 +132,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
         >
             <Page
                 data-testid='recipe-form'
-                title={t(`${texts}.title`)}
+                title={t(`${pageKeys}.title`)}
                 onBack={leave}
             >
                 <Grid>
@@ -422,14 +427,14 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                 </Section>
                 <Flex>
                     <form.AppForm>
-                        <form.SubscribeButton data-testid='recipe-submit'>{t(`${texts}.submit`)}</form.SubscribeButton>
+                        <form.SubscribeButton data-testid='recipe-submit'>{t(`${pageKeys}.submit`)}</form.SubscribeButton>
                     </form.AppForm>
                     <Button
                         data-testid='recipe-cancel'
                         variant='outline'
                         onClick={leave}
                     >
-                        {t(`${texts}.cancel`)}
+                        {t(`${pageKeys}.cancel`)}
                     </Button>
                 </Flex>
             </Page>

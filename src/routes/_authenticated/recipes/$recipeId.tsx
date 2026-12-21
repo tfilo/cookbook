@@ -5,12 +5,12 @@ import { Button, Column, Flex, Grid, List, Modal, Notice, Page, Section } from '
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from '../../../components/delete-button';
-import { showToast } from '../../../components/toast';
+import { showOutcome } from '../../../components/toast';
 import { formatDateTime } from '../../../date-time-format';
 import { canChangeRecipe, canDeleteRecipe, type Actor } from '../../../permissions/permissions';
 import { RecipeErrorCode, recipeErrorKey } from '../../../recipes/recipes.errors';
 import { deleteRecipeFn, getRecipeFn } from '../../../recipes/recipes.functions';
-import { recipeIdSchema } from '../../../recipes/recipes.schema';
+import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { ingredientLine } from '../../../recipes/ingredient-line';
 import { sourceLink } from '../../../recipes/source-link';
@@ -19,11 +19,7 @@ import { runAction } from '../../../run-action';
 // A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty.
 // Those who may change or delete it see a button for each; the server checks the same itself.
 export const Route = createFileRoute('/_authenticated/recipes/$recipeId')({
-    loader: ({ params }) =>
-        // An address that names no Recipe is answered like a deleted one.
-        recipeIdSchema.safeParse({ id: params.recipeId }).success
-            ? runAction(() => getRecipeFn({ data: { id: params.recipeId } }))
-            : ({ ok: false, error: RecipeErrorCode.NOT_FOUND } as const),
+    loader: ({ params }) => loadForRecipeId(params.recipeId, (id) => runAction(() => getRecipeFn({ data: { id } }))),
     component: RecipePage
 });
 
@@ -72,10 +68,14 @@ function RecipeView({ recipe, user, onBack }: Readonly<{ recipe: RecipeDetail; u
     const remove = async () => {
         const result = await runAction(() => deleteRecipeFn({ data: { id: recipe.id } }));
         if (!result.ok) {
-            showToast('error', t(recipeErrorKey(result.error)), { testId: 'recipe-error' });
+            showOutcome('recipe', { kind: 'error', message: t(recipeErrorKey(result.error)) });
+            // A Recipe someone deleted meanwhile is gone: there is nothing left on this page.
+            if (result.error === RecipeErrorCode.NOT_FOUND) {
+                await router.navigate({ to: '/' });
+            }
             return;
         }
-        showToast('success', t('recipes.deleted', { name: recipe.name }), { testId: 'recipe-notice' });
+        showOutcome('recipe', { kind: 'success', message: t('recipes.deleted', { name: recipe.name }) });
         await router.navigate({ to: '/' });
     };
 

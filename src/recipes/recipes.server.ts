@@ -109,7 +109,12 @@ function assertCanAdd(actor: SessionUser) {
  * and refuses it when it does not exist, for example after someone deleted it meanwhile (NOT_FOUND), or when the
  * acting User may not change or delete it (FORBIDDEN).
  */
-async function lockRecipe(tx: Prisma.TransactionClient, id: string, allowed: typeof canChangeRecipe, actor: SessionUser): Promise<void> {
+async function lockRecipeIfAllowed(
+    tx: Prisma.TransactionClient,
+    id: string,
+    allowed: typeof canChangeRecipe,
+    actor: SessionUser
+): Promise<void> {
     const [recipe] = await tx.$queryRaw<{ authorId: string }[]>`SELECT "authorId" FROM "Recipe" WHERE id = ${id}::uuid FOR UPDATE`;
     if (!recipe) {
         throw new RecipeError(RecipeErrorCode.NOT_FOUND);
@@ -309,7 +314,7 @@ export const recipesService = {
     ): Promise<{ id: string }> {
         return refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
-                await lockRecipe(tx, id, canChangeRecipe, actor);
+                await lockRecipeIfAllowed(tx, id, canChangeRecipe, actor);
                 await assertIngredientUnits(tx, sections);
                 // Sections take their Ingredients with them (Cascade).
                 await tx.source.deleteMany({ where: { recipeId: id } });
@@ -333,7 +338,7 @@ export const recipesService = {
     /** Deletes a Recipe with its Sections and Sources. Refused when it was deleted meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN). */
     async remove(actor: SessionUser, id: string): Promise<void> {
         await db.$transaction(async (tx) => {
-            await lockRecipe(tx, id, canDeleteRecipe, actor);
+            await lockRecipeIfAllowed(tx, id, canDeleteRecipe, actor);
             await tx.recipe.delete({ where: { id }, select: { id: true } });
         });
     }
