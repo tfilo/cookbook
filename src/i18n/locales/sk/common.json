@@ -17,7 +17,35 @@
     },
     "tags": {
         "title": "Značky",
-        "empty": "Zatiaľ tu nie sú žiadne značky."
+        "empty": "Zatiaľ tu nie sú žiadne značky.",
+        "columns": {
+            "name": "Názov",
+            "actions": "Akcie"
+        },
+        "create": "Pridať značku",
+        "created": "Značka {{name}} bola pridaná.",
+        "createModal": {
+            "title": "Pridať značku",
+            "confirm": "Pridať"
+        },
+        "renamed": "Značka bola premenovaná na {{name}}.",
+        "renameModal": {
+            "title": "Premenovať značku",
+            "confirm": "Uložiť"
+        },
+        "delete": "Odstrániť",
+        "deleted": "Značka {{name}} bola odstránená.",
+        "deleteModal": {
+            "title": "Odstrániť značku",
+            "body": "Značka {{name}} bude odstránená. Túto akciu nie je možné vrátiť.",
+            "confirm": "Odstrániť"
+        },
+        "errors": {
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "NOT_FOUND": "Značka už neexistuje.",
+            "NAME_TAKEN": "Značka s týmto názvom už existuje.",
+            "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
+        }
     },
     "units": {
         "title": "Jednotky",
@@ -50,7 +78,7 @@
         },
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
-            "CATEGORY_NOT_FOUND": "Kategória už neexistuje.",
+            "NOT_FOUND": "Kategória už neexistuje.",
             "NAME_TAKEN": "Kategória s týmto názvom už existuje.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
@@ -84,8 +112,8 @@
             "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
             "mismatch": "Heslá sa nezhodujú."
         },
-        "categoryId": {
-            "invalid": "Neplatný identifikátor kategórie."
+        "id": {
+            "invalid": "Neplatný identifikátor."
         }
     },
     "auth": {

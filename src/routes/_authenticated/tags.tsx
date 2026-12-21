@@ -1,11 +1,30 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createFileRoute } from '@tanstack/react-router';
-import { EmptyListPage } from '../../components/empty-list-page';
+import { NamedListPage, type NamedListFunctions } from '../../named-lists/named-list-page';
 import { onlyFor } from '../../permissions/page-guard';
 import { canManageTags } from '../../permissions/permissions';
+import { runAction } from '../../run-action';
+import { createTagFn, deleteTagFn, listTagsFn, renameTagFn } from '../../tags/tags.functions';
 
-// Značky: the Admin's list of Tags. Until they can be managed, it shows its empty state.
-// It has no server functions yet; each one added must check canManageTags itself.
+// Značky: the Admin's named list of Tags. Each server function checks canManageTags itself.
 export const Route = createFileRoute('/_authenticated/tags')({
     beforeLoad: onlyFor(canManageTags),
-    component: () => <EmptyListPage list='tags' />
+    loader: () => runAction(() => listTagsFn()),
+    component: TagsPage
 });
+
+const functions: NamedListFunctions = {
+    create: (name) => createTagFn({ data: { name } }),
+    rename: (id, name) => renameTagFn({ data: { id, name } }),
+    remove: (id) => deleteTagFn({ data: { id } })
+};
+
+function TagsPage() {
+    return (
+        <NamedListPage
+            list='tags'
+            items={Route.useLoaderData()}
+            functions={functions}
+        />
+    );
+}

@@ -107,3 +107,10 @@ model Category {
   id   String @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name String @unique @db.Citext
 }
+
+// A label for finding Recipes, such as Exotika. Its name is unique whatever its letter case (citext) and sorts the
+// Slovak way: the migration gives the column the "sk-x-icu" collation, which Prisma cannot declare.
+model Tag {
+  id   String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name String @unique @db.Citext
+}
