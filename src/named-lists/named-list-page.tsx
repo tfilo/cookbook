@@ -17,15 +17,32 @@ export type NamedListFunctions = NamedItemSaving & {
     remove: (id: string) => Promise<NamedListResult<unknown>>;
 };
 
+type NamedListProps = Readonly<{
+    list: NamedListKey;
+    /** The route loader's result. */
+    items: ActionOutcome<NamedItem[], NamedListErrorCode>;
+    functions: NamedListFunctions;
+}>;
+
+/** The Admin's page of the named list `list`: its title and the list. */
+export function NamedListPage(props: NamedListProps) {
+    const { t } = useTranslation();
+
+    return (
+        <Page
+            data-testid={props.list}
+            title={t(`${props.list}.title`)}
+        >
+            <NamedList {...props} />
+        </Page>
+    );
+}
+
 /**
- * The Admin's page of the named list `list`, sorted the Slovak way, with adding, renaming and deleting its items.
- * `items` is the route loader's result.
+ * The named list `list`, sorted the Slovak way, with adding, renaming and deleting its items: the contents of its page,
+ * or of a part of a page that shows more than one list, such as the Unit groups on Jednotky.
  */
-export function NamedListPage({
-    list,
-    items,
-    functions
-}: Readonly<{ list: NamedListKey; items: ActionOutcome<NamedItem[], NamedListErrorCode>; functions: NamedListFunctions }>) {
+export function NamedList({ list, items, functions }: NamedListProps) {
     const { t } = useTranslation();
     const router = useRouter();
     const errorKey = namedListErrorKey(list);
@@ -68,10 +85,7 @@ export function NamedListPage({
     ]);
 
     return (
-        <Page
-            data-testid={list}
-            title={t(`${list}.title`)}
-        >
+        <>
             {items.ok ? (
                 <>
                     <Flex justify='end'>
@@ -135,6 +149,6 @@ export function NamedListPage({
                     }
                 }}
             />
-        </Page>
+        </>
     );
 }

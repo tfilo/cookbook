@@ -114,3 +114,27 @@ model Tag {
   id   String @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name String @unique @db.Citext
 }
+
+// A set of Units of one kind, such as Hmotnosť. Its name is unique whatever its letter case (citext) and sorts the
+// Slovak way: the migration gives the column the "sk-x-icu" collation, which Prisma cannot declare. A Unit group that
+// holds a Unit cannot be deleted (Restrict).
+model UnitGroup {
+  id    String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name  String @unique @db.Citext
+  units Unit[]
+}
+
+// What an Ingredient is measured in, such as Gram. Its name is unique whatever its letter case (citext), across every
+// Unit group, and sorts the Slovak way: the migration gives the column the "sk-x-icu" collation. Its abbreviation, such
+// as "g", need not be unique.
+model Unit {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name             String    @unique @db.Citext
+  abbreviation     String
+  // False for a Unit such as "Podľa potreby", whose Ingredients have no quantity.
+  requiresQuantity Boolean
+  unitGroupId      String    @db.Uuid
+  unitGroup        UnitGroup @relation(fields: [unitGroupId], references: [id], onDelete: Restrict)
+
+  @@index([unitGroupId])
+}

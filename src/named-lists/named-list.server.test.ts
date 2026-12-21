@@ -4,6 +4,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { Role } from '../generated/prisma/client';
 import { categoriesService } from '../categories/categories.server';
 import { tagsService } from '../tags/tags.server';
+import { unitGroupsService } from '../units/units.server';
 import { NamedListErrorCode } from './named-list.errors';
 import type { NamedListService } from './named-list.server';
 
@@ -24,7 +25,8 @@ async function names(service: NamedListService, admin: SessionUser): Promise<str
 // Every named list runs on the same services, so each one is checked against the same expectations.
 describe.each([
     ['Tags', tagsService],
-    ['Categories', categoriesService]
+    ['Categories', categoriesService],
+    ['Unit groups', unitGroupsService]
 ])('%s', (_, service) => {
     describe('list', () => {
         it('lists every item sorted the Slovak way, whatever the letter case', async () => {

@@ -12,7 +12,9 @@ export const NamedListErrorCode = {
     /** The item was deleted meanwhile, for example by another Admin. */
     NOT_FOUND: 'NOT_FOUND',
     /** Another item of the list has this name, whatever its letter case. */
-    NAME_TAKEN: 'NAME_TAKEN'
+    NAME_TAKEN: 'NAME_TAKEN',
+    /** The item cannot be deleted while something refers to it, such as a Unit group that holds a Unit. */
+    IN_USE: 'IN_USE'
 } as const;
 
 export type NamedListErrorCode = (typeof NamedListErrorCode)[keyof typeof NamedListErrorCode];
