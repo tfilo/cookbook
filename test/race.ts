@@ -54,6 +54,11 @@ export async function raceForUser(userId: string, calls: (() => Promise<unknown>
     return raceForRows([Prisma.sql`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`], calls, options);
 }
 
+/** Runs service calls that change or delete one Recipe so that they overlap, by keeping its row locked (`raceForRows`). */
+export async function raceForRecipe(recipeId: string, calls: (() => Promise<unknown>)[], options: RaceOptions = {}) {
+    return raceForRows([Prisma.sql`SELECT id FROM "Recipe" WHERE id = ${recipeId}::uuid FOR UPDATE`], calls, options);
+}
+
 /** Fails the test unless the call succeeded or was refused with this domain error: never, say, with a database error. */
 export function expectSucceededOrRefused(outcome: PromiseSettledResult<unknown>, code: string) {
     if (outcome.status === 'rejected') {

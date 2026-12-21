@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recipeFormSchema, recipeFormSchemaFor, recipeIdSchema } from './recipes.schema';
+import { recipeFormSchema, recipeFormSchemaFor, recipeIdSchema, recipeUpdateSchema } from './recipes.schema';
 
 const CATEGORY_ID = '0193a5e2-7c1d-7000-8000-000000000001';
 const TAG_ID = '0193a5e2-7c1d-7000-8000-000000000002';
@@ -328,5 +328,23 @@ describe('recipeIdSchema', () => {
 
     it.each([[''], ['gulas'], [`${TAG_ID}-1`], [undefined]])('rejects the id %j', (id) => {
         expect(recipeIdSchema.safeParse({ id }).error?.issues).toMatchObject([{ path: ['id'], message: 'Neplatný identifikátor.' }]);
+    });
+});
+
+describe('recipeUpdateSchema', () => {
+    it('accepts the Recipe to change with its new values, validated like a new one', () => {
+        expect(recipeUpdateSchema.parse({ ...EMPTY_FORM, id: TAG_ID })).toEqual({ ...MINIMAL, id: TAG_ID });
+    });
+
+    it.each([[''], ['gulas'], [`${TAG_ID}-1`], [undefined]])('rejects the id %j', (id) => {
+        expect(recipeUpdateSchema.safeParse({ ...EMPTY_FORM, id }).error?.issues).toMatchObject([
+            { path: ['id'], message: 'Neplatný identifikátor.' }
+        ]);
+    });
+
+    it('rejects new values a new Recipe could not have', () => {
+        expect(recipeUpdateSchema.safeParse({ ...EMPTY_FORM, id: TAG_ID, name: ' ' }).error?.issues).toMatchObject([
+            { path: ['name'], message: REQUIRED }
+        ]);
     });
 });

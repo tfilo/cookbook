@@ -21,6 +21,9 @@ import { checkPasswordResetToken, resetPassword } from '../auth/password-reset.s
 import { login, resolveSession } from '../auth/session.server';
 import { hashPassword } from '../auth/password.server';
 import { AuthErrorCode } from '../auth/auth.errors';
+import { categoriesService } from '../categories/categories.server';
+import type { RecipeInput } from '../recipes/recipes.schema';
+import { recipesService } from '../recipes/recipes.server';
 
 const NOW = '2026-12-08T10:00:00';
 
@@ -36,6 +39,16 @@ function createAdmin(username = 'jana'): Promise<SessionUser> {
 }
 
 const APP_URL = 'https://cookbook.example.com';
+
+/** A Recipe with only what is required, for a Category still to be chosen. */
+const MINIMAL_RECIPE: Omit<RecipeInput, 'name' | 'categoryId'> = {
+    description: null,
+    servings: null,
+    tagIds: [],
+    method: null,
+    sources: [],
+    sections: []
+};
 const LATER = '2026-12-09T08:30:00';
 
 function setup() {
@@ -706,6 +719,40 @@ describe('deleteUser', () => {
         // Nobody else's data goes with them.
         expect(await stateOf('eva')).toMatchObject({ state: UserState.ACTIVE });
         expect(await db.passwordResetToken.count()).toBe(1);
+    });
+
+    it('moves every Recipe they are the Author or Editor of to the Admin deleting them, keeping the times', async () => {
+        const admin = await createAdmin();
+        // An Admin, so he can change Fero's Recipe too.
+        const peter = await createTestUser('peter', NOW, { role: Role.ADMIN });
+        const fero = await createTestUser('fero', NOW, { role: Role.CREATOR });
+        const soups = await categoriesService.create(admin, { name: 'Polievky' });
+        const recipe = (name: string) => ({ ...MINIMAL_RECIPE, name, categoryId: soups.id });
+        const authored = await recipesService.create(peter, recipe('Guláš'), NOW);
+        const edited = await recipesService.create(fero, recipe('Kapustnica'), NOW);
+        await recipesService.update(peter, authored.id, recipe('Guláš'), LATER);
+        await recipesService.update(admin, edited.id, recipe('Kapustnica'), NOW);
+        await recipesService.update(peter, edited.id, recipe('Kapustnica'), LATER);
+        const ferosOwn = await recipesService.create(fero, recipe('Bábovka'), NOW);
+        await disableUser(admin, peter.id, NOW);
+
+        await deleteUser(admin, peter.id, 'peter');
+
+        expect(await recipesService.get(authored.id)).toMatchObject({
+            authorId: admin.id,
+            author: 'jana',
+            createdAt: NOW,
+            editor: 'jana',
+            updatedAt: LATER
+        });
+        expect(await recipesService.get(edited.id)).toMatchObject({
+            authorId: fero.id,
+            author: 'fero',
+            createdAt: NOW,
+            editor: 'jana',
+            updatedAt: LATER
+        });
+        expect(await recipesService.get(ferosOwn.id)).toMatchObject({ author: 'fero', editor: 'fero' });
     });
 
     it('deletes a Disabled Admin', async () => {

@@ -1,12 +1,13 @@
-// The services behind Recepty and the Recipe pages: every User lists and opens Recipes, a Creator or an Admin adds them.
+// The services behind Recepty and the Recipe pages: every User lists and opens Recipes, a Creator or an Admin adds them,
+// and who may change or delete one is decided by its Author (canChangeRecipe).
 import type { SessionUser } from '../auth/auth.types';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
 import { Prisma } from '../generated/prisma/client';
 import type { NamedItem } from '../named-lists/named-list.server';
-import { canAddRecipe } from '../permissions/permissions';
+import { canAddRecipe, canChangeRecipe, canDeleteRecipe } from '../permissions/permissions';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
-import type { RecipeInput } from './recipes.schema';
+import type { RecipeFormValues, RecipeInput } from './recipes.schema';
 
 /** A Recipe on Recepty: what its card shows. The short description is shown only here. */
 export type RecipeCard = {
@@ -58,6 +59,25 @@ const cardSelect = { id: true, name: true, description: true } as const;
 
 const positionOrder = { position: 'asc' } as const;
 
+const editSelect = {
+    name: true,
+    description: true,
+    servings: true,
+    categoryId: true,
+    tags: { select: { id: true }, orderBy: nameOrder },
+    method: true,
+    sources: { select: { text: true }, orderBy: positionOrder },
+    sections: {
+        select: {
+            name: true,
+            method: true,
+            ingredients: { select: { name: true, unitId: true, quantity: true }, orderBy: positionOrder }
+        },
+        orderBy: positionOrder
+    },
+    authorId: true
+} as const;
+
 const detailSelect = {
     id: true,
     name: true,
@@ -80,6 +100,21 @@ const detailSelect = {
 
 function assertCanAdd(actor: SessionUser) {
     if (!canAddRecipe(actor)) {
+        throw new RecipeError(RecipeErrorCode.FORBIDDEN);
+    }
+}
+
+/**
+ * Locks the Recipe until the transaction ends, so a change or a delete running at the same time waits for this one,
+ * and refuses it when it does not exist, for example after someone deleted it meanwhile (NOT_FOUND), or when the
+ * acting User may not change or delete it (FORBIDDEN).
+ */
+async function lockRecipe(tx: Prisma.TransactionClient, id: string, allowed: typeof canChangeRecipe, actor: SessionUser): Promise<void> {
+    const [recipe] = await tx.$queryRaw<{ authorId: string }[]>`SELECT "authorId" FROM "Recipe" WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!recipe) {
+        throw new RecipeError(RecipeErrorCode.NOT_FOUND);
+    }
+    if (!allowed(actor, recipe)) {
         throw new RecipeError(RecipeErrorCode.FORBIDDEN);
     }
 }
@@ -149,7 +184,7 @@ function createSections(sections: RecipeInput['sections']) {
 
 /**
  * Every User lists and opens Recipes, so reading needs no acting User: the server functions refuse a request without a
- * session. A Creator or an Admin adds them.
+ * session. A Creator or an Admin adds them; an Admin changes and deletes any, a Creator only those they are the Author of.
  */
 export const recipesService = {
     /** Every Recipe as a card, the last changed first; ties are broken by id so the order is stable. */
@@ -226,5 +261,80 @@ export const recipesService = {
                 });
             })
         );
+    },
+
+    /**
+     * A Recipe as the form shows it for changing it: every value as typed, empty where none was given. Refused when it
+     * does not exist (NOT_FOUND) and when the acting User may not change it (FORBIDDEN).
+     */
+    async forEdit(actor: SessionUser, id: string): Promise<RecipeFormValues> {
+        const recipe = await db.recipe.findUnique({ where: { id }, select: editSelect });
+        if (!recipe) {
+            throw new RecipeError(RecipeErrorCode.NOT_FOUND);
+        }
+        const { authorId, tags, sources, sections, description, servings, method, ...fields } = recipe;
+        if (!canChangeRecipe(actor, { authorId })) {
+            throw new RecipeError(RecipeErrorCode.FORBIDDEN);
+        }
+        return {
+            ...fields,
+            description: description ?? '',
+            servings: servings === null ? '' : String(servings),
+            tagIds: tags.map((tag) => tag.id),
+            method: method ?? '',
+            sources: sources.map((source) => source.text),
+            sections: sections.map((section) => ({
+                name: section.name,
+                method: section.method ?? '',
+                ingredients: section.ingredients.map(({ name, unitId, quantity }) => ({
+                    name,
+                    unitId,
+                    quantity: quantity === null ? '' : quantity.toString()
+                }))
+            }))
+        };
+    },
+
+    /**
+     * Replaces the whole Recipe in one transaction, with the acting User as its Editor and `now` as its changed time; its
+     * Author and added time stay. Saves running at the same time wait for each other, and the last one wins. Refused
+     * when the Recipe was deleted meanwhile (NOT_FOUND), when the acting User may not change it (FORBIDDEN), and for the
+     * same reasons as a new Recipe.
+     */
+    async update(
+        actor: SessionUser,
+        id: string,
+        { tagIds, sources, sections, ...fields }: RecipeInput,
+        now: string
+    ): Promise<{ id: string }> {
+        return refuseMissingChoices(() =>
+            db.$transaction(async (tx) => {
+                await lockRecipe(tx, id, canChangeRecipe, actor);
+                await assertIngredientUnits(tx, sections);
+                // Sections take their Ingredients with them (Cascade).
+                await tx.source.deleteMany({ where: { recipeId: id } });
+                await tx.section.deleteMany({ where: { recipeId: id } });
+                return tx.recipe.update({
+                    where: { id },
+                    data: {
+                        ...fields,
+                        tags: { set: tagIds.map((tagId) => ({ id: tagId })) },
+                        sources: { create: sources.map((text, position) => ({ text, position })) },
+                        sections: createSections(sections),
+                        editorId: actor.id,
+                        updatedAt: toDbDateTime(now)
+                    },
+                    select: { id: true }
+                });
+            })
+        );
+    },
+
+    /** Deletes a Recipe with its Sections and Sources. Refused when it was deleted meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN). */
+    async remove(actor: SessionUser, id: string): Promise<void> {
+        await db.$transaction(async (tx) => {
+            await lockRecipe(tx, id, canDeleteRecipe, actor);
+            await tx.recipe.delete({ where: { id }, select: { id: true } });
+        });
     }
 };

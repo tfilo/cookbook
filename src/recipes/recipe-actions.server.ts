@@ -24,5 +24,8 @@ export const recipeActions = {
     list: () => run(() => recipesService.list()),
     get: ({ id }: { id: string }) => run(() => recipesService.get(id)),
     formOptions: () => run((actor) => recipesService.formOptions(actor)),
-    create: (input: RecipeInput) => run((actor) => recipesService.create(actor, input, wallClockNow()))
+    create: (input: RecipeInput) => run((actor) => recipesService.create(actor, input, wallClockNow())),
+    forEdit: ({ id }: { id: string }) => run((actor) => recipesService.forEdit(actor, id)),
+    update: ({ id, ...input }: RecipeInput & { id: string }) => run((actor) => recipesService.update(actor, id, input, wallClockNow())),
+    remove: ({ id }: { id: string }) => run((actor) => recipesService.remove(actor, id))
 };

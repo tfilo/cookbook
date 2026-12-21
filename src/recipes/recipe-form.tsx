@@ -8,7 +8,7 @@ import { IngredientHeader, IngredientRow } from './ingredient-row';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
-import { createRecipeFn } from './recipes.functions';
+import { createRecipeFn, updateRecipeFn } from './recipes.functions';
 import {
     DESCRIPTION_MAX_LENGTH,
     INGREDIENT_NAME_MAX_LENGTH,
@@ -71,25 +71,34 @@ function ingredientField(error: string, { section, ingredient }: IngredientPosit
     return `sections[${section}].ingredients[${ingredient}].${field}` as const;
 }
 
+/** The Recipe the form changes: its id and its values as the form holds them. */
+export type EditedRecipe = { id: string; values: RecipeFormValues };
+
 /**
- * A Creator or an Admin adds a Recipe on its own page, choosing its Category and Tags from `options`. Once saved, it
- * opens the Recipe.
+ * A Creator or an Admin adds a Recipe on its own page, or changes `recipe`, choosing its Category and Tags from
+ * `options`. Once saved, it opens the Recipe.
  */
-export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>) {
+export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOptions; recipe?: EditedRecipe }>) {
     const { t } = useTranslation();
     const router = useRouter();
+    const texts = recipe ? 'recipes.editPage' : 'recipes.createPage';
+    /** Back and Cancel return to the Recipe being changed, or to Recepty. */
+    const leave = () =>
+        recipe ? router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } }) : router.navigate({ to: '/' });
 
     const unitOptions = toUnitOptions(options.units);
     /** A chosen Unit shows only its abbreviation, which fits the narrow field. */
     const abbreviations = new Map(options.units.map((unit) => [unit.id, unit.abbreviation]));
 
     const form = useAppForm({
-        defaultValues: EMPTY,
+        defaultValues: recipe?.values ?? EMPTY,
         validators: {
             onChange: recipeFormSchemaFor(options.units)
         },
         onSubmit: async ({ value, formApi }) => {
-            const result = await runAction(() => createRecipeFn({ data: value }));
+            const result = await runAction(() =>
+                recipe ? updateRecipeFn({ data: { ...value, id: recipe.id } }) : createRecipeFn({ data: value })
+            );
             if (!result.ok) {
                 placeRefusal(
                     formApi,
@@ -101,7 +110,9 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                 );
                 return;
             }
-            showToast('success', t('recipes.created', { name: value.name.trim() }), { testId: 'recipe-form-notice' });
+            showToast('success', t(recipe ? 'recipes.updated' : 'recipes.created', { name: value.name.trim() }), {
+                testId: 'recipe-form-notice'
+            });
             await router.navigate({ to: '/recipes/$recipeId', params: { recipeId: result.value.id } });
         }
     });
@@ -116,8 +127,8 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
         >
             <Page
                 data-testid='recipe-form'
-                title={t('recipes.createPage.title')}
-                onBack={() => router.navigate({ to: '/' })}
+                title={t(`${texts}.title`)}
+                onBack={leave}
             >
                 <Grid>
                     <Column colspan={3}>
@@ -411,14 +422,14 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                 </Section>
                 <Flex>
                     <form.AppForm>
-                        <form.SubscribeButton data-testid='recipe-submit'>{t('recipes.createPage.submit')}</form.SubscribeButton>
+                        <form.SubscribeButton data-testid='recipe-submit'>{t(`${texts}.submit`)}</form.SubscribeButton>
                     </form.AppForm>
                     <Button
                         data-testid='recipe-cancel'
                         variant='outline'
-                        onClick={() => router.navigate({ to: '/' })}
+                        onClick={leave}
                     >
-                        {t('recipes.createPage.cancel')}
+                        {t(`${texts}.cancel`)}
                     </Button>
                 </Flex>
             </Page>

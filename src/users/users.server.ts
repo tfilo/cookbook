@@ -240,7 +240,8 @@ export async function changeUserRole(actor: SessionUser, userId: string, role: R
 }
 
 /**
- * Permanently deletes a Disabled User and, through the database's cascading deletes, their sessions and links.
+ * Permanently deletes a Disabled User and, through the database's cascading deletes, their sessions and links. Every
+ * Recipe they are the Author or the Editor of moves to the acting Admin in the same transaction, keeping its times.
  * The Admin confirms by typing the User's username exactly. An Active User must be disabled first, and a Pending one is rejected instead.
  */
 export async function deleteUser(actor: SessionUser, userId: string, confirmationUsername: string): Promise<void> {
@@ -250,6 +251,8 @@ export async function deleteUser(actor: SessionUser, userId: string, confirmatio
         if (confirmationUsername !== user.username) {
             throw new UsersError(UsersErrorCode.USERNAME_MISMATCH);
         }
+        await tx.recipe.updateMany({ where: { authorId: user.id }, data: { authorId: actor.id } });
+        await tx.recipe.updateMany({ where: { editorId: user.id }, data: { editorId: actor.id } });
         await tx.user.delete({ where: { id: user.id } });
     });
 }

@@ -16,11 +16,18 @@
         "empty": "Zatiaľ tu nie sú žiadne recepty.",
         "create": "Pridať recept",
         "created": "Recept {{name}} bol pridaný.",
+        "updated": "Recept {{name}} bol uložený.",
+        "deleted": "Recept {{name}} bol odstránený.",
         "createPage": {
             "title": "Pridať recept",
             "submit": "Uložiť",
             "cancel": "Zrušiť",
             "noCategories": "Recept sa nedá pridať, kým nie je žiadna kategória. Požiadajte správcu, aby nejakú pridal."
+        },
+        "editPage": {
+            "title": "Upraviť recept",
+            "submit": "Uložiť",
+            "cancel": "Zrušiť"
         },
         "fields": {
             "name": "Názov",
@@ -54,7 +61,14 @@
             "sources": "Zdroje",
             "author": "Pridal",
             "editor": "Upravil",
-            "byAt": "{{username}}, {{dateTime}}"
+            "byAt": "{{username}}, {{dateTime}}",
+            "edit": "Upraviť recept",
+            "delete": "Odstrániť recept"
+        },
+        "deleteModal": {
+            "title": "Odstrániť recept",
+            "body": "Recept {{name}} bude natrvalo odstránený. Túto akciu nie je možné vrátiť.",
+            "confirm": "Odstrániť"
         },
         "errors": {
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
@@ -406,7 +420,7 @@
         "deleted": "Používateľ {{username}} bol natrvalo odstránený.",
         "deleteModal": {
             "title": "Natrvalo odstrániť používateľa",
-            "body": "Používateľ {{username}} bude natrvalo odstránený. Túto akciu nie je možné vrátiť.",
+            "body": "Používateľ {{username}} bude natrvalo odstránený. Recepty, ktoré pridal alebo naposledy upravil, prejdú na vás. Túto akciu nie je možné vrátiť.",
             "label": "Pre potvrdenie zadajte používateľské meno {{username}}",
             "confirm": "Odstrániť natrvalo"
         },

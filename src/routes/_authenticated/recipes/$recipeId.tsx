@@ -1,10 +1,15 @@
 /* eslint-disable react-refresh/only-export-components */
+import { PencilIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Grid, Column, List, Notice, Page, Section } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, List, Modal, Notice, Page, Section } from '@tfilo/tope-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DeleteButton } from '../../../components/delete-button';
+import { showToast } from '../../../components/toast';
 import { formatDateTime } from '../../../date-time-format';
+import { canChangeRecipe, canDeleteRecipe, type Actor } from '../../../permissions/permissions';
 import { RecipeErrorCode, recipeErrorKey } from '../../../recipes/recipes.errors';
-import { getRecipeFn } from '../../../recipes/recipes.functions';
+import { deleteRecipeFn, getRecipeFn } from '../../../recipes/recipes.functions';
 import { recipeIdSchema } from '../../../recipes/recipes.schema';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { ingredientLine } from '../../../recipes/ingredient-line';
@@ -12,6 +17,7 @@ import { sourceLink } from '../../../recipes/source-link';
 import { runAction } from '../../../run-action';
 
 // A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty.
+// Those who may change or delete it see a button for each; the server checks the same itself.
 export const Route = createFileRoute('/_authenticated/recipes/$recipeId')({
     loader: ({ params }) =>
         // An address that names no Recipe is answered like a deleted one.
@@ -25,6 +31,7 @@ function RecipePage() {
     const { t } = useTranslation();
     const router = useRouter();
     const recipe = Route.useLoaderData();
+    const { user } = Route.useRouteContext();
     const back = () => router.navigate({ to: '/' });
 
     if (!recipe.ok) {
@@ -45,14 +52,32 @@ function RecipePage() {
     return (
         <RecipeView
             recipe={recipe.value}
+            user={user}
             onBack={back}
         />
     );
 }
 
-/** The Recipe's name, its Sections, its own Method, its Sources and, last, who added it and who last changed it, and when. */
-function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
+/**
+ * The Recipe's name, its Sections, its own Method, its Sources and, last, who added it and who last changed it, and when.
+ * Above them, the buttons to change and delete it, for `user` when they may.
+ */
+function RecipeView({ recipe, user, onBack }: Readonly<{ recipe: RecipeDetail; user: Actor; onBack: () => void }>) {
     const { t } = useTranslation();
+    const router = useRouter();
+    const [deleting, setDeleting] = useState(false);
+    const mayChange = canChangeRecipe(user, recipe);
+    const mayDelete = canDeleteRecipe(user, recipe);
+
+    const remove = async () => {
+        const result = await runAction(() => deleteRecipeFn({ data: { id: recipe.id } }));
+        if (!result.ok) {
+            showToast('error', t(recipeErrorKey(result.error)), { testId: 'recipe-error' });
+            return;
+        }
+        showToast('success', t('recipes.deleted', { name: recipe.name }), { testId: 'recipe-notice' });
+        await router.navigate({ to: '/' });
+    };
 
     return (
         <Page
@@ -60,6 +85,28 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
             title={recipe.name}
             onBack={onBack}
         >
+            {(mayChange || mayDelete) && (
+                <Flex justify='end'>
+                    {mayChange && (
+                        <Button
+                            data-testid='recipe-edit'
+                            icon={PencilIcon}
+                            variant='transparent'
+                            showChildren={false}
+                            onClick={() => router.navigate({ to: '/recipes/$recipeId/edit', params: { recipeId: recipe.id } })}
+                        >
+                            {t('recipes.detail.edit')}
+                        </Button>
+                    )}
+                    {mayDelete && (
+                        <DeleteButton
+                            data-testid='recipe-delete'
+                            label={t('recipes.detail.delete')}
+                            onClick={() => setDeleting(true)}
+                        />
+                    )}
+                </Flex>
+            )}
             {recipe.sections.map((section, index) => (
                 // Sections are shown in their saved order, which does not change on this page.
                 <Section
@@ -123,6 +170,20 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     </p>
                 </Column>
             </Grid>
+            <Modal
+                data-testid='recipe-delete-modal'
+                openModal={deleting}
+                variant='danger'
+                title={t('recipes.deleteModal.title')}
+                body={t('recipes.deleteModal.body', { name: recipe.name })}
+                confirmLabel={t('recipes.deleteModal.confirm')}
+                onClose={async (confirm) => {
+                    setDeleting(false);
+                    if (confirm) {
+                        await remove();
+                    }
+                }}
+            />
         </Page>
     );
 }
