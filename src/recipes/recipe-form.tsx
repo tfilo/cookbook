@@ -1,4 +1,4 @@
-import { PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
@@ -6,18 +6,22 @@ import { showToast } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { runAction } from '../run-action';
-import { RecipeErrorCode, recipeErrorKey } from './recipes.errors';
+import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
 import { createRecipeFn } from './recipes.functions';
 import {
     DESCRIPTION_MAX_LENGTH,
+    INGREDIENT_NAME_MAX_LENGTH,
+    INGREDIENTS_MAX,
     METHOD_MAX_LENGTH,
     RECIPE_NAME_MAX_LENGTH,
-    recipeFormSchema,
+    recipeFormSchemaFor,
+    SECTION_NAME_MAX_LENGTH,
+    SECTIONS_MAX,
     SOURCE_MAX_LENGTH,
     SOURCES_MAX,
     type RecipeFormValues
 } from './recipes.schema';
-import type { RecipeFormOptions } from './recipes.server';
+import type { RecipeFormOptions, RecipeUnit } from './recipes.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
@@ -25,10 +29,46 @@ const fieldOfError = {
     [RecipeErrorCode.TAG_NOT_FOUND]: 'tagIds'
 } as const;
 
-/** A new Recipe's form: everything empty, no Category chosen yet. */
-const EMPTY: RecipeFormValues = { name: '', description: '', servings: '', categoryId: '', tagIds: [], method: '', sources: [] };
+type SectionValues = RecipeFormValues['sections'][number];
+type IngredientValues = SectionValues['ingredients'][number];
+
+const EMPTY_INGREDIENT: IngredientValues = { name: '', unitId: '', quantity: '' };
+const EMPTY_SECTION: SectionValues = { name: '', ingredients: [], method: '' };
+
+/** A new Recipe's form: everything empty, no Category chosen yet, and one empty Section. */
+const EMPTY: RecipeFormValues = {
+    name: '',
+    description: '',
+    servings: '',
+    categoryId: '',
+    tagIds: [],
+    method: '',
+    sources: [],
+    sections: [EMPTY_SECTION]
+};
 
 const toOptions = (items: NamedItem[]) => items.map(({ id, name }) => ({ value: id, label: name }));
+
+/** The Units as Select options, grouped by Unit group; `units` are sorted by Unit group already. */
+function toUnitOptions(units: RecipeUnit[]) {
+    const groups: { label: string; options: { value: string; label: string }[] }[] = [];
+    for (const unit of units) {
+        const option = { value: unit.id, label: `${unit.name} (${unit.abbreviation})` };
+        const last = groups.at(-1);
+        if (last?.label === unit.unitGroupName) {
+            last.options.push(option);
+        } else {
+            groups.push({ label: unit.unitGroupName, options: [option] });
+        }
+    }
+    return groups;
+}
+
+/** The form field a refusal about one Ingredient is shown under: its quantity, or its Unit when that is gone. */
+function ingredientField(error: string, { section, ingredient }: IngredientPosition) {
+    const field = error === RecipeErrorCode.QUANTITY_REQUIRED ? 'quantity' : 'unitId';
+    return `sections[${section}].ingredients[${ingredient}].${field}` as const;
+}
 
 /**
  * A Creator or an Admin adds a Recipe on its own page, choosing its Category and Tags from `options`. Once saved, it
@@ -38,17 +78,21 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
     const { t } = useTranslation();
     const router = useRouter();
 
+    const unitOptions = toUnitOptions(options.units);
+
     const form = useAppForm({
         defaultValues: EMPTY,
         validators: {
-            onChange: recipeFormSchema
+            onChange: recipeFormSchemaFor(options.units)
         },
         onSubmit: async ({ value, formApi }) => {
             const result = await runAction(() => createRecipeFn({ data: value }));
             if (!result.ok) {
                 placeRefusal(
                     formApi,
-                    fieldOfError,
+                    result.details === undefined
+                        ? fieldOfError
+                        : { ...fieldOfError, [result.error]: ingredientField(result.error, result.details) },
                     { error: result.error, message: t(recipeErrorKey(result.error)) },
                     { testId: 'recipe-form-error' }
                 );
@@ -140,7 +184,165 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                             )}
                         </form.AppField>
                     </Column>
-                    <Column colspan={2}>
+                </Grid>
+                <form.AppField
+                    name='sections'
+                    mode='array'
+                >
+                    {(sections) => (
+                        <>
+                            {sections.state.value.map((_, index) => {
+                                const number = index + 1;
+                                return (
+                                    // A Section has no identity of its own while it is edited: its position is its key.
+                                    <Section
+                                        key={index}
+                                        title={t('recipes.fields.section', { number })}
+                                        actions={[
+                                            {
+                                                icon: ArrowUpIcon,
+                                                title: t('recipes.fields.moveSectionUp', { number }),
+                                                disabled: index === 0,
+                                                onClick: () => sections.moveValue(index, index - 1)
+                                            },
+                                            {
+                                                icon: ArrowDownIcon,
+                                                title: t('recipes.fields.moveSectionDown', { number }),
+                                                disabled: index === sections.state.value.length - 1,
+                                                onClick: () => sections.moveValue(index, index + 1)
+                                            },
+                                            {
+                                                icon: TrashIcon,
+                                                title: t('recipes.fields.removeSection', { number }),
+                                                onClick: () => sections.removeValue(index)
+                                            }
+                                        ]}
+                                    >
+                                        <Grid maxRows={1}>
+                                            <Column>
+                                                <form.AppField name={`sections[${index}].name`}>
+                                                    {(field) => (
+                                                        <field.Input
+                                                            data-testid={`recipe-section-${index}-name`}
+                                                            label={t('recipes.fields.sectionName')}
+                                                            autoComplete='off'
+                                                            maxLength={SECTION_NAME_MAX_LENGTH}
+                                                            required
+                                                        />
+                                                    )}
+                                                </form.AppField>
+                                            </Column>
+                                        </Grid>
+                                        <form.AppField
+                                            name={`sections[${index}].ingredients`}
+                                            mode='array'
+                                        >
+                                            {(ingredients) => (
+                                                <>
+                                                    {ingredients.state.value.map((_, line) => {
+                                                        const prefix = `recipe-section-${index}-ingredient-${line}`;
+                                                        return (
+                                                            // An Ingredient has no identity of its own while it is edited: its position is its key.
+                                                            <Grid key={line}>
+                                                                <Column colspan={2}>
+                                                                    <form.AppField name={`sections[${index}].ingredients[${line}].name`}>
+                                                                        {(field) => (
+                                                                            <field.Input
+                                                                                data-testid={`${prefix}-name`}
+                                                                                label={t('recipes.fields.ingredientName')}
+                                                                                autoComplete='off'
+                                                                                maxLength={INGREDIENT_NAME_MAX_LENGTH}
+                                                                                required
+                                                                            />
+                                                                        )}
+                                                                    </form.AppField>
+                                                                </Column>
+                                                                <Column>
+                                                                    <form.AppField name={`sections[${index}].ingredients[${line}].unitId`}>
+                                                                        {(field) => (
+                                                                            <field.Select
+                                                                                data-testid={`${prefix}-unit`}
+                                                                                label={t('recipes.fields.unit')}
+                                                                                title={t('recipes.fields.unit')}
+                                                                                compact
+                                                                                placeholder={t('recipes.fields.chooseUnit')}
+                                                                                required
+                                                                                options={unitOptions}
+                                                                            />
+                                                                        )}
+                                                                    </form.AppField>
+                                                                </Column>
+                                                                <Column>
+                                                                    <form.AppField
+                                                                        name={`sections[${index}].ingredients[${line}].quantity`}
+                                                                    >
+                                                                        {(field) => (
+                                                                            <field.Input
+                                                                                data-testid={`${prefix}-quantity`}
+                                                                                label={t('recipes.fields.quantity')}
+                                                                                autoComplete='off'
+                                                                                inputMode='decimal'
+                                                                                endAction={{
+                                                                                    icon: TrashIcon,
+                                                                                    title: t('recipes.fields.removeIngredient', {
+                                                                                        number: line + 1
+                                                                                    }),
+                                                                                    onClick: () => ingredients.removeValue(line)
+                                                                                }}
+                                                                            />
+                                                                        )}
+                                                                    </form.AppField>
+                                                                </Column>
+                                                            </Grid>
+                                                        );
+                                                    })}
+                                                    <Flex>
+                                                        <Button
+                                                            data-testid={`recipe-section-${index}-add-ingredient`}
+                                                            icon={PlusIcon}
+                                                            variant='outline'
+                                                            disabled={ingredients.state.value.length >= INGREDIENTS_MAX}
+                                                            onClick={() => ingredients.pushValue(EMPTY_INGREDIENT)}
+                                                        >
+                                                            {t('recipes.fields.addIngredient')}
+                                                        </Button>
+                                                    </Flex>
+                                                </>
+                                            )}
+                                        </form.AppField>
+                                        <Grid maxRows={1}>
+                                            <Column>
+                                                <form.AppField name={`sections[${index}].method`}>
+                                                    {(field) => (
+                                                        <field.TextArea
+                                                            data-testid={`recipe-section-${index}-method`}
+                                                            label={t('recipes.fields.sectionMethod')}
+                                                            rows={5}
+                                                            maxLength={METHOD_MAX_LENGTH}
+                                                        />
+                                                    )}
+                                                </form.AppField>
+                                            </Column>
+                                        </Grid>
+                                    </Section>
+                                );
+                            })}
+                            <Flex>
+                                <Button
+                                    data-testid='recipe-add-section'
+                                    icon={PlusIcon}
+                                    variant='outline'
+                                    disabled={sections.state.value.length >= SECTIONS_MAX}
+                                    onClick={() => sections.pushValue(EMPTY_SECTION)}
+                                >
+                                    {t('recipes.fields.addSection')}
+                                </Button>
+                            </Flex>
+                        </>
+                    )}
+                </form.AppField>
+                <Grid maxRows={1}>
+                    <Column>
                         <form.AppField name='method'>
                             {(field) => (
                                 <field.TextArea

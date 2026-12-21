@@ -90,9 +90,17 @@ export const unitsService = {
         assertFound(await refuseInvalidWrite(() => db.unit.updateMany({ where: { id }, data: values })));
     },
 
-    /** Deletes a Unit. Refused when it was deleted meanwhile. */
+    /** Deletes a Unit. Refused when an Ingredient uses it (IN_USE), and when it was deleted meanwhile. */
     async remove(actor: SessionUser, id: string): Promise<void> {
         assertCanManage(actor);
-        assertFound(await db.unit.deleteMany({ where: { id } }));
+        try {
+            assertFound(await db.unit.deleteMany({ where: { id } }));
+        } catch (error) {
+            // The foreign key from Ingredient refuses (Restrict).
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+                throw new UnitError(UnitErrorCode.IN_USE);
+            }
+            throw error;
+        }
     }
 };

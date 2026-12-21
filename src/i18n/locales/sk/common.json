@@ -34,7 +34,22 @@
             "sources": "Zdroje",
             "source": "Zdroj {{number}}",
             "addSource": "Pridať zdroj",
-            "removeSource": "Odstrániť zdroj {{number}}"
+            "removeSource": "Odstrániť zdroj {{number}}",
+            "sections": "Sekcie",
+            "section": "Sekcia {{number}}",
+            "sectionName": "Názov sekcie",
+            "sectionMethod": "Postup sekcie",
+            "addSection": "Pridať sekciu",
+            "moveSectionUp": "Posunúť sekciu {{number}} vyššie",
+            "moveSectionDown": "Posunúť sekciu {{number}} nižšie",
+            "removeSection": "Odstrániť sekciu {{number}}",
+            "ingredients": "Suroviny",
+            "ingredientName": "Surovina",
+            "unit": "Jednotka",
+            "chooseUnit": "Vyberte jednotku",
+            "quantity": "Množstvo",
+            "addIngredient": "Pridať surovinu",
+            "removeIngredient": "Odstrániť surovinu {{number}}"
         },
         "detail": {
             "method": "Postup",
@@ -48,6 +63,8 @@
             "NOT_FOUND": "Recept neexistuje. Možno ho medzitým niekto odstránil.",
             "CATEGORY_NOT_FOUND": "Vybraná kategória medzitým zanikla. Vyberte inú.",
             "TAG_NOT_FOUND": "Niektorá z vybraných značiek medzitým zanikla. Skontrolujte značky.",
+            "UNIT_NOT_FOUND": "Vybraná jednotka medzitým zanikla. Vyberte inú.",
+            "QUANTITY_REQUIRED": "Táto jednotka vyžaduje množstvo.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
@@ -161,6 +178,7 @@
             "NOT_FOUND": "Jednotka už neexistuje.",
             "NAME_TAKEN": "Jednotka s týmto názvom už existuje.",
             "UNIT_GROUP_NOT_FOUND": "Vybraná kategória jednotiek už neexistuje.",
+            "IN_USE": "Jednotku nie je možné odstrániť, kým ju používa niektorá surovina v recepte.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         },
         "chooseUnitGroup": "Vyberte kategóriu jednotiek"
@@ -256,6 +274,22 @@
         },
         "sources": {
             "tooMany": "Recept môže mať najviac {{max}} zdrojov."
+        },
+        "quantity": {
+            "invalid": "Množstvo musí byť číslo od 0,01 do 99 999,99 s najviac dvomi desatinnými miestami.",
+            "required": "Táto jednotka vyžaduje množstvo."
+        },
+        "unit": {
+            "required": "Vyberte jednotku."
+        },
+        "ingredients": {
+            "tooMany": "Sekcia môže mať najviac {{max}} surovín."
+        },
+        "section": {
+            "empty": "Pridajte surovinu alebo napíšte postup sekcie."
+        },
+        "sections": {
+            "tooMany": "Recept môže mať najviac {{max}} sekcií."
         }
     },
     "auth": {

@@ -134,13 +134,14 @@ model UnitGroup {
 // Unit group, and sorts the Slovak way: the migration gives the column the "sk-x-icu" collation. Its abbreviation, such
 // as "g", need not be unique.
 model Unit {
-  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name             String    @unique @db.Citext
+  id               String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name             String       @unique @db.Citext
   abbreviation     String
   // False for a Unit such as "Podľa potreby", whose Ingredients have no quantity.
   requiresQuantity Boolean
-  unitGroupId      String    @db.Uuid
-  unitGroup        UnitGroup @relation(fields: [unitGroupId], references: [id], onDelete: Restrict)
+  unitGroupId      String       @db.Uuid
+  unitGroup        UnitGroup    @relation(fields: [unitGroupId], references: [id], onDelete: Restrict)
+  ingredients      Ingredient[]
 
   @@index([unitGroupId])
 }
@@ -149,7 +150,7 @@ model Unit {
 // column the "sk-x-icu" collation, which Prisma cannot declare. Its Author and Editor cannot be deleted while it refers
 // to them (Restrict).
 model Recipe {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name        String
   // The short description shown on its card. Null when none was given.
   description String?
@@ -157,16 +158,17 @@ model Recipe {
   servings    Int?
   // The Recipe's own Method, exactly as typed. Null when none was given or it was only whitespace.
   method      String?
-  categoryId  String   @db.Uuid
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  String    @db.Uuid
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   tags        Tag[]
   sources     Source[]
-  authorId    String   @db.Uuid
-  author      User     @relation("RecipeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  createdAt   DateTime @db.Timestamp(0)
-  editorId    String   @db.Uuid
-  editor      User     @relation("RecipeEditor", fields: [editorId], references: [id], onDelete: Restrict)
-  updatedAt   DateTime @db.Timestamp(0)
+  sections    Section[]
+  authorId    String    @db.Uuid
+  author      User      @relation("RecipeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @db.Timestamp(0)
+  editorId    String    @db.Uuid
+  editor      User      @relation("RecipeEditor", fields: [editorId], references: [id], onDelete: Restrict)
+  updatedAt   DateTime  @db.Timestamp(0)
 
   @@index([categoryId])
   @@index([authorId])
@@ -182,4 +184,37 @@ model Source {
   text     String
 
   @@unique([recipeId, position])
+}
+
+// A part of a Recipe, such as preparing the meat, with its own Ingredients and Method. Shown in the order of `position`,
+// from 0. A saved Section has at least one Ingredient or a Method (recipeFormSchema checks it).
+model Section {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId    String       @db.Uuid
+  recipe      Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  position    Int
+  name        String
+  // The Section's Method, exactly as typed. Null when none was given or it was only whitespace.
+  method      String?
+  ingredients Ingredient[]
+
+  @@unique([recipeId, position])
+}
+
+// One line of a Section, shown in the order of `position`, from 0. A Unit that an Ingredient uses cannot be deleted
+// (Restrict).
+model Ingredient {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sectionId String   @db.Uuid
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  position  Int
+  name      String
+  unitId    String   @db.Uuid
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  // From 0.01 to 99 999.99, exact. Null when none was given, which only a Unit that does not require one allows when
+  // the Recipe is saved.
+  quantity  Decimal? @db.Decimal(7, 2)
+
+  @@unique([sectionId, position])
+  @@index([unitId])
 }

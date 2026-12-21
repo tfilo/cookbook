@@ -3,6 +3,8 @@ import { createTestUser } from '../../test/test-user';
 import { categoriesService } from '../categories/categories.server';
 import { Role } from '../generated/prisma/client';
 import { tagsService } from '../tags/tags.server';
+import { UnitErrorCode } from '../units/units.errors';
+import { unitGroupsService, unitsService } from '../units/units.server';
 import { RecipeErrorCode } from './recipes.errors';
 import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
@@ -11,19 +13,32 @@ const NOW = '2026-12-21T10:00:00';
 const LATER = '2026-12-21T11:30:00';
 const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
-/** An Admin, the Categories Polievky and Dezerty, and the Tags Huby and Bezmäsité, by name. */
+/**
+ * An Admin, the Categories Polievky and Dezerty, the Tags Huby and Bezmäsité, and the Units Gram and Kus, which require
+ * a quantity, and Štipka, which does not, by name.
+ */
 async function setUp() {
     const admin = await createTestUser('jana', NOW, { role: Role.ADMIN });
     const soups = await categoriesService.create(admin, { name: 'Polievky' });
     const desserts = await categoriesService.create(admin, { name: 'Dezerty' });
     const mushrooms = await tagsService.create(admin, { name: 'Huby' });
     const meatless = await tagsService.create(admin, { name: 'Bezmäsité' });
-    return { admin, soups, desserts, mushrooms, meatless };
+    const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
+    const other = await unitGroupsService.create(admin, { name: 'Ostatné' });
+    const gram = await unitsService.create(admin, { name: 'Gram', abbreviation: 'g', unitGroupId: mass.id, requiresQuantity: true });
+    const piece = await unitsService.create(admin, { name: 'Kus', abbreviation: 'ks', unitGroupId: other.id, requiresQuantity: true });
+    const pinch = await unitsService.create(admin, { name: 'Štipka', abbreviation: 'št.', unitGroupId: other.id, requiresQuantity: false });
+    return { admin, soups, desserts, mushrooms, meatless, gram, piece, pinch };
 }
 
 /** A Recipe with only what is required. */
 function minimal(categoryId: string, name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], method: null, sources: [] };
+    return { name, description: null, servings: null, categoryId, tagIds: [], method: null, sources: [], sections: [] };
+}
+
+/** A Section with only Ingredients, each as [name, Unit id, quantity]. */
+function section(name: string, ingredients: [string, string, string | null][]): RecipeInput['sections'][number] {
+    return { name, method: null, ingredients: ingredients.map(([name, unitId, quantity]) => ({ name, unitId, quantity })) };
 }
 
 describe('create and get', () => {
@@ -41,7 +56,8 @@ describe('create and get', () => {
                 categoryId: soups.id,
                 tagIds: [mushrooms.id, meatless.id],
                 method,
-                sources: ['https://example.com/hribova', 'babka Mária']
+                sources: ['https://example.com/hribova', 'babka Mária'],
+                sections: []
             },
             NOW
         );
@@ -49,6 +65,7 @@ describe('create and get', () => {
         expect(await recipesService.get(id)).toEqual({
             id,
             name: 'Hríbová polievka',
+            sections: [],
             method,
             sources: ['https://example.com/hribova', 'babka Mária'],
             authorId: author.id,
@@ -64,7 +81,85 @@ describe('create and get', () => {
 
         const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
 
-        expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', method: null, sources: [] });
+        expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', sections: [], method: null, sources: [] });
+    });
+
+    it('keeps the Sections and their Ingredients in the order given, with exact quantities', async () => {
+        const { admin, soups, gram, piece, pinch } = await setUp();
+        const method = 'Mäso opečieme.\n\n  Podlejeme.\n';
+        const sections = [
+            {
+                ...section('Mäso', [
+                    ['hovädzie', gram.id, '500'],
+                    ['cibuľa', piece.id, '2'],
+                    ['soľ', pinch.id, null]
+                ]),
+                method
+            },
+            section('Omáčka', [
+                ['múka', gram.id, '0.5'],
+                ['smotana', gram.id, '99999.99'],
+                ['korenie', pinch.id, '1.25']
+            ]),
+            { name: 'Podávanie', ingredients: [], method: 'Podávame s chlebom.' }
+        ];
+
+        const { id } = await recipesService.create(admin, { ...minimal(soups.id), sections }, NOW);
+
+        expect((await recipesService.get(id)).sections).toEqual([
+            {
+                name: 'Mäso',
+                method,
+                ingredients: [
+                    { name: 'hovädzie', quantity: '500', unit: 'g' },
+                    { name: 'cibuľa', quantity: '2', unit: 'ks' },
+                    { name: 'soľ', quantity: null, unit: 'št.' }
+                ]
+            },
+            {
+                name: 'Omáčka',
+                method: null,
+                ingredients: [
+                    { name: 'múka', quantity: '0.5', unit: 'g' },
+                    { name: 'smotana', quantity: '99999.99', unit: 'g' },
+                    { name: 'korenie', quantity: '1.25', unit: 'št.' }
+                ]
+            },
+            { name: 'Podávanie', method: 'Podávame s chlebom.', ingredients: [] }
+        ]);
+    });
+
+    it('refuses an Ingredient without the quantity its Unit requires, saying which one, and adds nothing', async () => {
+        const { admin, soups, gram, pinch } = await setUp();
+        const sections = [
+            section('Mäso', [['soľ', pinch.id, null]]),
+            section('Omáčka', [
+                ['múka', gram.id, '1'],
+                ['maslo', gram.id, null]
+            ])
+        ];
+
+        await expect(recipesService.create(admin, { ...minimal(soups.id), sections }, NOW)).rejects.toMatchObject({
+            code: RecipeErrorCode.QUANTITY_REQUIRED,
+            ingredient: { section: 1, ingredient: 1 }
+        });
+        expect(await recipesService.list()).toEqual([]);
+    });
+
+    it('refuses an Ingredient whose Unit was deleted meanwhile, saying which one, and adds nothing', async () => {
+        const { admin, soups, gram } = await setUp();
+        const sections = [
+            section('Mäso', [
+                ['múka', gram.id, '1'],
+                ['maslo', MISSING_ID, '1']
+            ])
+        ];
+
+        await expect(recipesService.create(admin, { ...minimal(soups.id), sections }, NOW)).rejects.toMatchObject({
+            code: RecipeErrorCode.UNIT_NOT_FOUND,
+            ingredient: { section: 0, ingredient: 1 }
+        });
+        expect(await recipesService.list()).toEqual([]);
     });
 
     it('keeps the Sources in the order given', async () => {
@@ -138,11 +233,22 @@ describe('list', () => {
 });
 
 describe('formOptions', () => {
-    it.each([Role.CREATOR, Role.ADMIN])('gives a %s every Category and Tag, sorted the Slovak way', async (role) => {
-        const { soups, desserts, mushrooms, meatless } = await setUp();
+    it.each([Role.CREATOR, Role.ADMIN])('gives a %s every Category, Tag and Unit, sorted the Slovak way', async (role) => {
+        const { soups, desserts, mushrooms, meatless, gram, piece, pinch } = await setUp();
         const user = await createTestUser('peter', NOW, { role });
+        const option = ({ id, name, abbreviation, requiresQuantity, unitGroupName }: typeof gram) => ({
+            id,
+            name,
+            abbreviation,
+            requiresQuantity,
+            unitGroupName
+        });
 
-        expect(await recipesService.formOptions(user)).toEqual({ categories: [desserts, soups], tags: [meatless, mushrooms] });
+        expect(await recipesService.formOptions(user)).toEqual({
+            categories: [desserts, soups],
+            tags: [meatless, mushrooms],
+            units: [option(gram), option(piece), option(pinch)]
+        });
     });
 
     it('refuses a Viewer', async () => {
@@ -160,6 +266,15 @@ describe('deleting what a Recipe uses', () => {
 
         await expect(categoriesService.remove(admin, soups.id)).rejects.toMatchObject({ code: 'IN_USE' });
         expect((await recipesService.list()).map((recipe) => recipe.id)).toEqual([id]);
+    });
+
+    it('refuses to delete a Unit an Ingredient uses, and deletes it once no Recipe uses it', async () => {
+        const { admin, soups, gram, pinch } = await setUp();
+        await recipesService.create(admin, { ...minimal(soups.id), sections: [section('Cesto', [['soľ', pinch.id, null]])] }, NOW);
+
+        await expect(unitsService.remove(admin, pinch.id)).rejects.toMatchObject({ code: UnitErrorCode.IN_USE });
+        await unitsService.remove(admin, gram.id);
+        expect((await unitsService.list(admin)).map((unit) => unit.name)).toEqual(['Kus', 'Štipka']);
     });
 
     it('counts the Recipes that have a Tag', async () => {

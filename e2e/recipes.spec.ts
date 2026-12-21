@@ -21,6 +21,38 @@ async function addCategoryAndTags(page: Page) {
     await saveName(page, 'tags', () => page.getByTestId('tags-create').click(), 'Bezmäsité');
 }
 
+/** As the Admin, adds on Jednotky the Unit group Hmotnosť with Gram, which requires a quantity, and Ostatné with Štipka, which does not. */
+async function addUnits(page: Page) {
+    await page.getByTestId('header_menu_item_2').click();
+    for (const [group, name, abbreviation, requiresQuantity] of [
+        ['Hmotnosť', 'Gram', 'g', true],
+        ['Ostatné', 'Štipka', 'št.', false]
+    ] as const) {
+        await saveName(page, 'unitGroups', () => page.getByTestId('unitGroups-create').click(), group);
+        await page.getByTestId('units-create').click();
+        await page.getByTestId('units-name').fill(name);
+        await page.getByTestId('units-abbreviation').fill(abbreviation);
+        await page.getByTestId('units-unitGroup').click();
+        await page.getByTestId('units-unitGroup_options').getByText(group, { exact: true }).click();
+        if (!requiresQuantity) {
+            await page.getByTestId('units-requiresQuantity_switch').click();
+        }
+        await page.getByTestId('units-modal_confirm').click();
+        await expect(latestToast(page, 'units-notice')).toHaveText(`Jednotka ${name} bola pridaná.`);
+    }
+}
+
+/** In Section `section` of the Recipe form, adds an Ingredient with its name, the Unit labelled `unit` and a quantity. */
+async function addIngredient(page: Page, section: number, name: string, unit: string, quantity: string) {
+    const line = await page.getByTestId(new RegExp(`^recipe-section-${section}-ingredient-\\d+-name$`)).count();
+    const prefix = `recipe-section-${section}-ingredient-${line}`;
+    await page.getByTestId(`recipe-section-${section}-add-ingredient`).click();
+    await page.getByTestId(`${prefix}-name`).fill(name);
+    await page.getByTestId(`${prefix}-unit`).click();
+    await page.getByTestId(`${prefix}-unit_options`).getByText(unit, { exact: true }).click();
+    await page.getByTestId(`${prefix}-quantity`).fill(quantity);
+}
+
 /** On Recepty, opens the add page and fills in the name, Category and Tags of a mushroom soup. */
 async function startMushroomSoup(page: Page) {
     await page.getByTestId('header_menu_item_0').click();
@@ -41,6 +73,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await registerUser(page, baseURL!, { email: 'eva@example.com', username: 'eva' });
     await submitLogin(page, 'jana');
     await addCategoryAndTags(page);
+    await addUnits(page);
     await page.getByTestId('header_menu_item_4').click();
     await page.getByTestId('users-approve-peter').click();
     await expect(latestToast(page, 'users-notice')).toHaveText('Účet peter bol schválený.');
@@ -49,7 +82,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await chooseRole(page, 'peter', 'CREATOR');
     await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter má teraz rolu Tvorca.');
 
-    // Peter, a Creator, adds a Recipe with its short description, Servings, Method and Sources.
+    // Peter, a Creator, adds a Recipe with its short description, Servings, Sections, Method and Sources.
     const peterContext = await browser.newContext();
     const peterPage = await peterContext.newPage();
     await submitLogin(peterPage, 'peter');
@@ -57,6 +90,28 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await startMushroomSoup(peterPage);
     await peterPage.getByTestId('recipe-description').fill('Z čerstvých hríbov.');
     await peterPage.getByTestId('recipe-servings').fill('4');
+
+    // The form starts with one Section. A Unit that requires a quantity refuses an empty one under it.
+    await peterPage.getByTestId('recipe-section-0-name').fill('Polievka');
+    await addIngredient(peterPage, 0, 'hríby', 'Gram (g)', '');
+    await peterPage.getByTestId('recipe-submit').click();
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity_error_0')).toHaveText('Táto jednotka vyžaduje množstvo.');
+    await peterPage.getByTestId('recipe-section-0-ingredient-0-quantity').fill('250');
+    await addIngredient(peterPage, 0, 'soľ', 'Štipka (št.)', '');
+
+    // A second Section, moved above the first with its button.
+    await peterPage.getByTestId('recipe-add-section').click();
+    await peterPage.getByTestId('recipe-section-1-name').fill('Zápražka');
+    await addIngredient(peterPage, 1, 'múka', 'Gram (g)', '1.5');
+    await peterPage.getByTestId('recipe-section-1-method').fill('Múku opražíme na masle.');
+    await expect(peterPage.getByRole('button', { name: 'Posunúť sekciu 1 vyššie' })).toBeDisabled();
+    await expect(peterPage.getByRole('button', { name: 'Posunúť sekciu 2 nižšie' })).toBeDisabled();
+    await peterPage.getByRole('button', { name: 'Posunúť sekciu 2 vyššie' }).click();
+    await expect(peterPage.getByTestId('recipe-section-0-name')).toHaveValue('Zápražka');
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity')).toHaveValue('1.5');
+    await expect(peterPage.getByTestId('recipe-section-1-name')).toHaveValue('Polievka');
+    await expect(peterPage.getByTestId('recipe-section-1-ingredient-1-name')).toHaveValue('soľ');
+
     await peterPage.getByTestId('recipe-method').fill(METHOD);
     await peterPage.getByTestId('recipe-add-source').click();
     await peterPage.getByTestId('recipe-source-0').fill('https://example.com/hribova-polievka');
@@ -81,8 +136,14 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(card).toHaveText('Hríbová polievka' + 'Z čerstvých hríbov.');
     await card.click();
 
-    // The page shows the name, the Method as typed, the Sources and, last, Pridal and Upravil; not the short description.
+    // The page shows the name, the Sections in their order with their Ingredients, the Method as typed, the Sources and,
+    // last, Pridal and Upravil; not the short description.
     await expect(evaPage.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
+    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Polievka', 'Postup', 'Zdroje']);
+    await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['1,5 g múka']);
+    await expect(evaPage.getByTestId('recipe-section-0-method')).toHaveText('Múku opražíme na masle.');
+    await expect(evaPage.getByTestId('recipe-section-1-ingredients').locator('li')).toHaveText(['250 g hríby', 'št. soľ']);
+    await expect(evaPage.getByTestId('recipe-section-1-method')).toHaveCount(0);
     expect(await evaPage.getByTestId('recipe-method').innerText()).toBe(METHOD);
     const link = evaPage.getByTestId('recipe-source-0');
     await expect(link).toHaveAttribute('href', 'https://example.com/hribova-polievka');
@@ -101,6 +162,8 @@ test('an Admin deletes a Tag that a Recipe has, after being told how many Recipe
     await submitLogin(page, 'jana');
     await addCategoryAndTags(page);
     await startMushroomSoup(page);
+    // A Recipe can be saved with no Sections: the one the form starts with is removed.
+    await page.getByRole('button', { name: 'Odstrániť sekciu 1' }).click();
     await page.getByTestId('recipe-submit').click();
     await expect(page.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
 

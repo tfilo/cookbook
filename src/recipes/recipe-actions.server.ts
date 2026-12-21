@@ -4,16 +4,20 @@ import { toResult, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
 import { requireSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../wall-clock';
-import { isRecipeError, RecipeError, RecipeErrorCode } from './recipes.errors';
+import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
 import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
-/** The outcome of an action on a Recipe: its value, or why it was refused. */
-export type RecipeResult<T> = ActionResult<T, RecipeErrorCode>;
+/** The outcome of an action on a Recipe: its value, or why it was refused and, when about one Ingredient, which one. */
+export type RecipeResult<T> = ActionResult<T, RecipeErrorCode, IngredientPosition>;
 
 /** Runs `act` for the logged-in User. Without a session the request is refused. */
 function run<T>(act: (actor: SessionUser) => Promise<T>): Promise<RecipeResult<T>> {
-    return toResult(isRecipeError, async () => act(await requireSessionUser(() => new RecipeError(RecipeErrorCode.FORBIDDEN))));
+    return toResult(
+        isRecipeError,
+        async () => act(await requireSessionUser(() => new RecipeError(RecipeErrorCode.FORBIDDEN))),
+        (refusal) => refusal.ingredient
+    );
 }
 
 export const recipeActions = {

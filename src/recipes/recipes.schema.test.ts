@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recipeFormSchema, recipeIdSchema } from './recipes.schema';
+import { recipeFormSchema, recipeFormSchemaFor, recipeIdSchema } from './recipes.schema';
 
 const CATEGORY_ID = '0193a5e2-7c1d-7000-8000-000000000001';
 const TAG_ID = '0193a5e2-7c1d-7000-8000-000000000002';
@@ -13,12 +13,43 @@ const TAG_INVALID = 'Neplatná značka.';
 const METHOD_TOO_LONG = 'Postup môže mať najviac 10 000 znakov.';
 const TOO_MANY_SOURCES = 'Recept môže mať najviac 20 zdrojov.';
 const SOURCE_TOO_LONG = 'Zdroj môže mať najviac 500 znakov.';
+const QUANTITY_INVALID = 'Množstvo musí byť číslo od 0,01 do 99 999,99 s najviac dvomi desatinnými miestami.';
+const QUANTITY_REQUIRED = 'Táto jednotka vyžaduje množstvo.';
+const NO_UNIT = 'Vyberte jednotku.';
+const SECTION_EMPTY = 'Pridajte surovinu alebo napíšte postup sekcie.';
+const TOO_MANY_SECTIONS = 'Recept môže mať najviac 20 sekcií.';
+const TOO_MANY_INGREDIENTS = 'Sekcia môže mať najviac 50 surovín.';
+const UNIT_ID = '0193a5e2-7c1d-7000-8000-000000000004';
+const OPTIONAL_UNIT_ID = '0193a5e2-7c1d-7000-8000-000000000005';
+
+/** An Ingredient as the form holds it. */
+const ingredient = (quantity = '250', unitId = UNIT_ID, name = 'múka') => ({ name, unitId, quantity });
+/** A Section as the form holds it, with one Ingredient and no Method. */
+const section = (change: Record<string, unknown> = {}) => ({ name: 'Cesto', ingredients: [ingredient()], method: '', ...change });
 
 /** What the form holds for a Recipe with nothing optional filled in. */
-const EMPTY_FORM = { name: 'Guláš', description: '', servings: '', categoryId: CATEGORY_ID, tagIds: [], method: '', sources: [] };
+const EMPTY_FORM = {
+    name: 'Guláš',
+    description: '',
+    servings: '',
+    categoryId: CATEGORY_ID,
+    tagIds: [],
+    method: '',
+    sources: [],
+    sections: []
+};
 
 /** The Recipe that EMPTY_FORM saves. */
-const MINIMAL = { name: 'Guláš', description: null, servings: null, categoryId: CATEGORY_ID, tagIds: [], method: null, sources: [] };
+const MINIMAL = {
+    name: 'Guláš',
+    description: null,
+    servings: null,
+    categoryId: CATEGORY_ID,
+    tagIds: [],
+    method: null,
+    sources: [],
+    sections: []
+};
 
 describe('recipeFormSchema', () => {
     it('accepts a Recipe with only a name and a Category, storing the empty fields as none', () => {
@@ -36,7 +67,11 @@ describe('recipeFormSchema', () => {
                 categoryId: CATEGORY_ID,
                 tagIds: [TAG_ID, OTHER_TAG_ID],
                 method,
-                sources: ['  https://example.com/gulas ', 'babka Mária']
+                sources: ['  https://example.com/gulas ', 'babka Mária'],
+                sections: [
+                    { name: ' Mäso ', ingredients: [{ name: ' hovädzie ', unitId: UNIT_ID, quantity: ' 0,5 ' }], method },
+                    { name: 'Omáčka', ingredients: [], method: 'Zahustíme.' }
+                ]
             })
         ).toEqual({
             name: 'Guláš',
@@ -45,7 +80,11 @@ describe('recipeFormSchema', () => {
             categoryId: CATEGORY_ID,
             tagIds: [TAG_ID, OTHER_TAG_ID],
             method,
-            sources: ['https://example.com/gulas', 'babka Mária']
+            sources: ['https://example.com/gulas', 'babka Mária'],
+            sections: [
+                { name: 'Mäso', ingredients: [{ name: 'hovädzie', unitId: UNIT_ID, quantity: '0.5' }], method },
+                { name: 'Omáčka', ingredients: [], method: 'Zahustíme.' }
+            ]
         });
     });
 
@@ -73,6 +112,47 @@ describe('recipeFormSchema', () => {
             method: 'a'.repeat(10_000),
             sources: Array.from({ length: 20 }, () => 'ž'.repeat(500))
         });
+    });
+
+    it('accepts the most and the longest: 20 Sections named with 100 characters, 50 Ingredients of 100, Methods of 10 000', () => {
+        const longestIngredient = ingredient('99999,99', UNIT_ID, 'ž'.repeat(100));
+        const longest = {
+            name: 'Š'.repeat(100),
+            ingredients: Array.from({ length: 50 }, () => longestIngredient),
+            method: 'a'.repeat(10_000)
+        };
+
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, sections: Array.from({ length: 20 }, () => longest) }).sections).toEqual(
+            Array.from({ length: 20 }, () => ({
+                ...longest,
+                ingredients: Array.from({ length: 50 }, () => ({ ...longestIngredient, quantity: '99999.99' }))
+            }))
+        );
+    });
+
+    it('accepts a Section with only Ingredients, and one with only a Method kept as typed', () => {
+        const method = '\n  Miesime.\n\n';
+
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, sections: [section(), section({ ingredients: [], method })] }).sections).toEqual([
+            { name: 'Cesto', ingredients: [{ name: 'múka', unitId: UNIT_ID, quantity: '250' }], method: null },
+            { name: 'Cesto', ingredients: [], method }
+        ]);
+    });
+
+    it.each([
+        ['0,01', '0.01'],
+        ['0.01', '0.01'],
+        ['0,5', '0.5'],
+        ['1.50', '1.50'],
+        ['99999,99', '99999.99'],
+        [' 3 ', '3'],
+        ['', null],
+        ['  ', null]
+    ])('reads the quantity %j as %j', (quantity, expected) => {
+        expect(
+            recipeFormSchema.parse({ ...EMPTY_FORM, sections: [section({ ingredients: [ingredient(quantity)] })] }).sections[0]!
+                .ingredients[0]!.quantity
+        ).toBe(expected);
     });
 
     it.each([
@@ -106,9 +186,102 @@ describe('recipeFormSchema', () => {
         ['21 Sources', { sources: Array.from({ length: 21 }, () => 'babka Mária') }, ['sources'], TOO_MANY_SOURCES],
         ['an empty Source', { sources: ['babka Mária', ''] }, ['sources', 1], REQUIRED],
         ['a Source of only spaces', { sources: ['   '] }, ['sources', 0], REQUIRED],
-        ['a Source of 501 characters', { sources: ['a'.repeat(501)] }, ['sources', 0], SOURCE_TOO_LONG]
+        ['a Source of 501 characters', { sources: ['a'.repeat(501)] }, ['sources', 0], SOURCE_TOO_LONG],
+        ['21 Sections', { sections: Array.from({ length: 21 }, () => section()) }, ['sections'], TOO_MANY_SECTIONS],
+        ['a Section without a name', { sections: [section({ name: '' })] }, ['sections', 0, 'name'], REQUIRED],
+        ['a Section named with only spaces', { sections: [section({ name: '  ' })] }, ['sections', 0, 'name'], REQUIRED],
+        ['a Section name of 101 characters', { sections: [section({ name: 'a'.repeat(101) })] }, ['sections', 0, 'name'], NAME_TOO_LONG],
+        ['a Section with only a name', { sections: [section({ ingredients: [] })] }, ['sections', 0, 'method'], SECTION_EMPTY],
+        [
+            'a Section with a name and a Method of only whitespace',
+            { sections: [section({ ingredients: [], method: ' \n\t\n' })] },
+            ['sections', 0, 'method'],
+            SECTION_EMPTY
+        ],
+        [
+            'a Section Method of 10 001 characters',
+            { sections: [section({ method: 'a'.repeat(10_001) })] },
+            ['sections', 0, 'method'],
+            METHOD_TOO_LONG
+        ],
+        [
+            '51 Ingredients',
+            { sections: [section({ ingredients: Array.from({ length: 51 }, () => ingredient()) })] },
+            ['sections', 0, 'ingredients'],
+            TOO_MANY_INGREDIENTS
+        ],
+        [
+            'an Ingredient without a name',
+            { sections: [section({ ingredients: [ingredient('1', UNIT_ID, ' ')] })] },
+            ['sections', 0, 'ingredients', 0, 'name'],
+            REQUIRED
+        ],
+        [
+            'an Ingredient name of 101 characters',
+            { sections: [section({ ingredients: [ingredient('1', UNIT_ID, 'a'.repeat(101))] })] },
+            ['sections', 0, 'ingredients', 0, 'name'],
+            NAME_TOO_LONG
+        ],
+        [
+            'an Ingredient without a Unit',
+            { sections: [section({ ingredients: [ingredient('1', '')] })] },
+            ['sections', 0, 'ingredients', 0, 'unitId'],
+            NO_UNIT
+        ]
     ])('rejects %s with a clear message', (_, change, path, message) => {
         expect(recipeFormSchema.safeParse({ ...EMPTY_FORM, ...change }).error?.issues).toMatchObject([{ path, message }]);
+    });
+
+    it.each([
+        ['three decimals', '0,125'],
+        ['zero', '0'],
+        ['zero with decimals', '0,00'],
+        ['a negative quantity', '-1'],
+        ['100 000', '100000'],
+        ['a quantity in words', 'pol'],
+        ['a fraction', '1/2'],
+        ['a range', '2-3'],
+        ['an exponent', '1e2'],
+        ['a thousands separator', '1 000'],
+        ['both a comma and a dot', '1,000.5'],
+        ['a decimal mark without decimals', '1,'],
+        ['decimals without a whole number', ',5'],
+        ['a unit after the number', '250 g']
+    ])('rejects %s, %j, under the quantity', (_, quantity) => {
+        expect(
+            recipeFormSchema.safeParse({ ...EMPTY_FORM, sections: [section({ ingredients: [ingredient(quantity)] })] }).error?.issues
+        ).toMatchObject([{ path: ['sections', 0, 'ingredients', 0, 'quantity'], message: QUANTITY_INVALID }]);
+    });
+});
+
+describe('recipeFormSchemaFor', () => {
+    const units = [
+        { id: UNIT_ID, requiresQuantity: true },
+        { id: OPTIONAL_UNIT_ID, requiresQuantity: false }
+    ];
+
+    it('refuses an Ingredient without a quantity when its Unit requires one, under that quantity', () => {
+        const sections = [section(), section({ ingredients: [ingredient('1'), ingredient('')] })];
+
+        expect(recipeFormSchemaFor(units).safeParse({ ...EMPTY_FORM, sections }).error?.issues).toMatchObject([
+            { path: ['sections', 1, 'ingredients', 1, 'quantity'], message: QUANTITY_REQUIRED }
+        ]);
+    });
+
+    it('accepts an Ingredient without a quantity when its Unit requires none, and with one either way', () => {
+        const sections = [section({ ingredients: [ingredient('', OPTIONAL_UNIT_ID), ingredient('2', OPTIONAL_UNIT_ID), ingredient('1')] })];
+
+        expect(
+            recipeFormSchemaFor(units)
+                .parse({ ...EMPTY_FORM, sections })
+                .sections[0]!.ingredients.map((line) => line.quantity)
+        ).toEqual([null, '2', '1']);
+    });
+
+    it('leaves an Ingredient whose Unit it does not know to the server', () => {
+        const sections = [section({ ingredients: [ingredient('', OPTIONAL_UNIT_ID.replace('5', '9'))] })];
+
+        expect(recipeFormSchemaFor(units).safeParse({ ...EMPTY_FORM, sections }).success).toBe(true);
     });
 });
 

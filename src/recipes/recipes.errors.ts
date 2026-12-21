@@ -10,13 +10,27 @@ export const RecipeErrorCode = {
     /** The chosen Category was deleted meanwhile. */
     CATEGORY_NOT_FOUND: 'CATEGORY_NOT_FOUND',
     /** A chosen Tag was deleted meanwhile. */
-    TAG_NOT_FOUND: 'TAG_NOT_FOUND'
+    TAG_NOT_FOUND: 'TAG_NOT_FOUND',
+    /** The Unit chosen for an Ingredient was deleted meanwhile. */
+    UNIT_NOT_FOUND: 'UNIT_NOT_FOUND',
+    /** An Ingredient has no quantity, but its Unit requires one. */
+    QUANTITY_REQUIRED: 'QUANTITY_REQUIRED'
 } as const;
 
 export type RecipeErrorCode = (typeof RecipeErrorCode)[keyof typeof RecipeErrorCode];
 
-/** A typed domain error thrown by the Recipes services. */
-export class RecipeError extends DomainError<RecipeErrorCode> {}
+/** Which Ingredient a refusal is about: the positions of its Section in the Recipe and of it in the Section, from 0. */
+export type IngredientPosition = { section: number; ingredient: number };
+
+/** A typed domain error thrown by the Recipes services. A refusal about one Ingredient says which one. */
+export class RecipeError extends DomainError<RecipeErrorCode> {
+    readonly ingredient?: IngredientPosition;
+
+    constructor(code: RecipeErrorCode, ingredient?: IngredientPosition) {
+        super(code);
+        this.ingredient = ingredient;
+    }
+}
 
 export function isRecipeError(error: unknown): error is RecipeError {
     return error instanceof RecipeError;
