@@ -29,16 +29,7 @@ const unitSelect = {
 } as const;
 
 /** A Unit as the database gives it, flattened to a row. */
-function toUnit({
-    unitGroup,
-    ...unit
-}: {
-    id: string;
-    name: string;
-    abbreviation: string;
-    requiresQuantity: boolean;
-    unitGroup: { id: string; name: string };
-}): Unit {
+function toUnit({ unitGroup, ...unit }: Prisma.UnitGetPayload<{ select: typeof unitSelect }>): Unit {
     return { ...unit, unitGroupId: unitGroup.id, unitGroupName: unitGroup.name };
 }
 

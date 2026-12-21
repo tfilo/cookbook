@@ -46,15 +46,18 @@ function UnitsPage() {
                     functions={unitGroupFunctions}
                 />
             </Section>
-            <Section
-                title={t('units.sectionTitle')}
-                hasBorder={false}
-            >
-                <UnitList
-                    units={units}
-                    unitGroups={unitGroups.ok ? unitGroups.value : []}
-                />
-            </Section>
+            {/* When the Unit groups failed to load, their section says so; no Unit could be added or moved anyway. */}
+            {unitGroups.ok && (
+                <Section
+                    title={t('units.sectionTitle')}
+                    hasBorder={false}
+                >
+                    <UnitList
+                        units={units}
+                        unitGroups={unitGroups.value}
+                    />
+                </Section>
+            )}
         </Page>
     );
 }

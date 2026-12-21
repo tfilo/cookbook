@@ -83,7 +83,7 @@
     },
     "units": {
         "title": "Jednotky",
-        "sectionTitle": "Jednotky",
+        "sectionTitle": "Zoznam jednotiek",
         "empty": "Zatiaľ tu nie sú žiadne jednotky.",
         "needsUnitGroup": "Jednotku pridáte, keď bude existovať aspoň jedna kategória jednotiek.",
         "columns": {
