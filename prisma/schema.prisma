@@ -100,3 +100,10 @@ model Session {
   // Expired sessions are deleted by their expiry (deleteExpiredSessions).
   @@index([expiresAt])
 }
+
+// The main kind of dish a Recipe is, such as Polievky. Its name is unique whatever its letter case (citext) and sorts
+// the Slovak way: the migration gives the column the "sk-x-icu" collation, which Prisma cannot declare.
+model Category {
+  id   String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name String @unique @db.Citext
+}

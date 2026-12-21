@@ -3,8 +3,7 @@
 // that the page translates. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
-import type { SessionUser } from '../auth/auth.types';
-import { readSessionUser } from '../auth/session-cookie.server';
+import { requireSessionUser } from '../auth/session-cookie.server';
 import { getEnv } from '../config/env.server';
 import { wallClockNow } from '../wall-clock';
 import { getMailer } from '../mail/mailer.server';
@@ -32,13 +31,7 @@ function usersDeps(): UsersDeps {
 }
 
 /** The logged-in User acting on other Users. Without a session the request is refused like any non-Admin's. */
-async function requireActor(): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw new UsersError(UsersErrorCode.FORBIDDEN);
-    }
-    return user;
-}
+const requireActor = () => requireSessionUser(() => new UsersError(UsersErrorCode.FORBIDDEN));
 
 export const listUsersFn = createServerFn({ method: 'GET' }).handler((): Promise<UsersResult<UserListItem[]>> =>
     toResult(isUsersError, async () => listUsers(await requireActor()))

@@ -37,3 +37,12 @@ export async function readSessionUser(): Promise<SessionUser | null> {
     setSessionCookie(token);
     return session.user;
 }
+
+/** The Active User of the request's session. Without one the request is refused with the error `refusal` makes. */
+export async function requireSessionUser(refusal: () => Error): Promise<SessionUser> {
+    const user = await readSessionUser();
+    if (!user) {
+        throw refusal();
+    }
+    return user;
+}
