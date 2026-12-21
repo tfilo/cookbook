@@ -116,8 +116,8 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                 title={t('recipes.createPage.title')}
                 onBack={() => router.navigate({ to: '/' })}
             >
-                <Grid maxRows={2}>
-                    <Column>
+                <Grid>
+                    <Column colspan={3}>
                         <form.AppField name='name'>
                             {(field) => (
                                 <field.Input
@@ -142,20 +142,20 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                             )}
                         </form.AppField>
                     </Column>
-                    <Column colspan={2}>
+                    <Column colspan={4}>
                         <form.AppField name='description'>
                             {(field) => (
-                                <field.Input
+                                <field.TextArea
                                     data-testid='recipe-description'
                                     label={t('recipes.fields.description')}
-                                    autoComplete='off'
+                                    rows={3}
                                     maxLength={DESCRIPTION_MAX_LENGTH}
                                 />
                             )}
                         </form.AppField>
                         <p className='text-sm text-secondary'>{t('recipes.fields.descriptionHint')}</p>
                     </Column>
-                    <Column>
+                    <Column colspan={2}>
                         <form.AppField name='categoryId'>
                             {(field) => (
                                 <field.Select
@@ -170,7 +170,7 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                             )}
                         </form.AppField>
                     </Column>
-                    <Column>
+                    <Column colspan={2}>
                         <form.AppField name='tagIds'>
                             {(field) => (
                                 <field.Select
@@ -321,7 +321,7 @@ export function RecipeForm({ options }: Readonly<{ options: RecipeFormOptions }>
                                                         <field.TextArea
                                                             data-testid={`recipe-section-${index}-method`}
                                                             label={t('recipes.fields.sectionMethod')}
-                                                            rows={5}
+                                                            rows={10}
                                                             maxLength={METHOD_MAX_LENGTH}
                                                         />
                                                     )}
