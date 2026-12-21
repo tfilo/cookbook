@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { saveName } from './named-lists';
-import { latestToast } from './toasts';
+import { closeToasts, latestToast } from './toasts';
 import { chooseRole, registerUser, submitLogin } from './users';
 
 test.beforeEach(async () => {
@@ -170,4 +170,84 @@ test('an Admin deletes a Tag that a Recipe has, after being told how many Recipe
     await expect(latestToast(page, 'tags-notice')).toHaveText('Značka Huby bola odstránená.');
     await page.getByTestId('header_menu_item_0').click();
     await expect(page.getByTestId(/^recipes-card-[0-9a-f-]+$/)).toHaveText('Hríbová polievka');
+});
+
+/** On Recepty, adds a Recipe with only a name, the Category Polievky and one Section with Gram of `ingredient`, and opens it. */
+async function addSoup(page: Page, name: string, ingredient: string) {
+    await page.getByTestId('header_menu_item_0').click();
+    await page.getByTestId('recipes-create').click();
+    await page.getByTestId('recipe-name').fill(name);
+    await page.getByTestId('recipe-category').click();
+    await page.getByTestId('recipe-category_options').getByText('Polievky', { exact: true }).click();
+    await page.getByTestId('recipe-section-0-name').fill('Polievka');
+    await addIngredient(page, 0, ingredient, 'Gram (g)', '250');
+    await page.getByTestId('recipe-submit').click();
+    await expect(page.getByTestId('recipe_title')).toHaveText(name);
+    // The toast saying it was added covers the buttons to change and delete it.
+    await closeToasts(page);
+}
+
+test('a Creator changes and deletes their own Recipe, and sees no buttons on someone else’s', async ({ browser, page, baseURL }) => {
+    // The Admin prepares a Category and Units, and approves Peter and Fero as Creators.
+    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
+    await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
+    await registerUser(page, baseURL!, { email: 'fero@example.com', username: 'fero' });
+    await submitLogin(page, 'jana');
+    await page.getByTestId('header_menu_item_3').click();
+    await saveName(page, 'categories', () => page.getByTestId('categories-create').click(), 'Polievky');
+    await addUnits(page);
+    await page.getByTestId('header_menu_item_4').click();
+    for (const username of ['peter', 'fero']) {
+        await page.getByTestId(`users-approve-${username}`).click();
+        await expect(latestToast(page, 'users-notice')).toHaveText(`Účet ${username} bol schválený.`);
+        await chooseRole(page, username, 'CREATOR');
+        await expect(latestToast(page, 'users-notice')).toHaveText(`Používateľ ${username} má teraz rolu Tvorca.`);
+    }
+
+    // Fero adds a Recipe: Peter sees it, but no button to change or delete it.
+    const feroContext = await browser.newContext();
+    const feroPage = await feroContext.newPage();
+    await submitLogin(feroPage, 'fero');
+    await addSoup(feroPage, 'Kapustnica', 'kapusta');
+    await feroContext.close();
+
+    const peterContext = await browser.newContext();
+    const peterPage = await peterContext.newPage();
+    await submitLogin(peterPage, 'peter');
+    await peterPage.getByTestId(/^recipes-card-[0-9a-f-]+$/).click();
+    await expect(peterPage.getByTestId('recipe_title')).toHaveText('Kapustnica');
+    await expect(peterPage.getByTestId('recipe-author')).toContainText('Pridal: fero,');
+    await expect(peterPage.getByTestId('recipe-edit')).toHaveCount(0);
+    await expect(peterPage.getByTestId('recipe-delete')).toHaveCount(0);
+
+    // Peter adds his own Recipe, and changes it in the form, which opens filled with it.
+    await addSoup(peterPage, 'Hríbová polievka', 'hríby');
+    await peterPage.getByTestId('recipe-edit').click();
+    await expect(peterPage.getByTestId('recipe-form_title')).toHaveText('Upraviť recept');
+    await expect(peterPage.getByTestId('recipe-name')).toHaveValue('Hríbová polievka');
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-name')).toHaveValue('hríby');
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity')).toHaveValue('250');
+    await peterPage.getByTestId('recipe-name').fill('Hubová polievka');
+    await peterPage.getByTestId('recipe-section-0-ingredient-0-quantity').fill('300');
+    await peterPage.getByTestId('recipe-submit').click();
+
+    // Saving opens the changed Recipe, which stays his.
+    await expect(latestToast(peterPage, 'recipe-form-notice')).toHaveText('Recept Hubová polievka bol uložený.');
+    await expect(peterPage.getByTestId('recipe_title')).toHaveText('Hubová polievka');
+    await expect(peterPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['300 g hríby']);
+    await expect(peterPage.getByTestId('recipe-author')).toContainText('Pridal: peter,');
+    await expect(peterPage.getByTestId('recipe-editor')).toContainText('Upravil: peter,');
+    await closeToasts(peterPage);
+
+    // Deleting asks first; cancelling keeps it, confirming deletes it and returns to Recepty.
+    await peterPage.getByTestId('recipe-delete').click();
+    await expect(peterPage.getByTestId('recipe-delete-modal')).toContainText('Recept Hubová polievka bude natrvalo odstránený.');
+    await peterPage.getByTestId('recipe-delete-modal_cancel').click();
+    await expect(peterPage.getByTestId('recipe_title')).toHaveText('Hubová polievka');
+    await peterPage.getByTestId('recipe-delete').click();
+    await peterPage.getByTestId('recipe-delete-modal_confirm').click();
+    await expect(latestToast(peterPage, 'recipe-notice')).toHaveText('Recept Hubová polievka bol odstránený.');
+    await expect(peterPage.getByTestId('recipes_title')).toBeVisible();
+    await expect(peterPage.getByTestId(/^recipes-card-[0-9a-f-]+$/)).toHaveText(['Kapustnica']);
+    await peterContext.close();
 });

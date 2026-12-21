@@ -142,6 +142,9 @@ export function recipeFormSchemaFor(units: readonly UnitRequirement[]) {
 /** Names the Recipe to open. */
 export const recipeIdSchema = z.object({ id: z.uuid({ error: translated('validation.id.invalid') }) });
 
+/** Names the Recipe to change and gives all its new values, validated like a new Recipe's. */
+export const recipeUpdateSchema = recipeFormSchema.extend(recipeIdSchema.shape);
+
 /** The form's values, before validation. */
 export type RecipeFormValues = z.input<typeof recipeFormSchema>;
 /** A Recipe to save, as validated. */
