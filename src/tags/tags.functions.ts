@@ -21,4 +21,4 @@ export const deleteTagFn = createServerFn({ method: 'POST' })
 /** How many Recipes have the Tag, for the question before it is deleted. */
 export const countTagRecipesFn = createServerFn({ method: 'GET' })
     .validator(namedItemIdSchema)
-    .handler(({ data }) => runNamedListAction((actor) => tagsService.recipeCount(actor, data.id)));
+    .handler(({ data }) => runNamedListAction((actor) => tagsService.countRecipes(actor, data.id)));

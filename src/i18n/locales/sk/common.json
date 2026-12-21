@@ -16,7 +16,6 @@
         "empty": "Zatiaľ tu nie sú žiadne recepty.",
         "create": "Pridať recept",
         "created": "Recept {{name}} bol pridaný.",
-        "back": "Späť na recepty",
         "createPage": {
             "title": "Pridať recept",
             "submit": "Uložiť",

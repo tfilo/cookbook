@@ -13,7 +13,7 @@ export const tagsService = {
     ...namedListService(db.tag, canManageTags),
 
     /** How many Recipes have the Tag: none when it was deleted meanwhile. */
-    async recipeCount(actor: SessionUser, id: string): Promise<number> {
+    async countRecipes(actor: SessionUser, id: string): Promise<number> {
         if (!canManageTags(actor)) {
             throw new NamedListError(NamedListErrorCode.FORBIDDEN);
         }

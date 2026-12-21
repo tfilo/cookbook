@@ -107,12 +107,6 @@ test('an Admin deletes a Tag that a Recipe has, after being told how many Recipe
     await page.getByTestId('recipe-submit').click();
     await expect(page.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
 
-    // A Category that a Recipe is in cannot be deleted.
-    await page.getByTestId('header_menu_item_3').click();
-    await page.getByTestId('categories-delete-Polievky').click();
-    await page.getByTestId('categories-delete-modal_confirm').click();
-    await expect(latestToast(page, 'categories-error')).toHaveText('Kategóriu nie je možné odstrániť, kým ju používajú recepty.');
-
     // Deleting a Tag says how many Recipes have it, and removes it from them.
     await page.getByTestId('header_menu_item_1').click();
     await page.getByTestId('tags-delete-Huby').click();

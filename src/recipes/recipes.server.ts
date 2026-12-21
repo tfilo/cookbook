@@ -66,9 +66,14 @@ function assertCanAdd(actor: SessionUser) {
     }
 }
 
+/** The foreign key from a Recipe to its Category, as the database names it in a refusal. */
+const CATEGORY_FOREIGN_KEY = 'Recipe_categoryId_fkey';
+
 /**
  * Turns the database's refusals of a new Recipe into the Recipe's: the Category's foreign key refusing a Category
- * deleted meanwhile (CATEGORY_NOT_FOUND), and connecting a Tag deleted meanwhile (TAG_NOT_FOUND).
+ * deleted meanwhile (CATEGORY_NOT_FOUND), and connecting a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key
+ * that refuses is the Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session
+ * (FORBIDDEN).
  */
 async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
     try {
@@ -76,7 +81,8 @@ async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
             if (error.code === 'P2003') {
-                throw new RecipeError(RecipeErrorCode.CATEGORY_NOT_FOUND);
+                const categoryGone = JSON.stringify(error.meta ?? {}).includes(CATEGORY_FOREIGN_KEY);
+                throw new RecipeError(categoryGone ? RecipeErrorCode.CATEGORY_NOT_FOUND : RecipeErrorCode.FORBIDDEN);
             }
             if (error.code === 'P2025') {
                 throw new RecipeError(RecipeErrorCode.TAG_NOT_FOUND);

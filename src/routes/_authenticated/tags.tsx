@@ -17,7 +17,7 @@ const functions: NamedListFunctions = {
     create: (name) => createTagFn({ data: { name } }),
     rename: (id, name) => renameTagFn({ data: { id, name } }),
     remove: (id) => deleteTagFn({ data: { id } }),
-    countUses: (id) => countTagRecipesFn({ data: { id } })
+    countRecipes: (id) => countTagRecipesFn({ data: { id } })
 };
 
 function TagsPage() {

@@ -93,6 +93,14 @@ describe('create and get', () => {
         expect(await recipesService.list()).toEqual([]);
     });
 
+    it('refuses an acting User deleted meanwhile like one without a session, and adds nothing', async () => {
+        const { admin, soups } = await setUp();
+        const gone = { ...admin, id: MISSING_ID };
+
+        await expect(recipesService.create(gone, minimal(soups.id), NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
+        expect(await recipesService.list()).toEqual([]);
+    });
+
     it('refuses a Tag deleted meanwhile and adds nothing', async () => {
         const { admin, soups, mushrooms } = await setUp();
 
@@ -164,22 +172,22 @@ describe('deleting what a Recipe uses', () => {
         await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, meatless.id] }, NOW);
         await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id] }, NOW);
 
-        expect(await tagsService.recipeCount(admin, mushrooms.id)).toBe(2);
-        expect(await tagsService.recipeCount(admin, meatless.id)).toBe(1);
+        expect(await tagsService.countRecipes(admin, mushrooms.id)).toBe(2);
+        expect(await tagsService.countRecipes(admin, meatless.id)).toBe(1);
     });
 
     it('counts no Recipes for an unused or deleted Tag', async () => {
         const { admin, mushrooms } = await setUp();
 
-        expect(await tagsService.recipeCount(admin, mushrooms.id)).toBe(0);
-        expect(await tagsService.recipeCount(admin, MISSING_ID)).toBe(0);
+        expect(await tagsService.countRecipes(admin, mushrooms.id)).toBe(0);
+        expect(await tagsService.countRecipes(admin, MISSING_ID)).toBe(0);
     });
 
     it.each([Role.CREATOR, Role.VIEWER])('refuses to count for a %s', async (role) => {
         const { mushrooms } = await setUp();
         const user = await createTestUser('peter', NOW, { role });
 
-        await expect(tagsService.recipeCount(user, mushrooms.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+        await expect(tagsService.countRecipes(user, mushrooms.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     });
 
     it('deletes a Tag that Recipes have, removing it from them', async () => {

@@ -20,12 +20,10 @@ export const runNamedListAction = <T>(act: (actor: SessionUser) => Promise<T>): 
 
 /** The actions of the named list that `service` manages, for the logged-in User. */
 export function namedListActions(service: NamedListService) {
-    const run = runNamedListAction;
-
     return {
-        list: () => run((actor) => service.list(actor)),
-        create: (input: NameFormInput) => run((actor) => service.create(actor, input)),
-        rename: (input: RenameNamedItemInput) => run((actor) => service.rename(actor, input)),
-        remove: ({ id }: { id: string }) => run((actor) => service.remove(actor, id))
+        list: () => runNamedListAction((actor) => service.list(actor)),
+        create: (input: NameFormInput) => runNamedListAction((actor) => service.create(actor, input)),
+        rename: (input: RenameNamedItemInput) => runNamedListAction((actor) => service.rename(actor, input)),
+        remove: ({ id }: { id: string }) => runNamedListAction((actor) => service.remove(actor, id))
     };
 }

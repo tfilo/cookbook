@@ -19,7 +19,7 @@ export type NamedListFunctions = NamedItemSaving & {
      * How many Recipes use an item, for a list whose items deleting removes from Recipes, such as Tags: the question
      * before deleting says how many. Without it, the question names only the item.
      */
-    countUses?: (id: string) => Promise<NamedListResult<number>>;
+    countRecipes?: (id: string) => Promise<NamedListResult<number>>;
 };
 
 /** The item the User asked to delete, and how many Recipes use it when the list counts them. */
@@ -77,14 +77,14 @@ export function NamedList({ list, items, functions }: NamedListProps) {
 
     /** Asks before deleting an item, saying how many Recipes use it when the list counts them. */
     const askToDelete = async (item: NamedItem) => {
-        if (!functions.countUses) {
+        if (!functions.countRecipes) {
             setDeleting({ item, uses: 0 });
             return;
         }
-        const countUses = functions.countUses;
+        const countRecipes = functions.countRecipes;
         setBusy(true);
         try {
-            const outcome = await runAction(() => countUses(item.id));
+            const outcome = await runAction(() => countRecipes(item.id));
             if (outcome.ok) {
                 setDeleting({ item, uses: outcome.value });
             } else {
