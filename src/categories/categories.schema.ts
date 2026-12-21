@@ -16,8 +16,11 @@ const categoryNameSchema = z
 /** Names the Category an Admin acts on. */
 export const categoryIdSchema = z.object({ categoryId: z.uuid({ error: translated('validation.categoryId.invalid') }) });
 
+/** The name an Admin types for a new or renamed Category: the form's only field. */
+export const categoryNameFormSchema = z.object({ name: categoryNameSchema });
+
 /** A Category an Admin adds. */
-export const createCategorySchema = z.object({ name: categoryNameSchema });
+export const createCategorySchema = categoryNameFormSchema;
 
 /** A new name for a Category. */
 export const renameCategorySchema = categoryIdSchema.extend({ name: categoryNameSchema });

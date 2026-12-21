@@ -22,8 +22,8 @@ export const Route = createFileRoute('/_authenticated/categories')({
     component: CategoriesPage
 });
 
-/** What the modal does: add a Category, or rename the one given. */
-type Editing = { category?: CategoryListItem };
+/** What the open modal does: add a Category, or rename the one given. */
+type Editing = { kind: 'create' } | { kind: 'rename'; category: CategoryListItem };
 
 function CategoriesPage() {
     const { t } = useTranslation();
@@ -36,15 +36,18 @@ function CategoriesPage() {
     /** Deletes a Category, then reloads the list in every case: a refusal usually means another Admin acted first. */
     const remove = async (category: CategoryListItem) => {
         setBusy(true);
-        const outcome = await runAction(() => deleteCategoryFn({ data: { categoryId: category.id } }));
-        showOutcome(
-            'categories',
-            outcome.ok
-                ? { kind: 'success', message: t('categories.deleted', { name: category.name }) }
-                : { kind: 'error', message: t(categoriesErrorKey(outcome.error)) }
-        );
-        await router.invalidate();
-        setBusy(false);
+        try {
+            const outcome = await runAction(() => deleteCategoryFn({ data: { categoryId: category.id } }));
+            showOutcome(
+                'categories',
+                outcome.ok
+                    ? { kind: 'success', message: t('categories.deleted', { name: category.name }) }
+                    : { kind: 'error', message: t(categoriesErrorKey(outcome.error)) }
+            );
+            await router.invalidate();
+        } finally {
+            setBusy(false);
+        }
     };
 
     const columns = createColumns<CategoryListItem>([
@@ -76,7 +79,7 @@ function CategoriesPage() {
                             data-testid='categories-create'
                             icon={PlusIcon}
                             disabled={busy}
-                            onClick={() => setEditing({})}
+                            onClick={() => setEditing({ kind: 'create' })}
                         >
                             {t('categories.create')}
                         </Button>
@@ -86,7 +89,11 @@ function CategoriesPage() {
                             data-testid='categories-table'
                             columns={columns}
                             data={result.value}
-                            onRowClick={(category) => setEditing({ category })}
+                            onRowClick={(category) => {
+                                if (!busy) {
+                                    setEditing({ kind: 'rename', category });
+                                }
+                            }}
                         />
                     ) : (
                         <Notice data-testid='categories-empty'>{t('categories.empty')}</Notice>
@@ -102,13 +109,13 @@ function CategoriesPage() {
             )}
             {editing && (
                 <CategoryModal
-                    category={editing.category}
+                    category={editing.kind === 'rename' ? editing.category : undefined}
                     onCancel={() => setEditing(null)}
                     onSaved={async (name) => {
                         setEditing(null);
                         showOutcome('categories', {
                             kind: 'success',
-                            message: t(editing.category ? 'categories.renamed' : 'categories.created', { name })
+                            message: t(editing.kind === 'rename' ? 'categories.renamed' : 'categories.created', { name })
                         });
                         await router.invalidate();
                     }}

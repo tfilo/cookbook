@@ -7,7 +7,7 @@ import { runAction } from '../run-action';
 import { categoriesErrorKey } from './categories-error-key';
 import { CategoriesErrorCode } from './categories.errors';
 import { createCategoryFn, renameCategoryFn } from './categories.functions';
-import { createCategorySchema } from './categories.schema';
+import { categoryNameFormSchema } from './categories.schema';
 import type { CategoryListItem } from './categories.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
@@ -31,10 +31,10 @@ export function CategoryModal({
     const form = useAppForm({
         defaultValues: { name: category?.name ?? '' },
         validators: {
-            onChange: createCategorySchema
+            onChange: categoryNameFormSchema
         },
         onSubmit: async ({ value, formApi }) => {
-            const { name } = createCategorySchema.parse(value);
+            const { name } = categoryNameFormSchema.parse(value);
             const result = await runAction<unknown, CategoriesErrorCode>(() =>
                 category ? renameCategoryFn({ data: { categoryId: category.id, name } }) : createCategoryFn({ data: { name } })
             );

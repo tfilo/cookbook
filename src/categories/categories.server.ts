@@ -9,6 +9,8 @@ import type { CreateCategoryInput, RenameCategoryInput } from './categories.sche
 /** One row of Kategórie. */
 export type CategoryListItem = { id: string; name: string };
 
+const categoryListItemSelect = { id: true, name: true } as const;
+
 /** Refuses the operation unless the acting User may manage Categories. The caller resolved them from an Active session. */
 function assertCanManageCategories(actor: SessionUser) {
     if (!canManageCategories(actor)) {
@@ -19,7 +21,7 @@ function assertCanManageCategories(actor: SessionUser) {
 /** Every Category, for an Admin, sorted by name the Slovak way: the column's collation does it. */
 export async function listCategories(actor: SessionUser): Promise<CategoryListItem[]> {
     assertCanManageCategories(actor);
-    return db.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+    return db.category.findMany({ select: categoryListItemSelect, orderBy: { name: 'asc' } });
 }
 
 /** Turns the unique index's refusal of a name another Category has, whatever its letter case, into NAME_TAKEN. */
@@ -37,7 +39,7 @@ async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
 /** Adds a Category. Its name must differ from every other Category's, whatever the letter case. */
 export async function createCategory(actor: SessionUser, input: CreateCategoryInput): Promise<CategoryListItem> {
     assertCanManageCategories(actor);
-    return refuseTakenName(() => db.category.create({ data: { name: input.name }, select: { id: true, name: true } }));
+    return refuseTakenName(() => db.category.create({ data: { name: input.name }, select: categoryListItemSelect }));
 }
 
 /**
