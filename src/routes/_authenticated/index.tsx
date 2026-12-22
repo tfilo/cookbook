@@ -171,8 +171,9 @@ function Pagination({ page, total, onPage }: Readonly<{ page: number; total: num
 }
 
 /**
- * A Recipe's card: its cover, the small first Picture, or a placeholder when it has none, its name and short description. Clicking it opens the Recipe; with `onEdit`,
- * a pencil button in its top right corner opens the form that changes it.
+ * A Recipe's card: its cover, the small first Picture, or a placeholder when it has none, its name and short
+ * description. Clicking it opens the Recipe; with `onEdit`, a pencil button in its top right corner opens the form that
+ * changes it.
  */
 function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardData; onOpen: () => void; onEdit?: () => void }>) {
     const { t } = useTranslation();

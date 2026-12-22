@@ -118,7 +118,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
         },
         onSubmit: async ({ value, formApi }) => {
             if (uploadingPictures.current > 0) {
-                showToast('info', t('recipes.fields.waitForPictures'), { testId: 'recipe-form-uploading' });
+                showToast('warning', t('recipes.fields.waitForPictures'), { testId: 'recipe-form-uploading' });
                 return;
             }
             const result = await runAction(() =>
@@ -416,7 +416,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                         {(pictures) => (
                             <RecipePictures
                                 pictureIds={pictures.state.value}
-                                count={() => form.getFieldValue('pictureIds').length}
+                                currentCount={() => form.getFieldValue('pictureIds').length}
                                 onAdd={(pictureId) => pictures.pushValue(pictureId)}
                                 onMove={(from, to) => pictures.moveValue(from, to)}
                                 onRemove={(index) => pictures.removeValue(index)}

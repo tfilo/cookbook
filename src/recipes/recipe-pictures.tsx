@@ -17,7 +17,7 @@ type RecipePicturesProps = Readonly<{
     /** The ids of the Recipe's Pictures as the form holds them: its own and pending uploads, the cover first. */
     pictureIds: readonly string[];
     /** How many Pictures the form holds now, read when an upload finishes. */
-    count: () => number;
+    currentCount: () => number;
     onAdd: (pictureId: string) => void;
     onMove: (from: number, to: number) => void;
     onRemove: (index: number) => void;
@@ -31,22 +31,25 @@ type RecipePicturesProps = Readonly<{
  * order picked as they finish; saving the Recipe attaches them. A picture that is refused is reported in a toast, with
  * its name.
  */
-export function RecipePictures({ pictureIds, count, onAdd, onMove, onRemove, onUploading }: RecipePicturesProps) {
+export function RecipePictures({ pictureIds, currentCount, onAdd, onMove, onRemove, onUploading }: RecipePicturesProps) {
     const { t } = useTranslation();
     const [uploading, setUploading] = useState(0);
     /** Pictures picked but not yet added or refused; read when the next ones are picked, before rendering again. */
-    const queued = useRef(0);
+    const inFlight = useRef(0);
     /** The uploads run one at a time: decoding a HEIC photo takes a lot of the server's memory (ADR 0003). */
     const queue = useRef<Promise<void>>(Promise.resolve());
 
     const changeUploading = (change: number) => {
-        queued.current += change;
-        setUploading(queued.current);
-        onUploading(queued.current);
+        inFlight.current += change;
+        setUploading(inFlight.current);
+        onUploading(inFlight.current);
     };
 
     const notAdded = (file: File, reason: string) =>
         showToast('error', t('recipes.fields.pictureNotUploaded', { name: file.name, reason }), { testId: NOT_ADDED_TEST_ID });
+
+    const tooMany = (file: File) =>
+        showToast('error', t('recipes.fields.tooManyPictures', { max: PICTURES_MAX, name: file.name }), { testId: NOT_ADDED_TEST_ID });
 
     const upload = async (file: File) => {
         const refusal = pictureFileRefusal(file);
@@ -62,8 +65,8 @@ export function RecipePictures({ pictureIds, count, onAdd, onMove, onRemove, onU
             return;
         }
         // Pictures removed meanwhile may have made room; ones added meanwhile may have filled it.
-        if (count() >= PICTURES_MAX) {
-            showToast('error', t('recipes.fields.tooManyPictures', { max: PICTURES_MAX, name: file.name }), { testId: NOT_ADDED_TEST_ID });
+        if (currentCount() >= PICTURES_MAX) {
+            tooMany(file);
             return;
         }
         onAdd(result.value.id);
@@ -71,20 +74,23 @@ export function RecipePictures({ pictureIds, count, onAdd, onMove, onRemove, onU
 
     const add = (files: readonly File[]) => {
         // Pictures beyond the limit, counting those still uploading, are refused at once rather than uploaded in vain.
-        const room = Math.max(0, PICTURES_MAX - count() - queued.current);
-        files.slice(room).forEach((file) =>
-            showToast('error', t('recipes.fields.tooManyPictures', { max: PICTURES_MAX, name: file.name }), {
-                testId: NOT_ADDED_TEST_ID
-            })
-        );
+        const room = Math.max(0, PICTURES_MAX - currentCount() - inFlight.current);
+        files.slice(room).forEach(tooMany);
         for (const file of files.slice(0, room)) {
             changeUploading(1);
             queue.current = queue.current.then(() => upload(file).finally(() => changeUploading(-1)));
         }
     };
 
-    // The file picker only collects the picked files: they are handed on and it is emptied again at once.
-    const picker = useAppForm({ defaultValues: { files: [] as File[] } });
+    // The file picker submits itself as soon as files are picked: its onSubmit hands them on to be uploaded and empties
+    // it again. Each refusal names its file in a toast, since the picker is already empty and one pick may bring several.
+    const picker = useAppForm({
+        defaultValues: { files: [] as File[] },
+        onSubmit: ({ value, formApi }) => {
+            add(value.files);
+            formApi.reset();
+        }
+    });
 
     return (
         <>
@@ -140,10 +146,9 @@ export function RecipePictures({ pictureIds, count, onAdd, onMove, onRemove, onU
                     <picker.AppField
                         name='files'
                         listeners={{
-                            onChange: ({ value, fieldApi }) => {
+                            onChange: ({ value }) => {
                                 if (value.length > 0) {
-                                    add(value);
-                                    fieldApi.setValue([]);
+                                    void picker.handleSubmit();
                                 }
                             }
                         }}

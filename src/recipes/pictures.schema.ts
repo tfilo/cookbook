@@ -1,5 +1,6 @@
 // The limits and shapes of a Recipe's Pictures, shared by the Recipe form (browser) and the server.
 import { z } from 'zod';
+import type { RecipeErrorCode } from './recipes.errors';
 
 /** The most Pictures a Recipe can have. */
 export const PICTURES_MAX = 20;
@@ -24,7 +25,7 @@ const PICTURE_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
  * Why the browser does not upload `file`, or null when it may: only its stated type, name and size are checked, so a
  * wrong file is refused before it is sent. The server reads its content and refuses anything else with the same codes.
  */
-export function pictureFileRefusal(file: File): 'PICTURE_TOO_LARGE' | 'PICTURE_UNSUPPORTED' | null {
+export function pictureFileRefusal(file: File): Extract<RecipeErrorCode, 'PICTURE_TOO_LARGE' | 'PICTURE_UNSUPPORTED'> | null {
     if (file.size > MAX_PICTURE_BYTES) {
         return 'PICTURE_TOO_LARGE';
     }
@@ -53,10 +54,13 @@ export const PICTURE_SIZES = { small: 640, large: 2048 } as const;
 
 export type PictureSize = keyof typeof PICTURE_SIZES;
 
+/** The names of PICTURE_SIZES, for listing every file of a Picture. */
+export const PICTURE_SIZE_NAMES = Object.keys(PICTURE_SIZES) as [PictureSize, ...PictureSize[]];
+
 /** The picture route's parameters: which Picture, in which size. */
 export const pictureParamsSchema = z.object({
     pictureId: z.uuid(),
-    size: z.enum(Object.keys(PICTURE_SIZES) as [PictureSize, ...PictureSize[]])
+    size: z.enum(PICTURE_SIZE_NAMES)
 });
 
 /** Where the browser loads a Picture: the route that serves it to logged-in Users only. */

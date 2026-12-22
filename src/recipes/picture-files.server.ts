@@ -6,10 +6,8 @@ import { join } from 'node:path';
 import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
-import { MAX_PICTURE_BYTES, PICTURE_SIZES, type PictureSize } from './pictures.schema';
+import { MAX_PICTURE_BYTES, PICTURE_SIZE_NAMES, PICTURE_SIZES, type PictureSize } from './pictures.schema';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
-
-const SIZES = Object.keys(PICTURE_SIZES) as PictureSize[];
 
 function pictureDir(): string {
     return join(getEnv().uploadDir, 'pictures');
@@ -93,7 +91,7 @@ export type PictureFiles = Record<PictureSize, Buffer>;
  * JPEG, PNG, WebP or HEIC picture (PICTURE_UNSUPPORTED).
  */
 export async function makePictureFiles(upload: Blob): Promise<PictureFiles> {
-    // Checked before the file is copied into memory.
+    // Checked before the file is read as a picture. The request body is already parsed by then: this limits what is decoded.
     if (upload.size > MAX_PICTURE_BYTES) {
         throw new RecipeError(RecipeErrorCode.PICTURE_TOO_LARGE);
     }
@@ -106,7 +104,7 @@ export async function makePictureFiles(upload: Blob): Promise<PictureFiles> {
 export async function writePictureFiles(pictureId: string, files: PictureFiles): Promise<void> {
     await mkdir(pictureDir(), { recursive: true });
     try {
-        await Promise.all(SIZES.map((size) => writeFile(picturePath(pictureId, size), files[size])));
+        await Promise.all(PICTURE_SIZE_NAMES.map((size) => writeFile(picturePath(pictureId, size), files[size])));
     } catch (error) {
         await deletePictureFiles([pictureId]);
         throw error;
@@ -132,7 +130,7 @@ export async function readPictureFile(pictureId: string, size: PictureSize): Pro
 export async function deletePictureFiles(pictureIds: readonly string[]): Promise<void> {
     await Promise.all(
         pictureIds.flatMap((pictureId) =>
-            SIZES.map((size) =>
+            PICTURE_SIZE_NAMES.map((size) =>
                 rm(picturePath(pictureId, size), { force: true }).catch((error: unknown) => {
                     console.error(`Could not delete the picture file ${picturePath(pictureId, size)}`, error);
                 })

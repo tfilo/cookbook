@@ -386,7 +386,7 @@ export const recipesService = {
 
     /**
      * Replaces the whole Recipe in one transaction, with the acting User as its Editor and `now` as its changed time; its
-     * Author and added time stay. Saves running at the same time wait for each other, and the last one wins. Refused
+     * Author and added time stay. Saves running at the same time wait for each other, and the last one wins, unless it names a Picture the first one removed (PICTURE_NOT_FOUND). Refused
      * when the Recipe was deleted meanwhile (NOT_FOUND), when the acting User may not change it (FORBIDDEN), and for the
      * same reasons as a new Recipe, the Recipe's own Pictures being allowed too. The Pictures it no longer names are
      * deleted, with their files.

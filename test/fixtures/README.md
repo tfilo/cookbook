@@ -33,5 +33,5 @@ heif-enc -q 30 --rotate-cw 90 "$dir/photo.jpg" -o test/fixtures/photo.heic
 heif-enc -q 10 "$dir/over-64-megapixels.jpg" -o test/fixtures/over-64-megapixels.heic
 ```
 
-`heif-enc` copies the JPEG's EXIF into the HEIC, so `vehicle.heic` carries the metadata the upload must strip. Its
+`heif-enc` copies the JPEG's EXIF into the HEIC, so `photo.heic` carries the metadata the upload must strip. Its
 `--rotate-cw 90` stores the rotation as a HEIF transformation, which the decoder applies.
