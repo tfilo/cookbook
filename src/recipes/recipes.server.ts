@@ -42,6 +42,8 @@ export type SectionDetail = { name: string | null; ingredients: IngredientDetail
 export type RecipeDetail = {
     id: string;
     name: string;
+    /** How many portions its Ingredient quantities make; null when not given. */
+    servings: number | null;
     /** In the order they were given. */
     sections: SectionDetail[];
     /** The ids of its Pictures, in their order. */
@@ -93,6 +95,7 @@ const editSelect = {
 const detailSelect = {
     id: true,
     name: true,
+    servings: true,
     sections: {
         select: {
             name: true,

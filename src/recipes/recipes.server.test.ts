@@ -71,6 +71,7 @@ describe('create and get', () => {
         expect(await recipesService.get(id)).toEqual({
             id,
             name: 'Hríbová polievka',
+            servings: 4,
             sections: [],
             pictures: [],
             sources: ['https://example.com/hribova', 'babka Mária'],
@@ -87,7 +88,7 @@ describe('create and get', () => {
 
         const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
 
-        expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', sections: [], sources: [] });
+        expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', servings: null, sections: [], sources: [] });
     });
 
     it('keeps the Sections and their Ingredients in the order given, with exact quantities', async () => {
@@ -373,6 +374,7 @@ describe('update', () => {
         expect(await recipesService.get(id)).toEqual({
             id,
             name: 'Hubová polievka',
+            servings: null,
             sections: [{ name: 'Všetko', method: null, ingredients: [{ name: 'soľ', quantity: null, unit: 'št.' }] }],
             pictures: [],
             sources: ['https://example.com'],

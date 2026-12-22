@@ -243,6 +243,13 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(evaPage.getByTestId('recipe-section-1-method')).toHaveCount(0);
     await expect(evaPage.getByTestId('recipe-section-2-ingredients')).toHaveCount(0);
     expect(await evaPage.getByTestId('recipe-section-2-method').innerText()).toBe(METHOD);
+    // The Recipe makes 4 portions. Eva cooks 6: every quantity is recalculated, with a decimal comma; soľ has none and stays.
+    const portions = evaPage.getByTestId('recipe-scale');
+    await expect(evaPage.getByTestId('recipe-scale_label')).toHaveText('Počet porcií');
+    await expect(portions).toHaveValue('4');
+    await portions.fill('6');
+    await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['30 g maslo', '2,25 g múka']);
+    await expect(evaPage.getByTestId('recipe-section-1-ingredients').locator('li')).toHaveText(['št. soľ', '375 g hríby']);
     // The small Pictures, after the Methods and before the Sources, in their order.
     const pictures = evaPage.getByTestId('recipe-pictures').locator('button');
     await expect(pictures).toHaveCount(2);
