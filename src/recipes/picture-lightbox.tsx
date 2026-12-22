@@ -1,6 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { Button, type Icon } from '@tfilo/tope-ui';
-import { useEffect, useRef, type RefObject, type TouchEvent } from 'react';
+import { useEffect, useRef, type TouchEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keyStep, largeFilesToLoad, stepTo, swipeStep, type Step } from './picture-lightbox-navigation';
 
@@ -16,8 +16,9 @@ type PictureLightboxProps = {
 
 /**
  * A Recipe's Pictures full screen, one at a time in their large size, in a modal dialog: the page behind it is inert and
- * focus stays inside. Previous and next buttons, ArrowLeft and ArrowRight, and swiping move between them; Escape and
- * the close button close it. It loads only the large file of the Picture shown and, ahead, of the next one.
+ * focus stays inside. Previous and next buttons, ArrowLeft and ArrowRight, and swiping move between them, going round
+ * from the last to the first and back; Escape and the close button close it. It loads only the large file of the
+ * Picture shown and, ahead, of the next one.
  *
  * A native dialog rather than tope-ui's Modal, which has a title, a confirm button and a width limit.
  */
@@ -62,34 +63,19 @@ type LightboxContentProps = Omit<PictureLightboxProps, 'index' | 'onClose'> & { 
 /** The open lightbox's Picture and buttons, and the keys and swipes that move between Pictures. */
 function LightboxContent({ pictureIds, recipeName, index, onIndexChange, onCloseClick }: Readonly<LightboxContentProps>) {
     const { t } = useTranslation();
-    const previous = useRef<HTMLButtonElement>(null);
-    const next = useRef<HTMLButtonElement>(null);
     // Where the one finger on the screen went down; null once a second finger joins (a pinch, not a swipe).
     const swipeStart = useRef<{ x: number; y: number } | null>(null);
-    // The button that had focus as it reached the first or last Picture: it is disabled on render, so focus moves on.
-    const reachedEnd = useRef<Step | null>(null);
 
     const targetOf = (delta: Step) => stepTo(index, pictureIds.length, delta);
     const [shown, ahead] = largeFilesToLoad(pictureIds, index);
-    const buttonFor = (delta: Step) => (delta === 1 ? next : previous);
 
     const step = (delta: Step) => {
         const target = targetOf(delta);
         if (target === null) {
             return;
         }
-        if (document.activeElement === buttonFor(delta).current && stepTo(target, pictureIds.length, delta) === null) {
-            reachedEnd.current = delta;
-        }
         onIndexChange(target);
     };
-
-    useEffect(() => {
-        if (reachedEnd.current !== null) {
-            buttonFor(reachedEnd.current === 1 ? -1 : 1).current?.focus();
-            reachedEnd.current = null;
-        }
-    });
 
     // On the document, so the keys work wherever focus is, also after a click on the Picture.
     useEffect(() => {
@@ -149,7 +135,6 @@ function LightboxContent({ pictureIds, recipeName, index, onIndexChange, onClose
             )}
             <div className='absolute inset-y-none left-md flex items-center'>
                 <LightboxButton
-                    ref={previous}
                     testId='picture-lightbox-previous'
                     icon={ChevronLeftIcon}
                     label={t('recipes.lightbox.previous')}
@@ -159,7 +144,6 @@ function LightboxContent({ pictureIds, recipeName, index, onIndexChange, onClose
             </div>
             <div className='absolute inset-y-none right-md flex items-center'>
                 <LightboxButton
-                    ref={next}
                     testId='picture-lightbox-next'
                     icon={ChevronRightIcon}
                     label={t('recipes.lightbox.next')}
@@ -180,7 +164,6 @@ function LightboxContent({ pictureIds, recipeName, index, onIndexChange, onClose
 }
 
 type LightboxButtonProps = {
-    ref?: RefObject<HTMLButtonElement | null>;
     testId: string;
     icon: Icon;
     label: string;
@@ -192,10 +175,9 @@ type LightboxButtonProps = {
  * An icon-only button of the lightbox. Light on dark, as the page's transparent buttons would not show on the black
  * lightbox; placed by a wrapper, not translated, as the Button's own active:translate-y-px moves it 1 px when pressed.
  */
-function LightboxButton({ ref, testId, icon, label, disabled, onClick }: Readonly<LightboxButtonProps>) {
+function LightboxButton({ testId, icon, label, disabled, onClick }: Readonly<LightboxButtonProps>) {
     return (
         <Button
-            ref={ref}
             data-testid={testId}
             variant='secondary'
             icon={icon}

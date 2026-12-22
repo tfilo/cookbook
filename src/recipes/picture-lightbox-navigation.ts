@@ -5,10 +5,12 @@ import { pictureUrl } from './pictures.schema';
 /** A move to the previous Picture (-1) or the next one (1). */
 export type Step = -1 | 1;
 
-/** The index `delta` Pictures away from `index` among `count`, or null when there is none: no previous before the first, no next after the last. */
+/**
+ * The index `delta` Pictures away from `index` among `count`, going round: from the last on to the first, and from the
+ * first back to the last. Null when there is only one Picture, with nowhere to go.
+ */
 export function stepTo(index: number, count: number, delta: Step): number | null {
-    const target = index + delta;
-    return target >= 0 && target < count ? target : null;
+    return count > 1 ? (index + delta + count) % count : null;
 }
 
 /** The step a key moves the lightbox by: ArrowLeft to the previous Picture, ArrowRight to the next, null for any other key. */
@@ -36,5 +38,6 @@ export function swipeStep(dx: number, dy: number): Step | null {
 
 /** The large files the lightbox loads while it shows the Picture at `index`: that one's and, ahead, the next one's. */
 export function largeFilesToLoad(pictureIds: readonly string[], index: number): string[] {
-    return pictureIds.slice(index, index + 2).map((id) => pictureUrl(id, 'large'));
+    const ahead = stepTo(index, pictureIds.length, 1);
+    return (ahead === null ? [index] : [index, ahead]).map((at) => pictureUrl(pictureIds[at], 'large'));
 }

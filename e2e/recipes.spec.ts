@@ -268,36 +268,35 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(lightbox).toBeVisible();
     await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
     await expect(lightboxImage).toHaveAccessibleName('Obrázok 2 receptu Hríbová polievka');
-    // The last has no next; focus is in the lightbox.
-    await expect(next).toBeDisabled();
+    // Focus is in the lightbox. The next one ahead of the last is the first.
     await expect(previous).toBeFocused();
-    expect(largeLoaded).toEqual([soup]);
+    await expect.poll(() => largeLoaded).toEqual([soup, heic]);
     // Escape closes it, and focus goes back to the Picture clicked.
     await evaPage.keyboard.press('Escape');
     await expect(lightbox).toBeHidden();
     await expect(evaPage.getByTestId('recipe-picture-1')).toBeFocused();
 
+    // The buttons, the arrow keys (also after a click on the Picture) and swiping move between the Pictures, going
+    // round from the last to the first and back.
     await evaPage.getByTestId('recipe-picture-0').click();
     await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
-    await expect(previous).toBeDisabled();
-    await expect.poll(() => largeLoaded).toEqual([soup, heic]);
-    // The buttons, the arrow keys and swiping move between the Pictures. Next, disabled on the last, hands focus to
-    // previous; the keys work also after a click on the Picture.
     await next.click();
     await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
-    await expect(next).toBeDisabled();
-    await expect(previous).toBeFocused();
-    await lightboxImage.click();
-    await evaPage.keyboard.press('ArrowLeft');
+    await next.click();
     await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
-    await evaPage.keyboard.press('ArrowRight');
-    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
-    await swipe(evaPage, 'right');
-    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
-    await swipe(evaPage, 'left');
-    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
     await previous.click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await lightboxImage.click();
+    await evaPage.keyboard.press('ArrowRight');
     await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await evaPage.keyboard.press('ArrowLeft');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await swipe(evaPage, 'left');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await swipe(evaPage, 'right');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    // Both large files were loaded once; moving between them loaded nothing more.
+    expect(largeLoaded).toEqual([soup, heic]);
     await evaPage.getByTestId('picture-lightbox-close').click();
     await expect(lightbox).toBeHidden();
     await expect(evaPage.getByTestId('recipe-picture-0')).toBeFocused();

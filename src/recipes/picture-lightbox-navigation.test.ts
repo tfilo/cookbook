@@ -7,9 +7,14 @@ describe('stepTo', () => {
         expect(stepTo(1, 3, -1)).toBe(0);
     });
 
-    it('has no previous Picture before the first and no next after the last', () => {
-        expect(stepTo(0, 3, -1)).toBeNull();
-        expect(stepTo(2, 3, 1)).toBeNull();
+    it('goes round: from the last on to the first, and from the first back to the last', () => {
+        expect(stepTo(2, 3, 1)).toBe(0);
+        expect(stepTo(0, 3, -1)).toBe(2);
+        expect(stepTo(1, 2, 1)).toBe(0);
+        expect(stepTo(0, 2, -1)).toBe(1);
+    });
+
+    it('has nowhere to go with only one Picture', () => {
         expect(stepTo(0, 1, 1)).toBeNull();
         expect(stepTo(0, 1, -1)).toBeNull();
     });
@@ -56,8 +61,11 @@ describe('largeFilesToLoad', () => {
         expect(largeFilesToLoad(ids, 1)).toEqual(['/pictures/b/large', '/pictures/c/large']);
     });
 
-    it('loads only the Picture shown when it is the last', () => {
-        expect(largeFilesToLoad(ids, 2)).toEqual(['/pictures/c/large']);
+    it('loads the first one ahead when the last is shown', () => {
+        expect(largeFilesToLoad(ids, 2)).toEqual(['/pictures/c/large', '/pictures/a/large']);
+    });
+
+    it('loads only the Picture shown when it is the only one', () => {
         expect(largeFilesToLoad(['a'], 0)).toEqual(['/pictures/a/large']);
     });
 });
