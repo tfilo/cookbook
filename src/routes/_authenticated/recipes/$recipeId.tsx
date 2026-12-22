@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { Column, Grid, List, Notice, Page, Section } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../date-time-format';
@@ -8,7 +8,7 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { ingredientLine } from '../../../recipes/ingredient-line';
-import { lastRecipesSearch } from '../../../recipes/recipes-return';
+import { useBackToRecipes } from '../../../recipes/recipes-return';
 import { sourceLink } from '../../../recipes/source-link';
 import { runAction } from '../../../run-action';
 
@@ -21,10 +21,9 @@ export const Route = createFileRoute('/_authenticated/recipes/$recipeId')({
 
 function RecipePage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const recipe = Route.useLoaderData();
     // Back returns to Recepty as the User left it.
-    const back = () => router.navigate({ to: '/', search: lastRecipesSearch() });
+    const back = useBackToRecipes();
 
     if (!recipe.ok) {
         return (

@@ -11,7 +11,7 @@ import { IngredientHeader, IngredientRow } from './ingredient-row';
 import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
-import { lastRecipesSearch } from './recipes-return';
+import { useBackToRecipes } from './recipes-return';
 import { createRecipeFn, deleteRecipeFn, updateRecipeFn } from './recipes.functions';
 import {
     DESCRIPTION_MAX_LENGTH,
@@ -86,7 +86,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
     /** Where the page's title and button labels are in the translations. */
     const pageKeys = recipe ? 'recipes.editPage' : 'recipes.createPage';
     /** Back and Cancel return to Recepty as the User left it. */
-    const leave = () => router.navigate({ to: '/', search: lastRecipesSearch() });
+    const leave = useBackToRecipes();
     const [deleting, setDeleting] = useState(false);
 
     /** Deletes the Recipe being changed, as it was saved, and returns to Recepty. */
@@ -128,7 +128,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                 );
                 // A Recipe someone deleted meanwhile cannot be saved again: leave the form for Recepty.
                 if (result.error === RecipeErrorCode.NOT_FOUND) {
-                    await router.navigate({ to: '/', search: lastRecipesSearch() });
+                    await leave();
                 }
                 return;
             }

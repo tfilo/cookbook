@@ -8,8 +8,10 @@ import { canAddRecipe, canChangeRecipe } from '../../permissions/permissions';
 import { RecipeFilters } from '../../recipes/recipe-filters';
 import {
     DEFAULT_RECIPE_SEARCH,
+    hasNoFilters,
     pageCount,
     recipeSearchSchema,
+    withinPages,
     withKnownChoices,
     type RecipeSearch
 } from '../../recipes/recipe-search.schema';
@@ -39,16 +41,14 @@ export const Route = createFileRoute('/_authenticated/')({
             }
         }
         // A link to a page past the last, made before Recipes were deleted or by hand, shows the last page.
-        if (results.ok && deps.page > pageCount(results.value.total)) {
-            throw redirect({ to: '/', search: { ...deps, page: pageCount(results.value.total) }, replace: true });
+        const within = results.ok ? withinPages(deps, results.value.total) : deps;
+        if (within !== deps) {
+            throw redirect({ to: '/', search: within, replace: true });
         }
         return { options, results };
     },
     component: RecipesPage
 });
-
-/** Whether `search` is the default list: every Recipe, on page 1. */
-const isEverything = ({ q, category, tags }: RecipeSearch) => q === '' && category === '' && tags.length === 0;
 
 function RecipesPage() {
     const { t } = useTranslation();
@@ -82,7 +82,7 @@ function RecipesPage() {
                 <LoadError error={results.error} />
             ) : !options.ok ? (
                 <LoadError error={options.error} />
-            ) : results.value.total === 0 && isEverything(search) ? (
+            ) : results.value.total === 0 && hasNoFilters(search) ? (
                 <Notice data-testid='recipes-empty'>{t('recipes.empty')}</Notice>
             ) : (
                 <>
@@ -183,7 +183,7 @@ function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardDat
             onClick={onOpen}
             onAction={onEdit}
             actionIcon={PencilIcon}
-            actionLabel={t('recipes.detail.edit')}
+            actionLabel={t('recipes.card.edit')}
         />
     );
 }

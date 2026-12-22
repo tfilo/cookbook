@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
     DEFAULT_RECIPE_SEARCH,
+    hasNoFilters,
     pageCount,
     recipeSearchSchema,
     SEARCH_TAGS_MAX,
     SEARCH_TEXT_MAX_LENGTH,
+    withinPages,
     withKnownChoices
 } from './recipe-search.schema';
 
@@ -112,5 +114,40 @@ describe('pageCount', () => {
         [33, 3]
     ])('fills %i Recipes into %i pages', (total, pages) => {
         expect(pageCount(total)).toBe(pages);
+    });
+});
+
+describe('withinPages', () => {
+    it('keeps a page within the matches', () => {
+        const search = { ...DEFAULT_RECIPE_SEARCH, q: 'ol', page: 2 };
+        expect(withinPages(search, 17)).toBe(search);
+    });
+
+    it('keeps page 1 when nothing matches', () => {
+        expect(withinPages(DEFAULT_RECIPE_SEARCH, 0)).toBe(DEFAULT_RECIPE_SEARCH);
+    });
+
+    it.each([
+        [9, 17, 2],
+        [3, 32, 2],
+        [2, 0, 1]
+    ])('moves page %i of %i matches to the last page, %i', (page, total, last) => {
+        const search = { ...DEFAULT_RECIPE_SEARCH, q: 'ol', sort: 'name' as const, page };
+        expect(withinPages(search, total)).toEqual({ ...search, page: last });
+    });
+});
+
+describe('hasNoFilters', () => {
+    it('is true for the default list, whatever its sort and page', () => {
+        expect(hasNoFilters(DEFAULT_RECIPE_SEARCH)).toBe(true);
+        expect(hasNoFilters({ ...DEFAULT_RECIPE_SEARCH, sort: 'name', order: 'asc', page: 3 })).toBe(true);
+    });
+
+    it.each([
+        ['search text', { q: 'huby' }],
+        ['a Category', { category: CATEGORY_ID }],
+        ['a Tag', { tags: [TAG_ID] }]
+    ])('is false with %s', (_, change) => {
+        expect(hasNoFilters({ ...DEFAULT_RECIPE_SEARCH, ...change })).toBe(false);
     });
 });

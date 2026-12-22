@@ -57,6 +57,18 @@ type Choices = Readonly<Record<'categories' | 'tags', { id: string }[]>>;
 export const pageCount = (total: number) => Math.max(1, Math.ceil(total / RECIPES_PAGE_SIZE));
 
 /**
+ * `search` on the last page `total` matching Recipes fill, when it names a page past it, as a link made before Recipes
+ * were deleted, or by hand, can; `search` itself otherwise.
+ */
+export function withinPages(search: RecipeSearch, total: number): RecipeSearch {
+    const last = pageCount(total);
+    return search.page > last ? { ...search, page: last } : search;
+}
+
+/** Whether `search` neither searches nor filters, so it matches every Recipe, whatever its sort and page. */
+export const hasNoFilters = ({ q, category, tags }: RecipeSearch) => q === '' && category === '' && tags.length === 0;
+
+/**
  * `search` without a Category or Tags deleted since its link was made, starting again on page 1; `search` itself when
  * it names none.
  */

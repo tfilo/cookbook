@@ -134,12 +134,8 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await expect(names).toHaveText(['Cesnaková polievka']);
     await expect(page.getByTestId('recipes-category')).toHaveText('Polievky');
 
-    // A page past the last shows the last one.
-    await page.goto('/?page=9');
-    await expect(page.getByTestId('recipes-page')).toHaveText('Strana 2 z 2');
-    await expect(names).toHaveText(['Koláč 02', 'Koláč 01']);
-
     // Back from a Recipe's page returns to the list as it was: its search, sort, direction and page.
+    await page.goto('/');
     // "ol" is in every Koláč and in Cesnaková polievka: 17 Recipes, on two pages.
     await page.getByTestId('recipes-search').fill('ol');
     await page.getByTestId('recipes-search').press('Enter');

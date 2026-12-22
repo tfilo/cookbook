@@ -94,7 +94,9 @@
             "sources": "Zdroje",
             "author": "Pridal",
             "editor": "Upravil",
-            "byAt": "{{username}}, {{dateTime}}",
+            "byAt": "{{username}}, {{dateTime}}"
+        },
+        "card": {
             "edit": "Upraviť recept"
         },
         "deleteModal": {
