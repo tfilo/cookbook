@@ -5,7 +5,7 @@ import { onlyFor } from '../../../permissions/page-guard';
 import { canAddRecipe } from '../../../permissions/permissions';
 import { RecipeForm } from '../../../recipes/recipe-form';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
-import { RecipeFormLoadError } from '../../../recipes/recipe-form-load-error';
+import { RecipeLoadError } from '../../../recipes/recipe-load-error';
 import { recipeErrorKey } from '../../../recipes/recipes.errors';
 import { getRecipeForEditFn, recipeFormOptionsFn } from '../../../recipes/recipes.functions';
 import { runAction } from '../../../run-action';
@@ -42,7 +42,8 @@ function EditRecipePage() {
         );
     }
     return (
-        <RecipeFormLoadError
+        <RecipeLoadError
+            testId='recipe-form'
             title={t('recipes.editPage.title')}
             message={t(recipeErrorKey(loaded.error))}
         />

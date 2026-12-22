@@ -14,6 +14,7 @@ import { UnitModal, type UnitEditing } from './unit-modal';
 import { unitErrorKey, type UnitErrorCode } from './units.errors';
 import { deleteUnitFn } from './units.functions';
 import type { Unit } from './units.server';
+import { ACTIONS_COLUMN_CLASS } from '../components/actions-column';
 
 type Layout = 'table' | 'mobile';
 
@@ -56,7 +57,7 @@ export function UnitList({ units, unitGroups }: Readonly<{ units: ActionOutcome<
         {
             header: t('units.columns.actions'),
             accessor: 'id',
-            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
+            additionalClassName: ACTIONS_COLUMN_CLASS,
             cell: (unit) => deleteButton(unit, 'table')
         }
     ]);

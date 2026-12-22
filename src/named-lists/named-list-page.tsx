@@ -13,6 +13,7 @@ import type { NamedListResult } from './named-list-actions.server';
 import type { NamedListKey } from './named-list-key';
 import { namedListErrorKey, type NamedListErrorCode } from './named-list.errors';
 import type { NamedItem } from './named-list.server';
+import { ACTIONS_COLUMN_CLASS } from '../components/actions-column';
 
 /** The list's server functions the page calls. */
 export type NamedListFunctions = NamedItemSaving & {
@@ -90,7 +91,7 @@ export function NamedList({ list, items, functions }: NamedListProps) {
         {
             header: t(`${list}.columns.actions`),
             accessor: 'id',
-            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
+            additionalClassName: ACTIONS_COLUMN_CLASS,
             cell: (item) => (
                 <DeleteButton
                     data-testid={`${list}-delete-${item.name}`}

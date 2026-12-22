@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useSelector } from '@tanstack/react-form';
 import { createFileRoute } from '@tanstack/react-router';
-import { Flex, List, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Flex, List, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../date-time-format';
@@ -10,6 +10,7 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeContent, RecipeDetail, SectionDetail } from '../../../recipes/recipes.server';
 import { formatQuantity, ingredientLine } from '../../../recipes/ingredient-line';
+import { RecipeLoadError } from '../../../recipes/recipe-load-error';
 import { isPageScalable, pageGallery, pageSources } from '../../../recipes/recipe-page';
 import { isScaleEntry, relatedScale, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
 import { PictureLightbox } from '../../../recipes/picture-lightbox';
@@ -34,17 +35,10 @@ function RecipePage() {
 
     if (!recipe.ok) {
         return (
-            <Page
-                data-testid='recipe'
-                onBack={back}
-            >
-                <Notice
-                    variant='danger'
-                    data-testid='recipe-load-error'
-                >
-                    {t(recipeErrorKey(recipe.error))}
-                </Notice>
-            </Page>
+            <RecipeLoadError
+                testId='recipe'
+                message={t(recipeErrorKey(recipe.error))}
+            />
         );
     }
     return (

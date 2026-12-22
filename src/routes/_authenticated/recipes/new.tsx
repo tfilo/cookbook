@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { onlyFor } from '../../../permissions/page-guard';
 import { canAddRecipe } from '../../../permissions/permissions';
 import { RecipeForm } from '../../../recipes/recipe-form';
-import { RecipeFormLoadError } from '../../../recipes/recipe-form-load-error';
+import { RecipeLoadError } from '../../../recipes/recipe-load-error';
 import { recipeErrorKey } from '../../../recipes/recipes.errors';
 import { recipeFormOptionsFn } from '../../../recipes/recipes.functions';
 import { runAction } from '../../../run-action';
@@ -24,7 +24,8 @@ function NewRecipePage() {
         return <RecipeForm options={options.value} />;
     }
     return (
-        <RecipeFormLoadError
+        <RecipeLoadError
+            testId='recipe-form'
             title={t('recipes.createPage.title')}
             message={options.ok ? t('recipes.createPage.noCategories') : t(recipeErrorKey(options.error))}
         />

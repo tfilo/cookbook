@@ -18,6 +18,7 @@ import { onlyFor } from '../../permissions/page-guard';
 import { canManageUsers } from '../../permissions/permissions';
 import { runAction, type ActionOutcome } from '../../run-action';
 import type { UsersErrorCode } from '../../users/users.errors';
+import { ACTIONS_COLUMN_CLASS } from '../../components/actions-column';
 
 // Používatelia: the Admin's list of every User, with Approval of Pending ones, and creating, disabling, enabling,
 // changing the Role of and permanently deleting Users.
@@ -187,7 +188,7 @@ function UsersPage() {
         {
             header: t('users.columns.actions'),
             accessor: 'id',
-            additionalClassName: 'w-none whitespace-nowrap border-l text-right sticky right-none bg-white',
+            additionalClassName: ACTIONS_COLUMN_CLASS,
             cell: (user) => actionButtons(user, 'table')
         }
     ]);
