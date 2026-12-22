@@ -1,10 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '@heroicons/react/16/solid';
+import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, stripSearchParams, useRouter } from '@tanstack/react-router';
 import { Button, Card, Flex, Grid, Notice, Page } from '@tfilo/tope-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { canAddRecipe } from '../../permissions/permissions';
+import { canAddRecipe, canChangeRecipe } from '../../permissions/permissions';
 import { RecipeFilters } from '../../recipes/recipe-filters';
 import {
     DEFAULT_RECIPE_SEARCH,
@@ -100,6 +100,12 @@ function RecipesPage() {
                                     key={recipe.id}
                                     recipe={recipe}
                                     onOpen={() => router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } })}
+                                    // Only those who may change it see the button; the server refuses everyone else too.
+                                    onEdit={
+                                        canChangeRecipe(user, recipe)
+                                            ? () => router.navigate({ to: '/recipes/$recipeId/edit', params: { recipeId: recipe.id } })
+                                            : undefined
+                                    }
                                 />
                             ))}
                         </Grid>
@@ -163,14 +169,21 @@ function Pagination({ page, total, onPage }: Readonly<{ page: number; total: num
     );
 }
 
-/** A Recipe's card: a placeholder picture, its name and short description. Clicking it opens the Recipe. */
-function RecipeCard({ recipe, onOpen }: Readonly<{ recipe: RecipeCardData; onOpen: () => void }>) {
+/**
+ * A Recipe's card: a placeholder picture, its name and short description. Clicking it opens the Recipe; with `onEdit`,
+ * a pencil button in its top right corner opens the form that changes it.
+ */
+function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardData; onOpen: () => void; onEdit?: () => void }>) {
+    const { t } = useTranslation();
     return (
         <Card
             data-testid={`recipes-card-${recipe.id}`}
             title={recipe.name}
             description={recipe.description ?? undefined}
             onClick={onOpen}
+            onAction={onEdit}
+            actionIcon={PencilIcon}
+            actionLabel={t('recipes.detail.edit')}
         />
     );
 }

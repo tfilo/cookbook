@@ -155,6 +155,8 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     const card = evaPage.getByTestId(/^recipes-card-[0-9a-f-]+$/);
     await expect(card).toHaveCount(1);
     await expect(card).toHaveText('Hríbová polievka' + 'Z čerstvých hríbov.');
+    // A Viewer changes no Recipe, so the card has no pencil button.
+    await expect(evaPage.getByTestId(/^recipes-card-[0-9a-f-]+_action$/)).toHaveCount(0);
     await card.click();
 
     // The page shows the name, the Sections in their order with their Ingredients, the Method as typed, the Sources and,
@@ -240,15 +242,24 @@ test('a Creator changes and deletes their own Recipe, and sees no buttons on som
     const peterContext = await browser.newContext();
     const peterPage = await peterContext.newPage();
     await submitLogin(peterPage, 'peter');
+    await expect(peterPage.getByTestId(/^recipes-card-[0-9a-f-]+$/)).toHaveText('Kapustnica');
+    await expect(peterPage.getByTestId(/^recipes-card-[0-9a-f-]+_action$/)).toHaveCount(0);
     await peterPage.getByTestId(/^recipes-card-[0-9a-f-]+$/).click();
     await expect(peterPage.getByTestId('recipe_title')).toHaveText('Kapustnica');
     await expect(peterPage.getByTestId('recipe-author')).toContainText('Pridal: fero,');
     await expect(peterPage.getByTestId('recipe-edit')).toHaveCount(0);
     await expect(peterPage.getByTestId('recipe-delete')).toHaveCount(0);
 
-    // Peter adds his own Recipe, and changes it in the form, which opens filled with it.
+    // Peter adds his own Recipe. On Recepty only its card has the pencil button, which opens the form that changes
+    // it, filled with it.
     await addSoup(peterPage, 'Hríbová polievka', 'hríby');
-    await peterPage.getByTestId('recipe-edit').click();
+    await expect(peterPage.getByTestId('recipe-edit')).toBeVisible();
+    await peterPage.getByTestId('recipe_back').click();
+    const ownCard = peterPage.getByTestId(/^recipes-card-[0-9a-f-]+$/).filter({ hasText: 'Hríbová polievka' });
+    const editButtons = peterPage.getByTestId(/^recipes-card-[0-9a-f-]+_action$/);
+    await expect(editButtons).toHaveCount(1);
+    await expect(editButtons).toHaveAttribute('data-testid', `${await ownCard.getAttribute('data-testid')}_action`);
+    await editButtons.click();
     await expect(peterPage.getByTestId('recipe-form_title')).toHaveText('Upraviť recept');
     await expect(peterPage.getByTestId('recipe-name')).toHaveValue('Hríbová polievka');
     await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-name')).toHaveValue('hríby');

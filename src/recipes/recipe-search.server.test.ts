@@ -53,12 +53,12 @@ async function names(search: Partial<RecipeSearch> = {}) {
 }
 
 describe('search', () => {
-    it('shows each Recipe as a card with the total count', async () => {
+    it('shows each Recipe as a card, with its Author for the edit button, and the total count', async () => {
         const fixture = await setUp();
         const id = await add(fixture, { name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', categoryId: fixture.soups.id });
 
         expect(await recipesService.search(DEFAULT_RECIPE_SEARCH)).toEqual({
-            recipes: [{ id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.' }],
+            recipes: [{ id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', authorId: fixture.admin.id }],
             total: 1
         });
     });

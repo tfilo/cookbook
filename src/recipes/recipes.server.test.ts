@@ -229,8 +229,8 @@ describe('search with no search text or filter', () => {
         const cake = await recipesService.create(admin, minimal(desserts.id, 'Bábovka'), LATER);
 
         expect(await listed()).toEqual([
-            { id: cake.id, name: 'Bábovka', description: null },
-            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.' }
+            { id: cake.id, name: 'Bábovka', description: null, authorId: admin.id },
+            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', authorId: creator.id }
         ]);
     });
 

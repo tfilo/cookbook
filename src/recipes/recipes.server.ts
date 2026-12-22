@@ -15,6 +15,8 @@ export type RecipeCard = {
     id: string;
     name: string;
     description: string | null;
+    /** Who may change it is decided by its Author: they see the card's edit button. */
+    authorId: string;
 };
 
 /** One page of Recepty: its Recipes and how many match in all, for the pages. */
@@ -245,7 +247,7 @@ export const recipesService = {
         const direction = search.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
         const [recipes, [{ total }]] = await Promise.all([
             db.$queryRaw<RecipeCard[]>`
-                SELECT r.id, r.name, r.description FROM "Recipe" r
+                SELECT r.id, r.name, r.description, r."authorId" FROM "Recipe" r
                 WHERE ${where}
                 ORDER BY ${sortColumns[search.sort]} ${direction}, r.id ${direction}
                 LIMIT ${RECIPES_PAGE_SIZE} OFFSET ${(search.page - 1) * RECIPES_PAGE_SIZE}`,
