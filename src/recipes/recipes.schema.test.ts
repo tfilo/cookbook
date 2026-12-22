@@ -200,6 +200,7 @@ describe('recipeFormSchema', () => {
         ['21 Sections', { sections: Array.from({ length: 21 }, () => section()) }, ['sections'], TOO_MANY_SECTIONS],
         ['a Section name of 101 characters', { sections: [section({ name: 'a'.repeat(101) })] }, ['sections', 0, 'name'], NAME_TOO_LONG],
         ['a Section with only a name', { sections: [section({ ingredients: [] })] }, ['sections', 0, 'method'], SECTION_EMPTY],
+        ['a Section with nothing', { sections: [section({ name: '', ingredients: [] })] }, ['sections', 0, 'method'], SECTION_EMPTY],
         [
             'a Section with a name and a Method of only whitespace',
             { sections: [section({ ingredients: [], method: ' \n\t\n' })] },
