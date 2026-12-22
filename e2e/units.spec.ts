@@ -1,20 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails } from './maildev';
+import { choose, expect, test } from './test';
 import { saveName } from './named-lists';
 import { latestToast } from './toasts';
 import { registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
-
-/** In the open Unit modal, picks the Unit group by its name. */
-async function chooseUnitGroup(page: Page, name: string) {
-    await page.getByTestId('units-unitGroup').click();
-    await page.getByTestId('units-unitGroup_options').getByText(name, { exact: true }).click();
-}
 
 test('an Admin adds, changes and deletes Unit groups and Units on Jednotky', async ({ page, baseURL }) => {
     // The first User becomes the Admin. The emptied database holds no Unit groups, so no Unit can be added yet.
@@ -35,7 +22,7 @@ test('an Admin adds, changes and deletes Unit groups and Units on Jednotky', asy
     await page.getByTestId('units-create').click();
     await page.getByTestId('units-name').fill('Gram');
     await page.getByTestId('units-abbreviation').fill('g');
-    await chooseUnitGroup(page, 'Hmotnosť');
+    await choose(page, 'units-unitGroup', 'Hmotnosť');
     await expect(page.getByTestId('units-requiresQuantity')).toBeChecked();
     await page.getByTestId('units-modal_confirm').click();
     await expect(page.getByTestId('units-modal')).toBeHidden();
@@ -47,7 +34,7 @@ test('an Admin adds, changes and deletes Unit groups and Units on Jednotky', asy
     await expect(page.getByTestId('units-name')).toHaveValue('Gram');
     await page.getByTestId('units-name').fill('Štipka');
     await page.getByTestId('units-abbreviation').fill('št.');
-    await chooseUnitGroup(page, 'Objem');
+    await choose(page, 'units-unitGroup', 'Objem');
     await page.getByTestId('units-requiresQuantity_switch').click();
     await page.getByTestId('units-modal_confirm').click();
     await expect(page.getByTestId('units-modal')).toBeHidden();

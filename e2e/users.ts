@@ -30,6 +30,19 @@ export async function chooseRole(page: Page, username: string, role: Role) {
     await page.getByTestId('users-role-modal_confirm').click();
 }
 
+/** Each Role's name, as Používatelia shows it. */
+const ROLE_NAMES: Record<Role, string> = { ADMIN: 'Správca', CREATOR: 'Tvorca', VIEWER: 'Čitateľ' };
+
+/** On Používatelia, approves a Pending User and, when `role` is given, changes their Role to it. */
+export async function approve(page: Page, username: string, role?: Role) {
+    await page.getByTestId(`users-approve-${username}`).click();
+    await expect(latestToast(page, 'users-notice')).toHaveText(`Účet ${username} bol schválený.`);
+    if (role) {
+        await chooseRole(page, username, role);
+        await expect(latestToast(page, 'users-notice')).toHaveText(`Používateľ ${username} má teraz rolu ${ROLE_NAMES[role]}.`);
+    }
+}
+
 /** Fills in and submits the login form. */
 export async function submitLogin(page: Page, identifier: string) {
     await page.goto('/login');

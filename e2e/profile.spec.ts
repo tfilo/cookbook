@@ -1,17 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails, findLink, waitForEmail } from './maildev';
+import { expect, test } from './test';
+import { findLink, waitForEmail } from './maildev';
 import { PASSWORD, registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
 
 const EMAIL = 'jana@example.com';
 const NEW_EMAIL = 'jana.nova@example.com';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('a User changes their username, email and password on the Profile page', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: EMAIL, username: 'jana' });

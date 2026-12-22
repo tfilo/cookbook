@@ -1,16 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails } from './maildev';
+import { expect, test } from './test';
+import { seedRecipes } from './database';
 import { saveName } from './named-lists';
 import { latestToast } from './toasts';
 import { registerUser, submitLogin } from './users';
 
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
-
-test('an Admin adds, renames and deletes Tags on Značky', async ({ page, baseURL }) => {
+test('an Admin adds, renames and deletes Tags on Značky, told how many Recipes have one', async ({ page, baseURL }) => {
     // The first User becomes the Admin. The emptied database holds no Tags.
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await submitLogin(page, 'jana');
@@ -34,4 +28,14 @@ test('an Admin adds, renames and deletes Tags on Značky', async ({ page, baseUR
     await page.getByTestId('tags-delete-modal_confirm').click();
     await expect(latestToast(page, 'tags-notice')).toHaveText('Značka Ryby bola odstránená.');
     await expect(page.getByTestId('tags-table').locator('tbody tr')).toHaveText(['Exotika']);
+
+    // Deleting a Tag that a Recipe has says how many Recipes have it, and the Recipe stays.
+    await seedRecipes('jana', [{ name: 'Hríbová polievka', category: 'Polievky', tags: ['Huby'], updatedAt: '2026-12-01 10:00:00' }]);
+    await page.reload();
+    await page.getByTestId('tags-delete-Huby').click();
+    await expect(page.getByTestId('tags-delete-modal')).toContainText('Značku Huby má 1 recept.');
+    await page.getByTestId('tags-delete-modal_confirm').click();
+    await expect(latestToast(page, 'tags-notice')).toHaveText('Značka Huby bola odstránená.');
+    await page.getByTestId('header_menu_item_0').click();
+    await expect(page.getByTestId(/^recipes-card-[0-9a-f-]+$/)).toHaveText('Hríbová polievka');
 });

@@ -1,24 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
-import { resetDatabase, seedRecipes, type SeededRecipe } from './database';
-import { clearEmails } from './maildev';
+import type { Page } from '@playwright/test';
+import { choose, expect, test } from './test';
+import { seedRecipes, type SeededRecipe } from './database';
 import { latestToast } from './toasts';
 import { registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 /** Picks `option` in the icon-only sort menu with the test id `dropdown`. */
 async function pick(page: Page, dropdown: string, option: string) {
     await page.getByTestId(dropdown).click();
     await page.getByRole('button', { name: option, exact: true }).click();
-}
-
-/** Picks `option` in the tope-ui Select with the test id `select`. */
-async function choose(page: Page, select: string, option: string) {
-    await page.getByTestId(select).click();
-    await page.getByTestId(`${select}_options`).getByText(option, { exact: true }).click();
 }
 
 test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the earlier list', async ({ page, baseURL }) => {

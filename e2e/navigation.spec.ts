@@ -1,12 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails } from './maildev';
+import { expect, test } from './test';
 import { registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('a User sees a loader over the old page while the page chosen in the header loads', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });

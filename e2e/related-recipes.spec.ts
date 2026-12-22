@@ -1,13 +1,7 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase, seedRecipes } from './database';
-import { clearEmails } from './maildev';
+import { expect, test } from './test';
+import { seedRecipes } from './database';
 import { latestToast } from './toasts';
 import { registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('an Admin relates Pečené zemiaky to a Recipe, scales it and sees both scaled', async ({ page, baseURL }) => {
     // Jana, the Admin, has Rezeň for 4 portions and Pečené zemiaky for 2, each with 100 g of one Ingredient.

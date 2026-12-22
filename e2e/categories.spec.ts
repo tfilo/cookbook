@@ -1,14 +1,7 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails } from './maildev';
+import { expect, test } from './test';
 import { saveName } from './named-lists';
 import { latestToast } from './toasts';
 import { registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('an Admin adds, renames and deletes Categories on Kategórie', async ({ page, baseURL }) => {
     // The first User becomes the Admin. The emptied database holds no Categories.

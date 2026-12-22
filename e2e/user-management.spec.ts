@@ -1,15 +1,9 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails, findLink, waitForEmail } from './maildev';
+import { expect, test } from './test';
+import { findLink, waitForEmail } from './maildev';
 import { chooseRole, registerUser, submitLogin } from './users';
 import { closeToasts, latestToast } from './toasts';
 
 const PETER_PASSWORD = 'Zyxwvutsrq98';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('an Admin creates a User, who sets their password by email; the Admin disables, promotes and deletes them', async ({
     browser,

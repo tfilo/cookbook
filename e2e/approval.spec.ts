@@ -1,13 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { PASSWORD, registerUser, submitLogin } from './users';
-import { resetDatabase } from './database';
-import { clearEmails, findLink, waitForEmail } from './maildev';
+import { findLink, waitForEmail } from './maildev';
 import { latestToast } from './toasts';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('a new person registers, waits for Approval, an Admin approves them, and they log in', async ({ page, baseURL }) => {
     // The first User becomes the Admin.

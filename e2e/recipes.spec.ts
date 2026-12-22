@@ -1,49 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-import sharp from 'sharp';
-import { resetDatabase } from './database';
-import { clearEmails } from './maildev';
-import { saveName } from './named-lists';
+import type { Page } from '@playwright/test';
+import { choose, expect, test } from './test';
+import { solidPicture } from '../test/pictures';
+import { seedRecipeChoices } from './database';
 import { closeToasts, latestToast } from './toasts';
-import { chooseRole, registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
+import { approve, registerUser, submitLogin } from './users';
 
 const METHOD = 'Hríby očistíme a nakrájame.\n\n  Varíme 20 minút.\nPodávame horúce.';
-
-/** As the Admin, adds the Category Polievky on Kategórie and the Tags Huby and Bezmäsité on Značky. */
-async function addCategoryAndTags(page: Page) {
-    await page.getByTestId('header_menu_item_3').click();
-    await saveName(page, 'categories', () => page.getByTestId('categories-create').click(), 'Polievky');
-    await page.getByTestId('header_menu_item_1').click();
-    await saveName(page, 'tags', () => page.getByTestId('tags-create').click(), 'Huby');
-    await saveName(page, 'tags', () => page.getByTestId('tags-create').click(), 'Bezmäsité');
-}
-
-/** As the Admin, adds on Jednotky the Unit group Hmotnosť with Gram, which requires a quantity, and Ostatné with Štipka, which does not. */
-async function addUnits(page: Page) {
-    await page.getByTestId('header_menu_item_2').click();
-    for (const [group, name, abbreviation, requiresQuantity] of [
-        ['Hmotnosť', 'Gram', 'g', true],
-        ['Ostatné', 'Štipka', 'št.', false]
-    ] as const) {
-        await saveName(page, 'unitGroups', () => page.getByTestId('unitGroups-create').click(), group);
-        await page.getByTestId('units-create').click();
-        await page.getByTestId('units-name').fill(name);
-        await page.getByTestId('units-abbreviation').fill(abbreviation);
-        await page.getByTestId('units-unitGroup').click();
-        await page.getByTestId('units-unitGroup_options').getByText(group, { exact: true }).click();
-        if (!requiresQuantity) {
-            await page.getByTestId('units-requiresQuantity_switch').click();
-        }
-        await page.getByTestId('units-modal_confirm').click();
-        await expect(latestToast(page, 'units-notice')).toHaveText(`Jednotka ${name} bola pridaná.`);
-    }
-}
 
 /** In Section `section` of the Recipe form, adds an Ingredient with its name, the Unit labelled `unit` and a quantity. */
 async function addIngredient(page: Page, section: number, name: string, unit: string, quantity: string) {
@@ -51,8 +15,7 @@ async function addIngredient(page: Page, section: number, name: string, unit: st
     const prefix = `recipe-section-${section}-ingredient-${line}`;
     await page.getByTestId(`recipe-section-${section}-add-ingredient`).click();
     await page.getByTestId(`${prefix}-name`).fill(name);
-    await page.getByTestId(`${prefix}-unit`).click();
-    await page.getByTestId(`${prefix}-unit_options`).getByText(unit, { exact: true }).click();
+    await choose(page, `${prefix}-unit`, unit);
     await page.getByTestId(`${prefix}-quantity`).fill(quantity);
 }
 
@@ -97,9 +60,7 @@ async function dragIngredient(page: Page, section: number, from: number, to: num
 
 /** A photo of one colour as the browser picks it from disk. */
 async function photo(name: string, format: 'jpeg' | 'png', red: number) {
-    const buffer = await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: red, g: 90, b: 40 } } })
-        .toFormat(format)
-        .toBuffer();
+    const buffer = await solidPicture(1200, 900, format, red);
     return { name, mimeType: `image/${format}`, buffer };
 }
 
@@ -109,37 +70,32 @@ async function formPictures(page: Page): Promise<(string | null)[]> {
     return Promise.all((await pictures.all()).map((picture) => picture.getAttribute('data-picture-id')));
 }
 
-/** On Recepty, opens the add page and fills in the name, Category and Tags of a mushroom soup. */
-async function startMushroomSoup(page: Page) {
+/** From Recepty, opens the add page and fills in the name `name` and the Category Polievky. */
+async function startSoup(page: Page, name: string) {
     await page.getByTestId('header_menu_item_0').click();
     await page.getByTestId('recipes-create').click();
-    await page.getByTestId('recipe-name').fill('Hríbová polievka');
-    await page.getByTestId('recipe-category').click();
-    await page.getByTestId('recipe-category_options').getByText('Polievky', { exact: true }).click();
+    await page.getByTestId('recipe-name').fill(name);
+    await choose(page, 'recipe-category', 'Polievky');
+}
+
+/** From Recepty, opens the add page and fills in the name, Category and Tags of a mushroom soup. */
+async function startMushroomSoup(page: Page) {
+    await startSoup(page, 'Hríbová polievka');
     for (const tag of ['Huby', 'Bezmäsité']) {
-        await page.getByTestId('recipe-tags').click();
-        await page.getByTestId('recipe-tags_options').getByText(tag, { exact: true }).click();
+        await choose(page, 'recipe-tags', tag);
     }
 }
 
 test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ browser, page, baseURL }) => {
-    // The longest journey: three Users, a whole Recipe with three uploaded photos, and the lightbox. It runs close to the
-    // default 30 seconds locally and past them on slower CI runners.
-    test.slow();
-    // The first User becomes the Admin, who prepares a Category and Tags, and approves a Creator and a Viewer.
+    // The first User becomes the Admin, who approves a Creator and a Viewer. The Category, Tags and Units are there.
+    await seedRecipeChoices();
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
     await registerUser(page, baseURL!, { email: 'eva@example.com', username: 'eva' });
     await submitLogin(page, 'jana');
-    await addCategoryAndTags(page);
-    await addUnits(page);
     await page.getByTestId('header_menu_item_4').click();
-    await page.getByTestId('users-approve-peter').click();
-    await expect(latestToast(page, 'users-notice')).toHaveText('Účet peter bol schválený.');
-    await page.getByTestId('users-approve-eva').click();
-    await expect(latestToast(page, 'users-notice')).toHaveText('Účet eva bol schválený.');
-    await chooseRole(page, 'peter', 'CREATOR');
-    await expect(latestToast(page, 'users-notice')).toHaveText('Používateľ peter má teraz rolu Tvorca.');
+    await approve(page, 'peter', 'CREATOR');
+    await approve(page, 'eva');
 
     // Peter, a Creator, adds a Recipe with its short description, Servings, Sections and Sources.
     const peterContext = await browser.newContext();
@@ -333,35 +289,18 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await evaContext.close();
 });
 
-test('an Admin deletes a Tag that a Recipe has, after being told how many Recipes have it', async ({ page, baseURL }) => {
-    await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
-    await submitLogin(page, 'jana');
-    await addCategoryAndTags(page);
-    await startMushroomSoup(page);
-    // A Recipe can be saved with no Sections: the one the form starts with is removed.
-    await page.getByRole('button', { name: 'Odstrániť sekciu 1' }).click();
-    await page.getByTestId('recipe-submit').click();
-    await expect(page.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
-
-    // Deleting a Tag says how many Recipes have it, and the Recipe stays.
-    await page.getByTestId('header_menu_item_1').click();
-    await page.getByTestId('tags-delete-Huby').click();
-    await expect(page.getByTestId('tags-delete-modal')).toContainText('Značku Huby má 1 recept.');
-    await page.getByTestId('tags-delete-modal_confirm').click();
-    await expect(latestToast(page, 'tags-notice')).toHaveText('Značka Huby bola odstránená.');
-    await page.getByTestId('header_menu_item_0').click();
-    await expect(page.getByTestId(/^recipes-card-[0-9a-f-]+$/)).toHaveText('Hríbová polievka');
-});
-
-/** On Recepty, adds a Recipe with only a name, the Category Polievky and one Section with Gram of `ingredient`, and opens it. */
-async function addSoup(page: Page, name: string, ingredient: string) {
-    await page.getByTestId('header_menu_item_0').click();
-    await page.getByTestId('recipes-create').click();
-    await page.getByTestId('recipe-name').fill(name);
-    await page.getByTestId('recipe-category').click();
-    await page.getByTestId('recipe-category_options').getByText('Polievky', { exact: true }).click();
-    await page.getByTestId('recipe-section-0-name').fill('Polievka');
-    await addIngredient(page, 0, ingredient, 'Gram (g)', '250');
+/**
+ * From Recepty, adds a Recipe with only a name, the Category Polievky and one Section with 250 g of `ingredient`, and
+ * opens it. With no `ingredient`, the Section the form starts with is removed, and the Recipe has no Sections.
+ */
+async function addSoup(page: Page, name: string, ingredient: string | null) {
+    await startSoup(page, name);
+    if (ingredient === null) {
+        await page.getByRole('button', { name: 'Odstrániť sekciu 1' }).click();
+    } else {
+        await page.getByTestId('recipe-section-0-name').fill('Polievka');
+        await addIngredient(page, 0, ingredient, 'Gram (g)', '250');
+    }
     await page.getByTestId('recipe-submit').click();
     await expect(page.getByTestId('recipe_title')).toHaveText(name);
     // The toast saying it was added covers the buttons to change and delete it.
@@ -369,27 +308,22 @@ async function addSoup(page: Page, name: string, ingredient: string) {
 }
 
 test('a Creator changes and deletes their own Recipe, and sees no buttons on someone else’s', async ({ browser, page, baseURL }) => {
-    // The Admin prepares a Category and Units, and approves Peter and Fero as Creators.
+    // The Admin approves Peter and Fero as Creators. The Category and Units are there.
+    await seedRecipeChoices();
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
     await registerUser(page, baseURL!, { email: 'fero@example.com', username: 'fero' });
     await submitLogin(page, 'jana');
-    await page.getByTestId('header_menu_item_3').click();
-    await saveName(page, 'categories', () => page.getByTestId('categories-create').click(), 'Polievky');
-    await addUnits(page);
     await page.getByTestId('header_menu_item_4').click();
     for (const username of ['peter', 'fero']) {
-        await page.getByTestId(`users-approve-${username}`).click();
-        await expect(latestToast(page, 'users-notice')).toHaveText(`Účet ${username} bol schválený.`);
-        await chooseRole(page, username, 'CREATOR');
-        await expect(latestToast(page, 'users-notice')).toHaveText(`Používateľ ${username} má teraz rolu Tvorca.`);
+        await approve(page, username, 'CREATOR');
     }
 
-    // Fero adds a Recipe: Peter sees it, but no button to change or delete it.
+    // Fero adds a Recipe, with no Sections: Peter sees it, but no button to change or delete it.
     const feroContext = await browser.newContext();
     const feroPage = await feroContext.newPage();
     await submitLogin(feroPage, 'fero');
-    await addSoup(feroPage, 'Kapustnica', 'kapusta');
+    await addSoup(feroPage, 'Kapustnica', null);
     await feroContext.close();
 
     const peterContext = await browser.newContext();

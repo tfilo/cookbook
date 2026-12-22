@@ -1,13 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails } from './maildev';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test';
 import { latestToast } from './toasts';
 import { chooseRole, registerUser, submitLogin } from './users';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 const ADMIN_MENU = ['Recepty', 'Značky', 'Jednotky', 'Kategórie', 'Používatelia'];
 

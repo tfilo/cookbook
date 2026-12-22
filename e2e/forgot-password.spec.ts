@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
+import { expect, test } from './test';
 import { clearEmails, findLink, waitForEmail } from './maildev';
 import { registerUser } from './users';
 import { latestToast } from './toasts';
@@ -7,11 +6,6 @@ import { latestToast } from './toasts';
 const EMAIL = 'jana@example.com';
 const USERNAME = 'jana';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('a User who forgot their password requests a link, sets a new password and logs in with it', async ({ page, baseURL }) => {
     await registerUser(page, baseURL!, { email: EMAIL, username: USERNAME });

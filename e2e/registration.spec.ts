@@ -1,16 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { resetDatabase } from './database';
-import { clearEmails, findLink, waitForEmail } from './maildev';
+import { expect, test } from './test';
+import { findLink, waitForEmail } from './maildev';
 import { latestToast } from './toasts';
 
 const EMAIL = 'jana@example.com';
 const USERNAME = 'jana';
 const PASSWORD = 'Abcdefghij12';
-
-test.beforeEach(async () => {
-    await resetDatabase();
-    await clearEmails();
-});
 
 test('the first person registers, verifies the email, logs in as Admin and logs out', async ({ page, baseURL }) => {
     // Nobody is logged in, so the app opens on login.
