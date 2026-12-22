@@ -160,6 +160,8 @@ export const recipeUpdateSchema = recipeFormSchema.extend(recipeIdSchema.shape);
 /** The most Recipes one page of the Related recipes autocomplete asks for, and the last page it may ask for, from 0. */
 export const RELATED_SEARCH_PAGE_SIZE_MAX = 50;
 const RELATED_SEARCH_PAGE_MAX = 10_000;
+const pageInvalid = translated('validation.page.invalid');
+const pageSizeInvalid = translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX });
 
 /**
  * One page of the Recipes the Related recipes autocomplete offers: `q` is matched against their names, `page` counts
@@ -170,14 +172,11 @@ export const relatedRecipeSearchSchema = z.object({
         .string({ error: required })
         .trim()
         .max(RECIPE_NAME_MAX_LENGTH, { error: translated('validation.search.tooLong', { max: RECIPE_NAME_MAX_LENGTH }) }),
-    page: z
-        .int({ error: translated('validation.page.invalid') })
-        .min(0, { error: translated('validation.page.invalid') })
-        .max(RELATED_SEARCH_PAGE_MAX, { error: translated('validation.page.invalid') }),
+    page: z.int({ error: pageInvalid }).min(0, { error: pageInvalid }).max(RELATED_SEARCH_PAGE_MAX, { error: pageInvalid }),
     pageSize: z
-        .int({ error: translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX }) })
-        .min(1, { error: translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX }) })
-        .max(RELATED_SEARCH_PAGE_SIZE_MAX, { error: translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX }) }),
+        .int({ error: pageSizeInvalid })
+        .min(1, { error: pageSizeInvalid })
+        .max(RELATED_SEARCH_PAGE_SIZE_MAX, { error: pageSizeInvalid }),
     excludeId: z.uuid({ error: translated('validation.id.invalid') }).optional()
 });
 
