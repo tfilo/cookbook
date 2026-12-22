@@ -22,10 +22,10 @@ async function choose(page: Page, select: string, option: string) {
 }
 
 test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the earlier list', async ({ page, baseURL }) => {
-    // Jana, the Admin, has 24 desserts and 2 soups, the soups changed last. Eva is approved as a Viewer.
+    // Jana, the Admin, has 16 desserts and 2 soups, the soups changed last. Eva is approved as a Viewer.
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await registerUser(page, baseURL!, { email: 'eva@example.com', username: 'eva' });
-    const desserts: SeededRecipe[] = Array.from({ length: 24 }, (_, i) => ({
+    const desserts: SeededRecipe[] = Array.from({ length: 16 }, (_, i) => ({
         name: `Koláč ${String(i + 1).padStart(2, '0')}`,
         category: 'Dezerty',
         updatedAt: `2026-12-01 10:${String(i).padStart(2, '0')}:00`
@@ -54,12 +54,12 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await expect(latestToast(page, 'users-notice')).toHaveText('Účet eva bol schválený.');
     await page.getByTestId('header_logout').click();
 
-    // Eva sees the last changed first, 24 a page.
+    // Eva sees the last changed first, 16 a page.
     await submitLogin(page, 'eva');
     // A card's text is its name, then its short description; only Kapustnica has one.
     const names = page.getByTestId(/^recipes-card-[0-9a-f-]+$/);
     const kapustnica = 'Kapustnica' + 'Z kyslej kapustá.';
-    await expect(names).toHaveCount(24);
+    await expect(names).toHaveCount(16);
     await expect(names.first()).toHaveText(kapustnica);
     await expect(names.nth(1)).toHaveText('Cesnaková polievka');
     await expect(page.getByTestId('recipes-page')).toHaveText('Strana 1 z 2');
@@ -90,7 +90,7 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await page.getByTestId('recipes-search').fill('');
     await page.getByTestId('recipes-search').press('Enter');
     await expect(page).not.toHaveURL(/q=/);
-    await expect(names).toHaveCount(24);
+    await expect(names).toHaveCount(16);
     // The Category and Tags are hidden until the funnel button shows them; it hides them again.
     const filtersToggle = page.getByTestId('recipes-filters-toggle');
     await expect(page.getByTestId('recipes-category')).toBeHidden();

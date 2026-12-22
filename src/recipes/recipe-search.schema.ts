@@ -3,8 +3,8 @@
 // malformed is not an error: it falls back to its default, so an old or edited link still opens the list.
 import { z } from 'zod';
 
-/** How many Recipes one page of Recepty shows. */
-export const RECIPES_PAGE_SIZE = 24;
+/** How many Recipes one page of Recepty shows: four full rows of four cards on a desktop. */
+export const RECIPES_PAGE_SIZE = 16;
 /** The longest search text. */
 export const SEARCH_TEXT_MAX_LENGTH = 100;
 /** The most Tags Recepty can be filtered by at once. */

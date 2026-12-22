@@ -106,10 +106,10 @@ describe('pageCount', () => {
     it.each([
         [0, 1],
         [1, 1],
-        [24, 1],
-        [25, 2],
-        [48, 2],
-        [49, 3]
+        [16, 1],
+        [17, 2],
+        [32, 2],
+        [33, 3]
     ])('fills %i Recipes into %i pages', (total, pages) => {
         expect(pageCount(total)).toBe(pages);
     });
