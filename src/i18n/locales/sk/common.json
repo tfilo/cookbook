@@ -21,6 +21,9 @@
         "noMatch": "Hľadaniu nezodpovedá žiadny recept.",
         "search": {
             "text": "Hľadať",
+            "placeholder": "Vyhľadávanie",
+            "showFilters": "Zobraziť kategóriu a značky",
+            "hideFilters": "Skryť kategóriu a značky",
             "submit": "Hľadať",
             "category": "Kategória",
             "allCategories": "Všetky kategórie",

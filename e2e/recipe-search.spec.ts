@@ -91,6 +91,15 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await page.getByTestId('recipes-search').press('Enter');
     await expect(page).not.toHaveURL(/q=/);
     await expect(names).toHaveCount(24);
+    // The Category and Tags are hidden until the funnel button shows them; it hides them again.
+    const filtersToggle = page.getByTestId('recipes-filters-toggle');
+    await expect(page.getByTestId('recipes-category')).toBeHidden();
+    await filtersToggle.click();
+    await expect(filtersToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('recipes-category')).toBeVisible();
+    await filtersToggle.click();
+    await expect(page.getByTestId('recipes-category')).toBeHidden();
+    await filtersToggle.click();
     await choose(page, 'recipes-category', 'Polievky');
     await expect(names).toHaveText([kapustnica, 'Cesnaková polievka']);
     await pick(page, 'recipes-sort', 'Názov');
@@ -119,8 +128,9 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await page.goForward();
     await expect(names).toHaveText(['Cesnaková polievka']);
 
-    // The address opens the same list, for example after a reload.
+    // The address opens the same list, for example after a reload, with its Category and Tags shown.
     await page.reload();
+    await expect(page.getByTestId('recipes-filters-toggle')).toHaveAttribute('aria-expanded', 'true');
     await expect(names).toHaveText(['Cesnaková polievka']);
     await expect(page.getByTestId('recipes-category')).toHaveText('Polievky');
 
