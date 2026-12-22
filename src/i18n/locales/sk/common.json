@@ -337,7 +337,7 @@
             "invalid": "Počet porcií musí byť celé číslo od {{min}} do {{max}}."
         },
         "scale": {
-            "invalid": "Zadajte číslo od {{min}} do {{max}} s najviac dvomi desatinnými miestami."
+            "invalid": "Zadajte {{min}} – {{max}}."
         },
         "category": {
             "required": "Vyberte kategóriu."

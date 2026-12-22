@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useSelector } from '@tanstack/react-form';
 import { createFileRoute } from '@tanstack/react-router';
-import { Column, Flex, Grid, List, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Flex, List, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../date-time-format';
@@ -77,8 +77,16 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
         >
             {/* Only a Recipe with a quantity to recalculate offers scaling. */}
             {isScalable(recipe.sections) && (
-                <Grid maxRows={4}>
-                    <Column>
+                // The one field whose label is beside it, not above (CODING_STANDARDS.md): a narrow input for a short number.
+                <div className='flex items-baseline gap-md'>
+                    <label
+                        htmlFor='recipe-scale'
+                        data-testid='recipe-scale_label'
+                    >
+                        {t(recipe.servings === null ? 'recipes.detail.multiplier' : 'recipes.detail.portions')}
+                    </label>
+                    {/* tope-ui inputs are 100 px wide at least; the short error runs past the input on one line. */}
+                    <div className='w-[90px] [&_input]:min-w-none **:[[role=alert]]:whitespace-nowrap'>
                         <scaleForm.AppField
                             name='entered'
                             validators={{
@@ -93,8 +101,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                         >
                             {(field) => (
                                 <field.Input
+                                    id='recipe-scale'
                                     data-testid='recipe-scale'
-                                    label={t(recipe.servings === null ? 'recipes.detail.multiplier' : 'recipes.detail.portions')}
                                     type='number'
                                     // The arrows add or take away one portion; decimals, such as 1,5, can still be typed.
                                     // No `min`: the browser would count steps from it (0,1, 1,1, 2,1…). The validator checks it.
@@ -103,8 +111,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                                 />
                             )}
                         </scaleForm.AppField>
-                    </Column>
-                </Grid>
+                    </div>
+                </div>
             )}
             {recipe.sections.map((section, index) => (
                 // Sections are shown in their saved order, which does not change on this page.
