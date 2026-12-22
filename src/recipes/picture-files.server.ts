@@ -91,7 +91,8 @@ export type PictureFiles = Record<PictureSize, Buffer>;
  * JPEG, PNG, WebP or HEIC picture (PICTURE_UNSUPPORTED).
  */
 export async function makePictureFiles(upload: Blob): Promise<PictureFiles> {
-    // Checked before the file is read as a picture. The request body is already parsed by then: this limits what is decoded.
+    // Checked before the file is read as a picture. POST /pictures has already read the body, within MAX_UPLOAD_BYTES, which
+    // leaves room for the form around the file: this limits what is decoded.
     if (upload.size > MAX_PICTURE_BYTES) {
         throw new RecipeError(RecipeErrorCode.PICTURE_TOO_LARGE);
     }
