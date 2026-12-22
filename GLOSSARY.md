@@ -52,7 +52,7 @@ _Avoid_: Creator, owner
 The **User** who last changed a **Recipe**. Earlier ones are not kept.
 
 **Section** (sekcia):
-A part of a **Recipe**, such as preparing the meat or the gravy, with a name and at least one of: its own **Ingredients**, its own **Method**.
+A part of a **Recipe**, such as preparing the meat or the gravy, with an optional name and at least one of: its own **Ingredients**, its own **Method**.
 _Avoid_: Group, step
 
 **Ingredient** (surovina):
