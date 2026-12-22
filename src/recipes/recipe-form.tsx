@@ -397,7 +397,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                                         <Button
                                                             data-testid={`recipe-section-${index}-add-ingredient`}
                                                             icon={PlusIcon}
-                                                            variant='outline'
+                                                            variant='secondary'
                                                             disabled={ingredients.state.value.length >= INGREDIENTS_MAX}
                                                             onClick={() => ingredients.pushValue(EMPTY_INGREDIENT)}
                                                         >
@@ -428,7 +428,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                 <Button
                                     data-testid='recipe-add-section'
                                     icon={PlusIcon}
-                                    variant='outline'
+                                    variant='secondary'
                                     disabled={sections.state.value.length >= SECTIONS_MAX}
                                     onClick={() => sections.pushValue(EMPTY_SECTION)}
                                 >
@@ -493,7 +493,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                     <Button
                                         data-testid='recipe-add-source'
                                         icon={PlusIcon}
-                                        variant='outline'
+                                        variant='secondary'
                                         disabled={sources.state.value.length >= SOURCES_MAX}
                                         onClick={() => sources.pushValue('')}
                                     >
