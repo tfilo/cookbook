@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { recipeInput } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
@@ -22,7 +23,6 @@ import { login, resolveSession } from '../auth/session.server';
 import { hashPassword } from '../auth/password.server';
 import { AuthErrorCode } from '../auth/auth.errors';
 import { categoriesService } from '../categories/categories.server';
-import type { RecipeInput } from '../recipes/recipes.schema';
 import { recipesService } from '../recipes/recipes.server';
 
 const NOW = '2026-12-08T10:00:00';
@@ -40,16 +40,6 @@ function createAdmin(username = 'jana'): Promise<SessionUser> {
 
 const APP_URL = 'https://cookbook.example.com';
 
-/** A Recipe with only what is required, for a Category still to be chosen. */
-const MINIMAL_RECIPE: Omit<RecipeInput, 'name' | 'categoryId'> = {
-    description: null,
-    servings: null,
-    tagIds: [],
-    sources: [],
-    sections: [],
-    pictureIds: [],
-    relatedIds: []
-};
 const LATER = '2026-12-09T08:30:00';
 
 function setup() {
@@ -728,7 +718,7 @@ describe('deleteUser', () => {
         const peter = await createTestUser('peter', NOW, { role: Role.ADMIN });
         const fero = await createTestUser('fero', NOW, { role: Role.CREATOR });
         const soups = await categoriesService.create(admin, { name: 'Polievky' });
-        const recipe = (name: string) => ({ ...MINIMAL_RECIPE, name, categoryId: soups.id });
+        const recipe = (name: string) => recipeInput(soups.id, { name });
         const authored = await recipesService.create(peter, recipe('Guláš'), NOW);
         const edited = await recipesService.create(fero, recipe('Kapustnica'), NOW);
         await recipesService.update(peter, authored.id, recipe('Guláš'), LATER);

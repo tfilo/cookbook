@@ -1,9 +1,10 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { asUpload, solidPicture, storedPictureFiles } from '../../test/pictures';
+import { MISSING_ID } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
-import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
 import { Role, UserState } from '../generated/prisma/client';
 import { deleteUser } from '../users/users.server';
@@ -11,7 +12,6 @@ import { picturesService } from './pictures.server';
 import { RecipeErrorCode } from './recipes.errors';
 
 const NOW = '2026-12-22T10:00:00';
-const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 const TEN_MB = 10 * 1024 * 1024;
 
 /**
@@ -34,13 +34,6 @@ async function phoneJpeg(): Promise<Buffer> {
     return jpeg;
 }
 
-/** A picture of one colour, `width` × `height` pixels. */
-function solidPicture(width: number, height: number, format: 'png' | 'jpeg' | 'webp' | 'gif' | 'tiff' | 'avif'): Promise<Buffer> {
-    return sharp({ create: { width, height, channels: 3, background: { r: 30, g: 120, b: 200 } } })
-        .toFormat(format)
-        .toBuffer();
-}
-
 /**
  * An iPhone-style HEIC (HEVC) photo, made with libheif's `heif-enc --rotate-cw 90` from a 400 × 200 JPEG with a camera
  * make and a GPS position in its EXIF: it is stored 400 × 200 and shows as 200 × 400 (test/fixtures/README.md).
@@ -49,23 +42,9 @@ function phoneHeic(): Promise<Buffer> {
     return readFile(join(import.meta.dirname, '../../test/fixtures/photo.heic'));
 }
 
-/** A file as the browser uploads it. */
-function asUpload(file: Buffer): Blob {
-    return new Blob([new Uint8Array(file)]);
-}
-
 /** The first half of a file, as an interrupted upload leaves it. */
 function halve(file: Buffer): Buffer {
     return file.subarray(0, Math.floor(file.length / 2));
-}
-
-/** The names of every picture file stored under UPLOAD_DIR. */
-async function storedFiles(): Promise<string[]> {
-    try {
-        return (await readdir(join(getEnv().uploadDir, 'pictures'))).sort();
-    } catch {
-        return [];
-    }
 }
 
 /** The files a Picture is stored in. */
@@ -95,7 +74,7 @@ describe('upload', () => {
             expect(picture.icc).toBeUndefined();
             expect(picture.orientation).toBeUndefined();
         }
-        expect(await storedFiles()).toEqual(filesOf(id));
+        expect(await storedPictureFiles()).toEqual(filesOf(id));
         expect(await db.picture.findUniqueOrThrow({ where: { id } })).toMatchObject({
             recipeId: null,
             position: null,
@@ -108,7 +87,7 @@ describe('upload', () => {
 
         const { id } = await picturesService.upload(admin, asUpload(await solidPicture(600, 400, 'png')), NOW);
 
-        expect(await storedFiles()).toEqual(filesOf(id));
+        expect(await storedPictureFiles()).toEqual(filesOf(id));
     });
 
     it('refuses a Viewer before reading the file, and stores nothing', async () => {
@@ -117,7 +96,7 @@ describe('upload', () => {
         await expect(picturesService.upload(viewer, new Blob(['not a picture']), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.FORBIDDEN
         });
-        expect(await storedFiles()).toEqual([]);
+        expect(await storedPictureFiles()).toEqual([]);
         expect(await db.picture.count()).toBe(0);
     });
 });
@@ -203,7 +182,7 @@ describe('accepted and refused uploads', () => {
         await expect(picturesService.upload(peter, asUpload(await upload()), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.PICTURE_UNSUPPORTED
         });
-        expect(await storedFiles()).toEqual([]);
+        expect(await storedPictureFiles()).toEqual([]);
         expect(await db.picture.count()).toBe(0);
     });
 
@@ -227,7 +206,7 @@ describe('accepted and refused uploads', () => {
         await expect(picturesService.upload(peter, asUpload(await upload()), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.PICTURE_TOO_MANY_PIXELS
         });
-        expect(await storedFiles()).toEqual([]);
+        expect(await storedPictureFiles()).toEqual([]);
         expect(await db.picture.count()).toBe(0);
     });
 
@@ -239,7 +218,7 @@ describe('accepted and refused uploads', () => {
         await expect(picturesService.upload(peter, asUpload(oversized), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.PICTURE_TOO_LARGE
         });
-        expect(await storedFiles()).toEqual([]);
+        expect(await storedPictureFiles()).toEqual([]);
     });
 });
 

@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { createGram, MISSING_ID, recipeInput } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
 import { categoriesService } from '../categories/categories.server';
 import { Role } from '../generated/prisma/client';
-import { unitGroupsService, unitsService } from '../units/units.server';
 import { RecipeErrorCode } from './recipes.errors';
 import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
 const NOW = '2026-12-22T10:00:00';
 const LATER = '2026-12-22T11:30:00';
-const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
 /** An Admin, the Creator Peter, the Viewer Eva, the Category Prílohy and the Unit Gram. */
 async function setUp() {
@@ -18,8 +17,7 @@ async function setUp() {
     const peter = await createTestUser('peter', NOW, { role: Role.CREATOR });
     const eva = await createTestUser('eva', NOW);
     const sides = await categoriesService.create(admin, { name: 'Prílohy' });
-    const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-    const gram = await unitsService.create(admin, { name: 'Gram', abbreviation: 'g', unitGroupId: mass.id, requiresQuantity: true });
+    const { gram } = await createGram(admin);
     return { admin, peter, eva, sides, gram };
 }
 
@@ -33,30 +31,13 @@ async function add(
     relatedIds: string[] = [],
     change: Partial<RecipeInput> = {}
 ): Promise<string> {
-    const input: RecipeInput = {
-        name,
-        description: null,
-        servings: null,
-        categoryId: sides.id,
-        tagIds: [],
-        sources: [],
-        sections: [],
-        pictureIds: [],
-        relatedIds,
-        ...change
-    };
-    return (await recipesService.create(actor, input, NOW)).id;
+    return (await recipesService.create(actor, recipeInput(sides.id, { name, relatedIds, ...change }), NOW)).id;
 }
 
 /** Changes the Related recipes of the Recipe `id` as the Admin, keeping the rest as the form opens it. */
 async function relate({ admin }: Fixture, id: string, relatedIds: string[]) {
     const { name, categoryId } = await recipesService.forEdit(admin, id);
-    return recipesService.update(
-        admin,
-        id,
-        { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds: [], relatedIds },
-        LATER
-    );
+    return recipesService.update(admin, id, recipeInput(categoryId, { name, relatedIds }), LATER);
 }
 
 describe('saving Related recipes', () => {

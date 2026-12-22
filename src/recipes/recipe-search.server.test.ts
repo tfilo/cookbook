@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { createGram, MISSING_ID, recipeInput } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import { categoriesService } from '../categories/categories.server';
 import { Role } from '../generated/prisma/client';
 import { tagsService } from '../tags/tags.server';
-import { unitGroupsService, unitsService } from '../units/units.server';
 import { DEFAULT_RECIPE_SEARCH, RECIPES_PAGE_SIZE, type RecipeSearch } from './recipe-search.schema';
 import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
 const NOW = '2026-12-21T10:00:00';
-const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
 /** An Admin, the Categories Polievky and Dezerty, the Tags Huby, Bezmäsité and Rýchle, and the Unit Gram. */
 async function setUp() {
@@ -19,8 +18,7 @@ async function setUp() {
     const mushrooms = await tagsService.create(admin, { name: 'Huby' });
     const meatless = await tagsService.create(admin, { name: 'Bezmäsité' });
     const quick = await tagsService.create(admin, { name: 'Rýchle' });
-    const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-    const gram = await unitsService.create(admin, { name: 'Gram', abbreviation: 'g', unitGroupId: mass.id, requiresQuantity: true });
+    const { gram } = await createGram(admin);
     return { admin, soups, desserts, mushrooms, meatless, quick, gram };
 }
 
@@ -33,16 +31,7 @@ async function add(
     time = NOW,
     changed?: string
 ): Promise<string> {
-    const input: RecipeInput = {
-        description: null,
-        servings: null,
-        tagIds: [],
-        sources: [],
-        sections: [],
-        pictureIds: [],
-        relatedIds: [],
-        ...recipe
-    };
+    const input = recipeInput(recipe.categoryId, recipe);
     const { id } = await recipesService.create(admin, input, time);
     if (changed) {
         await recipesService.update(admin, id, input, changed);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expectOneSucceeded, raceForRecipe } from '../../test/race';
+import { createGram, MISSING_ID, recipeInput, section } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import { categoriesService } from '../categories/categories.server';
 import { Role } from '../generated/prisma/client';
@@ -8,12 +9,10 @@ import { UnitErrorCode } from '../units/units.errors';
 import { unitGroupsService, unitsService } from '../units/units.server';
 import { RecipeErrorCode } from './recipes.errors';
 import { DEFAULT_RECIPE_SEARCH } from './recipe-search.schema';
-import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
 const NOW = '2026-12-21T10:00:00';
 const LATER = '2026-12-21T11:30:00';
-const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
 /**
  * An Admin, the Categories Polievky and Dezerty, the Tags Huby and Bezmäsité, and the Units Gram and Kus, which require
@@ -25,9 +24,8 @@ async function setUp() {
     const desserts = await categoriesService.create(admin, { name: 'Dezerty' });
     const mushrooms = await tagsService.create(admin, { name: 'Huby' });
     const meatless = await tagsService.create(admin, { name: 'Bezmäsité' });
-    const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
+    const { gram } = await createGram(admin);
     const other = await unitGroupsService.create(admin, { name: 'Ostatné' });
-    const gram = await unitsService.create(admin, { name: 'Gram', abbreviation: 'g', unitGroupId: mass.id, requiresQuantity: true });
     const piece = await unitsService.create(admin, { name: 'Kus', abbreviation: 'ks', unitGroupId: other.id, requiresQuantity: true });
     const pinch = await unitsService.create(admin, { name: 'Štipka', abbreviation: 'št.', unitGroupId: other.id, requiresQuantity: false });
     return { admin, soups, desserts, mushrooms, meatless, gram, piece, pinch };
@@ -38,16 +36,6 @@ async function listed() {
     return (await recipesService.search(DEFAULT_RECIPE_SEARCH)).recipes;
 }
 
-/** A Recipe with only what is required. */
-function minimal(categoryId: string, name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds: [], relatedIds: [] };
-}
-
-/** A Section with only Ingredients, each as [name, Unit id, quantity]. */
-function section(name: string | null, ingredients: [string, string, string | null][]): RecipeInput['sections'][number] {
-    return { name, method: null, ingredients: ingredients.map(([name, unitId, quantity]) => ({ name, unitId, quantity })) };
-}
-
 describe('create and get', () => {
     it.each([Role.CREATOR, Role.ADMIN])('a %s adds a Recipe, with them as Author and Editor', async (role) => {
         const { soups, mushrooms, meatless } = await setUp();
@@ -55,17 +43,13 @@ describe('create and get', () => {
 
         const { id } = await recipesService.create(
             author,
-            {
+            recipeInput(soups.id, {
                 name: 'Hríbová polievka',
                 description: 'Z čerstvých hríbov.',
                 servings: 4,
-                categoryId: soups.id,
                 tagIds: [mushrooms.id, meatless.id],
-                sources: ['https://example.com/hribova', 'babka Mária'],
-                sections: [],
-                pictureIds: [],
-                relatedIds: []
-            },
+                sources: ['https://example.com/hribova', 'babka Mária']
+            }),
             NOW
         );
 
@@ -88,7 +72,7 @@ describe('create and get', () => {
     it('opens a Recipe with nothing optional', async () => {
         const { admin, soups } = await setUp();
 
-        const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id), NOW);
 
         expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', servings: null, sections: [], sources: [] });
     });
@@ -113,7 +97,7 @@ describe('create and get', () => {
             { name: 'Podávanie', ingredients: [], method: 'Podávame s chlebom.' }
         ];
 
-        const { id } = await recipesService.create(admin, { ...minimal(soups.id), sections }, NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id, { sections }), NOW);
 
         expect((await recipesService.get(id)).sections).toEqual([
             {
@@ -142,7 +126,7 @@ describe('create and get', () => {
         const { admin, soups, gram, pinch } = await setUp();
         const sections = [section(null, [['múka', gram.id, '1']]), section(null, [['soľ', pinch.id, null]])];
 
-        const { id } = await recipesService.create(admin, { ...minimal(soups.id), sections }, NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id, { sections }), NOW);
 
         expect((await recipesService.get(id)).sections.map((saved) => saved.name)).toEqual([null, null]);
         expect((await recipesService.forEdit(admin, id)).sections.map((opened) => opened.name)).toEqual(['', '']);
@@ -158,7 +142,7 @@ describe('create and get', () => {
             ])
         ];
 
-        await expect(recipesService.create(admin, { ...minimal(soups.id), sections }, NOW)).rejects.toMatchObject({
+        await expect(recipesService.create(admin, recipeInput(soups.id, { sections }), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.QUANTITY_REQUIRED,
             ingredient: { section: 1, ingredient: 1 }
         });
@@ -174,7 +158,7 @@ describe('create and get', () => {
             ])
         ];
 
-        await expect(recipesService.create(admin, { ...minimal(soups.id), sections }, NOW)).rejects.toMatchObject({
+        await expect(recipesService.create(admin, recipeInput(soups.id, { sections }), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.UNIT_NOT_FOUND,
             ingredient: { section: 0, ingredient: 1 }
         });
@@ -185,7 +169,7 @@ describe('create and get', () => {
         const { admin, soups } = await setUp();
         const sources = ['c', 'a', 'b', 'https://example.com'];
 
-        const { id } = await recipesService.create(admin, { ...minimal(soups.id), sources }, NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id, { sources }), NOW);
 
         expect((await recipesService.get(id)).sources).toEqual(sources);
     });
@@ -194,14 +178,14 @@ describe('create and get', () => {
         const { soups } = await setUp();
         const viewer = await createTestUser('eva', NOW);
 
-        await expect(recipesService.create(viewer, minimal(soups.id), NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
+        await expect(recipesService.create(viewer, recipeInput(soups.id), NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
         expect(await listed()).toEqual([]);
     });
 
     it('refuses a Category deleted meanwhile and adds nothing', async () => {
         const { admin } = await setUp();
 
-        await expect(recipesService.create(admin, minimal(MISSING_ID), NOW)).rejects.toMatchObject({
+        await expect(recipesService.create(admin, recipeInput(MISSING_ID), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.CATEGORY_NOT_FOUND
         });
         expect(await listed()).toEqual([]);
@@ -211,7 +195,7 @@ describe('create and get', () => {
         const { admin, soups } = await setUp();
         const gone = { ...admin, id: MISSING_ID };
 
-        await expect(recipesService.create(gone, minimal(soups.id), NOW)).rejects.toMatchObject({
+        await expect(recipesService.create(gone, recipeInput(soups.id), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.UNAUTHENTICATED
         });
         expect(await listed()).toEqual([]);
@@ -221,7 +205,7 @@ describe('create and get', () => {
         const { admin, soups, mushrooms } = await setUp();
 
         await expect(
-            recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, MISSING_ID], sources: ['babka'] }, NOW)
+            recipesService.create(admin, recipeInput(soups.id, { tagIds: [mushrooms.id, MISSING_ID], sources: ['babka'] }), NOW)
         ).rejects.toMatchObject({ code: RecipeErrorCode.TAG_NOT_FOUND });
         expect(await listed()).toEqual([]);
     });
@@ -237,10 +221,10 @@ describe('search with no search text or filter', () => {
         const creator = await createTestUser('peter', NOW, { role: Role.CREATOR });
         const soup = await recipesService.create(
             creator,
-            { ...minimal(soups.id, 'Hríbová polievka'), description: 'Z čerstvých hríbov.' },
+            recipeInput(soups.id, { name: 'Hríbová polievka', description: 'Z čerstvých hríbov.' }),
             NOW
         );
-        const cake = await recipesService.create(admin, minimal(desserts.id, 'Bábovka'), LATER);
+        const cake = await recipesService.create(admin, recipeInput(desserts.id, { name: 'Bábovka' }), LATER);
 
         expect(await listed()).toEqual([
             { id: cake.id, name: 'Bábovka', description: null, coverId: null, authorId: admin.id },
@@ -291,7 +275,7 @@ describe('formOptions', () => {
 describe('deleting what a Recipe uses', () => {
     it('refuses to delete a Category a Recipe is in', async () => {
         const { admin, soups } = await setUp();
-        const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id), NOW);
 
         await expect(categoriesService.remove(admin, soups.id)).rejects.toMatchObject({ code: 'IN_USE' });
         expect((await listed()).map((recipe) => recipe.id)).toEqual([id]);
@@ -299,7 +283,7 @@ describe('deleting what a Recipe uses', () => {
 
     it('refuses to delete a Unit an Ingredient uses, and deletes it once no Recipe uses it', async () => {
         const { admin, soups, gram, pinch } = await setUp();
-        await recipesService.create(admin, { ...minimal(soups.id), sections: [section('Cesto', [['soľ', pinch.id, null]])] }, NOW);
+        await recipesService.create(admin, recipeInput(soups.id, { sections: [section('Cesto', [['soľ', pinch.id, null]])] }), NOW);
 
         await expect(unitsService.remove(admin, pinch.id)).rejects.toMatchObject({ code: UnitErrorCode.IN_USE });
         await unitsService.remove(admin, gram.id);
@@ -308,8 +292,8 @@ describe('deleting what a Recipe uses', () => {
 
     it('counts the Recipes that have a Tag', async () => {
         const { admin, soups, mushrooms, meatless } = await setUp();
-        await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, meatless.id] }, NOW);
-        await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id] }, NOW);
+        await recipesService.create(admin, recipeInput(soups.id, { tagIds: [mushrooms.id, meatless.id] }), NOW);
+        await recipesService.create(admin, recipeInput(soups.id, { tagIds: [mushrooms.id] }), NOW);
 
         expect(await tagsService.countRecipes(admin, mushrooms.id)).toBe(2);
         expect(await tagsService.countRecipes(admin, meatless.id)).toBe(1);
@@ -331,7 +315,7 @@ describe('deleting what a Recipe uses', () => {
 
     it('deletes a Tag that Recipes have, keeping the Recipes and their other Tags', async () => {
         const { admin, soups, mushrooms, meatless } = await setUp();
-        const { id } = await recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, meatless.id] }, NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id, { tagIds: [mushrooms.id, meatless.id] }), NOW);
 
         await tagsService.remove(admin, mushrooms.id);
 
@@ -412,7 +396,7 @@ const ACTORS: [string, Role, boolean, boolean][] = [
 async function peterAndActor(role: Role, isAuthor: boolean) {
     const setup = await setUp();
     const peter = await createTestUser('peter', NOW, { role: isAuthor && role === Role.ADMIN ? Role.ADMIN : Role.CREATOR });
-    const { id } = await recipesService.create(peter, { ...minimal(setup.soups.id), sources: ['babka'] }, NOW);
+    const { id } = await recipesService.create(peter, recipeInput(setup.soups.id, { sources: ['babka'] }), NOW);
     // A Viewer who is its Author added it while they were a Creator: the Role they have now decides.
     const actor = isAuthor ? { ...peter, role } : await createTestUser('fero', NOW, { role });
     return { ...setup, peter, id, actor };
@@ -421,7 +405,7 @@ async function peterAndActor(role: Role, isAuthor: boolean) {
 describe.each(ACTORS)('%s', (_, role, isAuthor, allowed) => {
     it(allowed ? 'changes it' : 'is refused a change, which changes nothing', async () => {
         const { soups, peter, id, actor } = await peterAndActor(role, isAuthor);
-        const change = recipesService.update(actor, id, minimal(soups.id, 'Kapustnica'), LATER);
+        const change = recipesService.update(actor, id, recipeInput(soups.id, { name: 'Kapustnica' }), LATER);
 
         if (allowed) {
             await change;
@@ -476,18 +460,20 @@ describe.each(ACTORS)('%s', (_, role, isAuthor, allowed) => {
 describe('changing or deleting a Recipe deleted meanwhile', () => {
     it('refuses to change it, open it in the form or delete it again', async () => {
         const { admin, soups } = await setUp();
-        const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id), NOW);
         await recipesService.remove(admin, id);
 
-        await expect(recipesService.update(admin, id, minimal(soups.id), LATER)).rejects.toMatchObject({ code: RecipeErrorCode.NOT_FOUND });
+        await expect(recipesService.update(admin, id, recipeInput(soups.id), LATER)).rejects.toMatchObject({
+            code: RecipeErrorCode.NOT_FOUND
+        });
         await expect(recipesService.forEdit(admin, id)).rejects.toMatchObject({ code: RecipeErrorCode.NOT_FOUND });
         await expect(recipesService.remove(admin, id)).rejects.toMatchObject({ code: RecipeErrorCode.NOT_FOUND });
     });
 
     it.each([false, true])('refuses a change that overlaps a delete (delete last: %s), and leaves it deleted', async (lastFirst) => {
         const { admin, soups, gram } = await setUp();
-        const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
-        const change = { ...minimal(soups.id, 'Kapustnica'), sections: [section('Mäso', [['bravčové', gram.id, '500']])] };
+        const { id } = await recipesService.create(admin, recipeInput(soups.id), NOW);
+        const change = recipeInput(soups.id, { name: 'Kapustnica', sections: [section('Mäso', [['bravčové', gram.id, '500']])] });
 
         const outcomes = await raceForRecipe(
             id,
@@ -506,7 +492,7 @@ describe('changing or deleting a Recipe deleted meanwhile', () => {
 
     it('refuses one of two overlapping deletes', async () => {
         const { admin, soups } = await setUp();
-        const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id), NOW);
 
         const outcomes = await raceForRecipe(id, [() => recipesService.remove(admin, id), () => recipesService.remove(admin, id)]);
 
@@ -518,9 +504,9 @@ describe('saving a Recipe', () => {
     it('lets the last of two overlapping saves win, whole', async () => {
         const { admin, soups, gram, pinch } = await setUp();
         const peter = await createTestUser('peter', NOW, { role: Role.CREATOR });
-        const { id } = await recipesService.create(peter, minimal(soups.id), NOW);
-        const first = { ...minimal(soups.id, 'Prvý'), sources: ['a', 'b'], sections: [section('A', [['múka', gram.id, '1']])] };
-        const last = { ...minimal(soups.id, 'Posledný'), sections: [section('B', [['soľ', pinch.id, null]])] };
+        const { id } = await recipesService.create(peter, recipeInput(soups.id), NOW);
+        const first = recipeInput(soups.id, { name: 'Prvý', sources: ['a', 'b'], sections: [section('A', [['múka', gram.id, '1']])] });
+        const last = recipeInput(soups.id, { name: 'Posledný', sections: [section('B', [['soľ', pinch.id, null]])] });
 
         const outcomes = await raceForRecipe(id, [
             () => recipesService.update(peter, id, first, NOW),
@@ -539,12 +525,11 @@ describe('saving a Recipe', () => {
 
     it('changes nothing when refused, such as for an Ingredient without the quantity its Unit requires', async () => {
         const { admin, soups, desserts, mushrooms, gram } = await setUp();
-        const before = {
-            ...minimal(soups.id),
+        const before = recipeInput(soups.id, {
             tagIds: [mushrooms.id],
             sources: ['babka'],
             sections: [section('Mäso', [['hovädzie', gram.id, '500']])]
-        };
+        });
         const { id } = await recipesService.create(admin, before, NOW);
         const opened = await recipesService.forEdit(admin, id);
 
@@ -552,7 +537,7 @@ describe('saving a Recipe', () => {
             recipesService.update(
                 admin,
                 id,
-                { ...minimal(desserts.id, 'Bábovka'), sections: [section('Cesto', [['múka', gram.id, null]])] },
+                recipeInput(desserts.id, { name: 'Bábovka', sections: [section('Cesto', [['múka', gram.id, null]])] }),
                 LATER
             )
         ).rejects.toMatchObject({ code: RecipeErrorCode.QUANTITY_REQUIRED, ingredient: { section: 0, ingredient: 0 } });
@@ -574,13 +559,13 @@ describe('saving a Recipe', () => {
         ]
     ])('refuses %s deleted meanwhile, and changes nothing', async (_, choices, code) => {
         const { admin, soups, mushrooms } = await setUp();
-        const { id } = await recipesService.create(admin, { ...minimal(soups.id), sources: ['babka'] }, NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id, { sources: ['babka'] }), NOW);
 
         await expect(
             recipesService.update(
                 admin,
                 id,
-                { ...minimal(soups.id, 'Kapustnica'), ...choices({ soups: soups.id, tag: mushrooms.id }) },
+                recipeInput(soups.id, { name: 'Kapustnica', ...choices({ soups: soups.id, tag: mushrooms.id }) }),
                 LATER
             )
         ).rejects.toMatchObject({ code });
@@ -590,13 +575,13 @@ describe('saving a Recipe', () => {
 
     it('refuses an acting User deleted meanwhile like one without a session, and changes nothing', async () => {
         const { admin, soups } = await setUp();
-        const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
+        const { id } = await recipesService.create(admin, recipeInput(soups.id), NOW);
 
-        await expect(recipesService.update({ ...admin, id: MISSING_ID }, id, minimal(soups.id, 'Kapustnica'), LATER)).rejects.toMatchObject(
-            {
-                code: RecipeErrorCode.UNAUTHENTICATED
-            }
-        );
+        await expect(
+            recipesService.update({ ...admin, id: MISSING_ID }, id, recipeInput(soups.id, { name: 'Kapustnica' }), LATER)
+        ).rejects.toMatchObject({
+            code: RecipeErrorCode.UNAUTHENTICATED
+        });
         expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš' });
     });
 });

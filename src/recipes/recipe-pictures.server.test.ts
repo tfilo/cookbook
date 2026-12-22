@@ -1,11 +1,9 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { asUpload, solidPicture, storedPictureFiles } from '../../test/pictures';
+import { MISSING_ID, recipeInput } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
 import { categoriesService } from '../categories/categories.server';
-import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
 import { Role } from '../generated/prisma/client';
 import { DEFAULT_RECIPE_SEARCH } from './recipe-search.schema';
@@ -16,7 +14,6 @@ import { recipesService } from './recipes.server';
 
 const NOW = '2026-12-22T10:00:00';
 const LATER = '2026-12-22T11:30:00';
-const MISSING_ID = '0193a5e2-7c1d-7000-8000-000000000000';
 
 /** An Admin, the Creator Peter, the Viewer Eva and the Category Polievky. */
 async function setUp() {
@@ -27,37 +24,24 @@ async function setUp() {
     return { admin, peter, eva, soups };
 }
 
-/** A small PNG, each one different, so a mix-up of files shows. */
-async function picture(shade: number): Promise<Blob> {
-    const png = await sharp({ create: { width: 60, height: 40, channels: 3, background: { r: shade, g: 0, b: 0 } } })
-        .png()
-        .toBuffer();
-    return new Blob([new Uint8Array(png)]);
-}
-
 /** Uploads `count` pictures as `actor`, at `time`, and returns their ids in the order uploaded. */
 async function upload(actor: SessionUser, count: number, time = NOW): Promise<string[]> {
     const ids: string[] = [];
     for (let shade = 0; shade < count; shade++) {
-        ids.push((await picturesService.upload(actor, await picture(shade * 10), time)).id);
+        ids.push((await picturesService.upload(actor, asUpload(await solidPicture(60, 40, 'png', shade * 10)), time)).id);
     }
     return ids;
 }
 
 /** A Recipe with only what is required and the Pictures `pictureIds`. */
 function recipe(categoryId: string, pictureIds: string[], name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds, relatedIds: [] };
+    return recipeInput(categoryId, { name, pictureIds });
 }
 
 /** The ids of every Picture whose files are stored under UPLOAD_DIR. */
 async function storedPictures(): Promise<string[]> {
-    let files: string[];
-    try {
-        files = await readdir(join(getEnv().uploadDir, 'pictures'));
-    } catch {
-        return [];
-    }
-    return [...new Set(files.map((file) => file.replace(/-(small|large)\.webp$/, '')))].sort();
+    const files = await storedPictureFiles();
+    return [...new Set(files.map((file) => file.replace(/-(small|large)\.webp$/, '')))];
 }
 
 describe('attaching Pictures', () => {

@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { solidPicture } from '../../test/pictures';
 import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
 import { Role } from '../generated/prisma/client';
@@ -33,9 +34,7 @@ function uploadRequest(body: Uint8Array, contentLength: string | null = String(b
 
 /** A PNG picture of one colour, as the browser uploads it. */
 async function png(width = 40, height = 30): Promise<File> {
-    const bytes = await sharp({ create: { width, height, channels: 3, background: { r: 30, g: 120, b: 200 } } })
-        .png()
-        .toBuffer();
+    const bytes = await solidPicture(width, height, 'png');
     return new File([new Uint8Array(bytes)], 'polievka.png', { type: 'image/png' });
 }
 

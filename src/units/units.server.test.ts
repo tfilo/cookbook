@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createGram } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
 import { Role } from '../generated/prisma/client';
@@ -14,6 +15,12 @@ const ROLES_THAT_CANNOT_MANAGE = [Role.CREATOR, Role.VIEWER];
 
 function createAdmin(): Promise<SessionUser> {
     return createTestUser('jana', NOW, { role: Role.ADMIN });
+}
+
+/** An Admin with the Unit group Hmotnosť and its Unit Gram, which requires a quantity. */
+async function adminWithGram() {
+    const admin = await createAdmin();
+    return { admin, ...(await createGram(admin)) };
 }
 
 /** A Unit that requires a quantity, in the Unit group `unitGroupId`. */
@@ -150,9 +157,7 @@ describe('update', () => {
     });
 
     it('refuses the name of another Unit, whatever its letter case', async () => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, mass, gram } = await adminWithGram();
         await unitsService.create(admin, unit('Kilogram', 'kg', mass.id));
 
         await expect(unitsService.update(admin, { ...unit('KILOGRAM', 'kg', mass.id), id: gram.id })).rejects.toMatchObject({
@@ -175,9 +180,7 @@ describe('update', () => {
     });
 
     it('refuses a Unit that was deleted meanwhile', async () => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, mass, gram } = await adminWithGram();
         await unitsService.remove(admin, gram.id);
 
         await expect(unitsService.update(admin, { ...unit('Gram', 'g', mass.id), id: gram.id })).rejects.toMatchObject({
@@ -187,9 +190,7 @@ describe('update', () => {
     });
 
     it.each(ROLES_THAT_CANNOT_MANAGE)('refuses a %s and keeps the Unit', async (role) => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, mass, gram } = await adminWithGram();
         const user = await createTestUser('peter', NOW, { role });
 
         await expect(unitsService.update(user, { ...unit('Kilogram', 'kg', mass.id), id: gram.id })).rejects.toMatchObject({
@@ -201,9 +202,7 @@ describe('update', () => {
 
 describe('remove', () => {
     it('deletes a Unit and keeps the others and its Unit group', async () => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, mass, gram } = await adminWithGram();
         await unitsService.create(admin, unit('Kilogram', 'kg', mass.id));
 
         await unitsService.remove(admin, gram.id);
@@ -213,18 +212,14 @@ describe('remove', () => {
     });
 
     it('refuses a Unit that was deleted meanwhile', async () => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, gram } = await adminWithGram();
         await unitsService.remove(admin, gram.id);
 
         await expect(unitsService.remove(admin, gram.id)).rejects.toMatchObject({ code: UnitErrorCode.NOT_FOUND });
     });
 
     it.each(ROLES_THAT_CANNOT_MANAGE)('refuses a %s and keeps the Unit', async (role) => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, gram } = await adminWithGram();
         const user = await createTestUser('peter', NOW, { role });
 
         await expect(unitsService.remove(user, gram.id)).rejects.toMatchObject({ code: UnitErrorCode.FORBIDDEN });
@@ -234,9 +229,7 @@ describe('remove', () => {
 
 describe('deleting a Unit group', () => {
     it('is refused while it holds a Unit, and keeps both', async () => {
-        const admin = await createAdmin();
-        const mass = await unitGroupsService.create(admin, { name: 'Hmotnosť' });
-        const gram = await unitsService.create(admin, unit('Gram', 'g', mass.id));
+        const { admin, mass, gram } = await adminWithGram();
 
         await expect(unitGroupsService.remove(admin, mass.id)).rejects.toMatchObject({ code: NamedListErrorCode.IN_USE });
         expect(await unitGroupsService.list(admin)).toEqual([mass]);
