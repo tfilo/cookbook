@@ -73,15 +73,15 @@ describe('search', () => {
             await add(fixture, { name: 'Bábovka', description: 'Mramorová, s kakaom.', categoryId: fixture.desserts.id });
             await add(fixture, {
                 name: 'Kapustnica',
+                description: 'Z kyslej kapustá a údenej klobásy.',
                 categoryId: fixture.soups.id,
-                sections: ingredients(fixture.gram.id, 'kyslá kapustá', 'údená klobása')
+                sections: ingredients(fixture.gram.id, 'slanina', 'sušené hríby')
             });
         }
 
         it.each([
             ['the name', 'polievka', ['Cesnaková polievka']],
             ['the short description', 'kakao', ['Bábovka']],
-            ['an Ingredient name', 'klobása', ['Kapustnica']],
             ['the middle of a word', 'nesk', []],
             ['the middle of a word', 'snak', ['Cesnaková polievka']]
         ])('finds a match inside %s (%s)', async (_, q, expected) => {
@@ -89,12 +89,17 @@ describe('search', () => {
             expect(await names({ q })).toEqual(expected);
         });
 
+        it('does not look in Ingredient names', async () => {
+            await addThree(await setUp());
+            expect(await names({ q: 'slanina' })).toEqual([]);
+        });
+
         it.each([
             ['letter case', 'CESNAK', ['Cesnaková polievka']],
             ['letter case', 'cesnak', ['Cesnaková polievka']],
             ['accents in the search', 'kapustá', ['Kapustnica']],
             ['accents in the Recipe', 'kapusta', ['Kapustnica']],
-            ['accents in the Recipe', 'udena KLOBASA', ['Kapustnica']],
+            ['accents in the Recipe', 'udenej KLOBASY', ['Kapustnica']],
             ['accents in the description', 'mramorova', ['Bábovka']],
             ['accents in the name', 'BABOVKA', ['Bábovka']]
         ])('ignores %s (%s)', async (_, q, expected) => {
@@ -105,18 +110,6 @@ describe('search', () => {
         it.each(['%', '_', '\\', 'kapust_'])('matches %s literally, not as a wildcard', async (q) => {
             await addThree(await setUp());
             expect(await names({ q })).toEqual([]);
-        });
-
-        it('lists a Recipe once when several of its Ingredients match', async () => {
-            const fixture = await setUp();
-            await add(fixture, {
-                name: 'Guláš',
-                categoryId: fixture.soups.id,
-                sections: ingredients(fixture.gram.id, 'cibuľa', 'cibuľka')
-            });
-
-            expect(await recipesService.search({ ...DEFAULT_RECIPE_SEARCH, q: 'cibu' })).toMatchObject({ total: 1 });
-            expect(await names({ q: 'cibu' })).toEqual(['Guláš']);
         });
     });
 

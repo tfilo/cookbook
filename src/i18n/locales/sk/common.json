@@ -21,19 +21,20 @@
         "noMatch": "Hľadaniu nezodpovedá žiadny recept.",
         "search": {
             "text": "Hľadať",
-            "textHint": "V názve, krátkom popise a surovinách.",
             "submit": "Hľadať",
             "category": "Kategória",
             "allCategories": "Všetky kategórie",
             "tags": "Značky",
             "tagsHint": "Iba recepty so všetkými zvolenými značkami.",
             "sort": "Zoradiť podľa",
+            "sortBy": "Zoradiť podľa: {{sort}}",
             "sorts": {
                 "name": "Názov",
                 "created": "Čas pridania",
                 "updated": "Čas úpravy"
             },
             "order": "Poradie",
+            "orderBy": "Poradie: {{order}}",
             "orders": {
                 "asc": "Vzostupne",
                 "desc": "Zostupne"

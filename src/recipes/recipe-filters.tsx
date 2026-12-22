@@ -1,12 +1,22 @@
-// The search box, filters and sort above the Recipes on Recepty. What they show always follows the address: a choice
+// The search box, sort and filters above the Recipes on Recepty. What they show always follows the address: a choice
 // navigates, and going back or forward puts the earlier choices back in the fields.
-import { MagnifyingGlassIcon } from '@heroicons/react/16/solid';
-import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
-import { useEffect } from 'react';
+import { ArrowsUpDownIcon, BarsArrowDownIcon, BarsArrowUpIcon, MagnifyingGlassIcon } from '@heroicons/react/16/solid';
+import { Column, Dropdown, Flex, Grid, useAppForm } from '@tfilo/tope-ui';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { namedItemOptions } from '../named-lists/named-item-options';
-import { RECIPE_SORTS, SEARCH_TEXT_MAX_LENGTH, SORT_ORDERS, type RecipeSearch } from './recipe-search.schema';
+import {
+    RECIPE_SORTS,
+    SEARCH_TEXT_MAX_LENGTH,
+    SORT_ORDERS,
+    type RecipeSearch,
+    type RecipeSort,
+    type SortOrder
+} from './recipe-search.schema';
 import type { RecipeFilterOptions } from './recipes.server';
+
+/** How long the search waits after the last key typed before it searches. */
+const TYPING_DEBOUNCE_MS = 300;
 
 /** What the fields hold: the search without its page, which a new search always starts again from. */
 type FilterValues = Omit<RecipeSearch, 'page'>;
@@ -19,27 +29,49 @@ type RecipeFiltersProps = Readonly<{
 }>;
 
 /**
- * The fields for `search`. The text is searched for on Enter or with the search button; every other choice applies at
- * once.
+ * The fields for `search`: on the first line the search text, with icon-only menus for the sort and its direction after
+ * it; on the second the Category and the Tags. The text is searched for while typing, once the User pauses, and at once
+ * on Enter or with the search button; every other choice applies at once.
  */
 export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps) {
     const { t } = useTranslation();
     const { q, category, tags, sort, order } = search;
-    const values: FilterValues = { q, category, tags, sort, order };
+    // As text, the values are a stable dependency for the effect below: `search` is a new object on every navigation.
+    const shown = JSON.stringify({ q, category, tags, sort, order } satisfies FilterValues);
+    // The values this form last searched for, so a search it started itself does not reset what the User is typing.
+    const searched = useRef(shown);
     const form = useAppForm({
-        defaultValues: values,
-        onSubmit: ({ value }) => onSearch(value)
+        defaultValues: JSON.parse(shown) as FilterValues,
+        onSubmit: ({ value }) => {
+            // The address keeps the text without the spaces around it.
+            const next = { ...value, q: value.q.trim() };
+            const key = JSON.stringify(next);
+            if (key !== searched.current) {
+                searched.current = key;
+                onSearch(next);
+            }
+        }
     });
 
-    // Back and forward change the address without this form: show what it now says. The values as text are the
-    // effect's dependency, since `values` is a new object on every render.
-    const key = JSON.stringify(values);
+    // Back and forward change the address without this form: show what it now says.
     useEffect(() => {
-        form.reset(JSON.parse(key) as FilterValues);
-    }, [form, key]);
+        if (shown !== searched.current) {
+            searched.current = shown;
+            form.reset(JSON.parse(shown) as FilterValues);
+        }
+    }, [form, shown]);
 
     const submit = () => void form.handleSubmit();
-    const submitOnChange = { onChange: submit };
+    const chooseSort = (value: RecipeSort) => {
+        form.setFieldValue('sort', value);
+        submit();
+    };
+    const chooseOrder = (value: SortOrder) => {
+        form.setFieldValue('order', value);
+        submit();
+    };
+    const sortLabel = (value: RecipeSort) => t(`recipes.search.sorts.${value}`);
+    const orderLabel = (value: SortOrder) => t(`recipes.search.orders.${value}`);
 
     return (
         <form
@@ -50,95 +82,97 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
             }}
             noValidate
         >
-            <Grid>
-                <Column>
-                    <form.AppField name='q'>
-                        {(field) => (
-                            <field.Input
-                                data-testid='recipes-search'
-                                type='search'
-                                label={t('recipes.search.text')}
-                                maxLength={SEARCH_TEXT_MAX_LENGTH}
-                                endAction={{
-                                    icon: MagnifyingGlassIcon,
-                                    title: t('recipes.search.submit'),
-                                    onClick: submit
-                                }}
-                            />
-                        )}
-                    </form.AppField>
-                    <p className='text-sm text-secondary'>{t('recipes.search.textHint')}</p>
-                </Column>
-                <Column>
-                    <form.AppField
-                        name='category'
-                        listeners={submitOnChange}
-                    >
-                        {(field) => (
-                            <field.Select
-                                data-testid='recipes-category'
-                                label={t('recipes.search.category')}
-                                compact
-                                allowEmptyOption
-                                placeholder={t('recipes.search.allCategories')}
-                                options={namedItemOptions(options.categories)}
-                            />
-                        )}
-                    </form.AppField>
-                </Column>
-                <Column>
-                    <form.AppField
-                        name='tags'
-                        listeners={submitOnChange}
-                    >
-                        {(field) => (
-                            <field.Select
-                                data-testid='recipes-tags'
-                                label={t('recipes.search.tags')}
-                                title={t('recipes.search.tags')}
-                                multiple
-                                allowEmptyOption
-                                options={namedItemOptions(options.tags)}
-                            />
-                        )}
-                    </form.AppField>
-                    <p className='text-sm text-secondary'>{t('recipes.search.tagsHint')}</p>
-                </Column>
-                <Column>
-                    <Grid maxRows={2}>
-                        <Column>
-                            <form.AppField
-                                name='sort'
-                                listeners={submitOnChange}
-                            >
-                                {(field) => (
-                                    <field.Select
-                                        data-testid='recipes-sort'
-                                        label={t('recipes.search.sort')}
-                                        compact
-                                        options={RECIPE_SORTS.map((sort) => ({ value: sort, label: t(`recipes.search.sorts.${sort}`) }))}
-                                    />
-                                )}
-                            </form.AppField>
-                        </Column>
-                        <Column>
-                            <form.AppField
-                                name='order'
-                                listeners={submitOnChange}
-                            >
-                                {(field) => (
-                                    <field.Select
-                                        data-testid='recipes-order'
-                                        label={t('recipes.search.order')}
-                                        compact
-                                        options={SORT_ORDERS.map((order) => ({ value: order, label: t(`recipes.search.orders.${order}`) }))}
-                                    />
-                                )}
-                            </form.AppField>
-                        </Column>
-                    </Grid>
-                </Column>
-            </Grid>
+            <Flex direction='column'>
+                <div className='flex items-end gap-md'>
+                    <div className='min-w-none grow [&_input]:min-w-none'>
+                        <form.AppField
+                            name='q'
+                            listeners={{ onChange: submit, onChangeDebounceMs: TYPING_DEBOUNCE_MS }}
+                        >
+                            {(field) => (
+                                <field.Input
+                                    data-testid='recipes-search'
+                                    type='search'
+                                    label={t('recipes.search.text')}
+                                    maxLength={SEARCH_TEXT_MAX_LENGTH}
+                                    endAction={{ icon: MagnifyingGlassIcon, title: t('recipes.search.submit'), onClick: submit }}
+                                />
+                            )}
+                        </form.AppField>
+                    </div>
+                    <div className='shrink-0'>
+                        <Dropdown
+                            data-testid='recipes-sort'
+                            showChevron={false}
+                            buttonProps={{
+                                icon: ArrowsUpDownIcon,
+                                showChildren: false,
+                                variant: 'outline',
+                                title: t('recipes.search.sortBy', { sort: sortLabel(sort) })
+                            }}
+                            options={RECIPE_SORTS.map((value) => ({
+                                label: sortLabel(value),
+                                active: value === sort,
+                                onClick: () => chooseSort(value)
+                            }))}
+                        />
+                    </div>
+                    <div className='shrink-0'>
+                        <Dropdown
+                            data-testid='recipes-order'
+                            showChevron={false}
+                            buttonProps={{
+                                icon: order === 'asc' ? BarsArrowUpIcon : BarsArrowDownIcon,
+                                showChildren: false,
+                                variant: 'outline',
+                                title: t('recipes.search.orderBy', { order: orderLabel(order) })
+                            }}
+                            options={SORT_ORDERS.map((value) => ({
+                                label: orderLabel(value),
+                                active: value === order,
+                                onClick: () => chooseOrder(value)
+                            }))}
+                        />
+                    </div>
+                </div>
+                <Grid maxRows={2}>
+                    <Column>
+                        <form.AppField
+                            name='category'
+                            listeners={{ onChange: submit }}
+                        >
+                            {(field) => (
+                                <field.Select
+                                    data-testid='recipes-category'
+                                    label={t('recipes.search.category')}
+                                    compact
+                                    allowEmptyOption
+                                    placeholder={t('recipes.search.allCategories')}
+                                    options={namedItemOptions(options.categories)}
+                                />
+                            )}
+                        </form.AppField>
+                    </Column>
+                    <Column>
+                        <form.AppField
+                            name='tags'
+                            listeners={{ onChange: submit }}
+                        >
+                            {(field) => (
+                                <field.Select
+                                    data-testid='recipes-tags'
+                                    label={t('recipes.search.tags')}
+                                    title={t('recipes.search.tags')}
+                                    multiple
+                                    allowEmptyOption
+                                    options={namedItemOptions(options.tags)}
+                                />
+                            )}
+                        </form.AppField>
+                        <p className='text-sm text-secondary'>{t('recipes.search.tagsHint')}</p>
+                    </Column>
+                </Grid>
+            </Flex>
         </form>
     );
 }

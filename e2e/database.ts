@@ -19,7 +19,14 @@ export async function resetDatabase(): Promise<void> {
 }
 
 /** A Recipe to put straight into the e2e database, with the names of its Category, its Tags and its Ingredients. */
-export type SeededRecipe = { name: string; category: string; tags?: string[]; ingredients?: string[]; updatedAt: string };
+export type SeededRecipe = {
+    name: string;
+    description?: string;
+    category: string;
+    tags?: string[];
+    ingredients?: string[];
+    updatedAt: string;
+};
 
 /**
  * Adds Categories, Tags and Recipes straight to the e2e database, faster than through the UI, with `author` as each
@@ -46,9 +53,9 @@ export async function seedRecipes(author: string, recipes: SeededRecipe[]): Prom
         };
         for (const recipe of recipes) {
             const recipeId = await id(
-                `INSERT INTO "Recipe" (name, "categoryId", "authorId", "createdAt", "editorId", "updatedAt")
-                 VALUES ($1, $2, $3, $4, $3, $4) RETURNING id`,
-                [recipe.name, await named('Category', categories, recipe.category), userId, recipe.updatedAt]
+                `INSERT INTO "Recipe" (name, description, "categoryId", "authorId", "createdAt", "editorId", "updatedAt")
+                 VALUES ($1, $2, $3, $4, $5, $4, $5) RETURNING id`,
+                [recipe.name, recipe.description ?? null, await named('Category', categories, recipe.category), userId, recipe.updatedAt]
             );
             for (const tag of recipe.tags ?? []) {
                 await client.query(`INSERT INTO "_RecipeToTag" ("A", "B") VALUES ($1, $2)`, [recipeId, await named('Tag', tags, tag)]);

@@ -32,7 +32,7 @@ export const DEFAULT_RECIPE_SEARCH: Readonly<{
 const { q, category, tags, sort, order, page } = DEFAULT_RECIPE_SEARCH;
 
 export const recipeSearchSchema = z.object({
-    /** Matched against a Recipe's name, short description and Ingredient names. Empty matches every Recipe. */
+    /** Matched against a Recipe's name and short description. Empty matches every Recipe. */
     q: z.string().trim().max(SEARCH_TEXT_MAX_LENGTH).default(q).catch(q),
     /** The id of the Category; empty for every Category. */
     category: z.uuid().or(z.literal('')).default(category).catch(category),

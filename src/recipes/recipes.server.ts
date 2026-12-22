@@ -205,7 +205,7 @@ function containsPattern(text: string): string {
 }
 
 /**
- * The condition a Recipe must meet to be on Recepty: `q` in its name, short description or an Ingredient's name, whatever
+ * The condition a Recipe must meet to be on Recepty: `q` in its name or short description, whatever
  * the letter case and accents (unaccent), its Category, and every one of the Tags.
  */
 function searchCondition({ q, category, tags }: RecipeSearch): Prisma.Sql {
@@ -215,10 +215,6 @@ function searchCondition({ q, category, tags }: RecipeSearch): Prisma.Sql {
         conditions.push(Prisma.sql`(
             unaccent(r.name) ILIKE unaccent(${pattern})
             OR unaccent(r.description) ILIKE unaccent(${pattern})
-            OR EXISTS (
-                SELECT 1 FROM "Section" s JOIN "Ingredient" i ON i."sectionId" = s.id
-                WHERE s."recipeId" = r.id AND unaccent(i.name) ILIKE unaccent(${pattern})
-            )
         )`);
     }
     if (category !== '') {
