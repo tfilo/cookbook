@@ -280,11 +280,10 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                                             const path = `sections[${index}].ingredients[${ingredientIndex}]` as const;
                                                             return (
                                                                 <IngredientRow
-                                                                    sortable={sortable.item}
+                                                                    item={sortable.item}
                                                                     handle={
                                                                         <SortableHandle
                                                                             handle={sortable.handle}
-                                                                            dragging={sortable.dragging}
                                                                             data-testid={`${prefix}-handle`}
                                                                             label={t('recipes.fields.moveIngredient', {
                                                                                 number: ingredientIndex + 1

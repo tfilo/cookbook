@@ -10,7 +10,7 @@ const SHRINKING = 'min-w-none [&_input]:min-w-none';
 const NAME = `${SHRINKING} flex-3`;
 const QUANTITY = `${SHRINKING} flex-1`;
 const UNIT = `${SHRINKING} flex-1`;
-const BUTTON = 'shrink-0';
+const FIXED = 'shrink-0';
 
 /** The one label above a Section's Ingredients; each field names itself with its placeholder. */
 export function IngredientHeader({ label }: Readonly<{ label: string }>) {
@@ -21,7 +21,7 @@ type IngredientRowProps = Readonly<{
     /** The handle the Ingredient is dragged by, at the start of the line. */
     handle: ReactNode;
     /** What the sortable list puts on the line: a ref to measure it, and where it is drawn while dragging. */
-    sortable: SortableItem['item'];
+    item: SortableItem['item'];
     /** The fields, each without a visible label: a placeholder names it, and IngredientHeader labels them all. */
     name: ReactNode;
     quantity: ReactNode;
@@ -36,26 +36,17 @@ type IngredientRowProps = Readonly<{
  * One Ingredient of a Section in the Recipe form, on a single line, with the handle it is dragged by and an icon-only
  * button that removes it. While dragged, it is drawn above the others on the page's background.
  */
-export function IngredientRow({
-    handle,
-    sortable,
-    name,
-    quantity,
-    unit,
-    removeLabel,
-    onRemove,
-    'data-testid': testId
-}: IngredientRowProps) {
+export function IngredientRow({ handle, item, name, quantity, unit, removeLabel, onRemove, 'data-testid': testId }: IngredientRowProps) {
     return (
         <div
-            {...sortable}
-            className={`flex items-start gap-md ${sortable['data-sortable-dragging'] ? 'rounded-md bg-white shadow-lg' : ''}`}
+            {...item}
+            className={`flex items-start gap-md ${item['data-sortable-dragging'] ? 'rounded-md bg-white shadow-lg' : ''}`}
         >
-            <div className={BUTTON}>{handle}</div>
+            <div className={FIXED}>{handle}</div>
             <div className={NAME}>{name}</div>
             <div className={QUANTITY}>{quantity}</div>
             <div className={UNIT}>{unit}</div>
-            <div className={BUTTON}>
+            <div className={FIXED}>
                 <Button
                     data-testid={testId}
                     icon={TrashIcon}

@@ -9,8 +9,6 @@ export type SortableItem = Readonly<{
     item: ReturnType<Sortable['itemProps']>;
     /** Spread on the handle it is dragged by, such as a SortableHandle's `handle`. */
     handle: ReturnType<Sortable['handleProps']>;
-    /** Whether this item is being dragged. */
-    dragging: boolean;
 }>;
 
 type SortableListProps = Parameters<typeof useSortable>[0] &
@@ -21,13 +19,11 @@ type SortableListProps = Parameters<typeof useSortable>[0] &
 
 /** `count` items reordered by dragging their handles or with the arrow keys, as `useSortable` describes. */
 export function SortableList({ children, ...options }: SortableListProps) {
-    const { itemProps, handleProps, liveRegion, dragging } = useSortable(options);
+    const { itemProps, handleProps, liveRegion } = useSortable(options);
     return (
         <>
             {Array.from({ length: options.count }, (_, index) => (
-                <Fragment key={index}>
-                    {children(index, { item: itemProps(index), handle: handleProps(index), dragging: dragging === index })}
-                </Fragment>
+                <Fragment key={index}>{children(index, { item: itemProps(index), handle: handleProps(index) })}</Fragment>
             ))}
             {liveRegion}
         </>

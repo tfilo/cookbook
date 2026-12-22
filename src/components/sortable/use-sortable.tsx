@@ -31,6 +31,10 @@ type Gesture = {
     /** Where the pointer started on the page, and where it is now in the window. */
     start: Point;
     client: Point;
+    /** Whether the pointer has moved since the press: only a drag, not a press, scrolls the page near its edges. */
+    moved: boolean;
+    /** How far the page was scrolled when the dragged item was last drawn. */
+    scrollY: number;
     frame: number;
 };
 
@@ -56,8 +60,11 @@ export function useSortable({ count, onMove, announcement, instructions, 'data-t
     const items = useRef<(HTMLElement | null)[]>([]);
     const gesture = useRef<Gesture | null>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
-    /** The last move's announcement; a new object each move, so the list is drawn again even when the words repeat. */
-    const [message, setMessage] = useState({ text: '' });
+    /**
+     * The last move's announcement. `odd` flips each move and adds an invisible space to every other one, so the live
+     * region's text changes, and is read again, even when the words repeat.
+     */
+    const [message, setMessage] = useState({ text: '', odd: false });
     /** The place whose handle takes focus once the list has been drawn in its new order. */
     const focusAt = useRef<number | null>(null);
     const instructionsId = useId();
@@ -84,7 +91,7 @@ export function useSortable({ count, onMove, announcement, instructions, 'data-t
         if (from !== to) {
             focusAt.current = to;
             onMove(from, to);
-            setMessage({ text: announcement(from, to) });
+            setMessage((previous) => ({ text: announcement(from, to), odd: !previous.odd }));
         }
     };
 
@@ -98,38 +105,53 @@ export function useSortable({ count, onMove, announcement, instructions, 'data-t
         setDrag({ from: current.from, to: current.to, offset, boxes: current.boxes });
     };
 
-    /** Scrolls the page while the pointer is near its top or bottom edge, every frame until the drag ends. */
+    /**
+     * Every frame until the drag ends: scrolls the page while the pointer is near its top or bottom edge, and draws the
+     * dragged item again whenever the page has scrolled under it, by this or by a wheel.
+     */
     const scrollNearEdges = () => {
         const current = gesture.current;
         if (!current) {
             return;
         }
-        const step = edgeScrollStep(current.client.y, window.innerHeight);
+        const step = current.moved ? edgeScrollStep(current.client.y, window.innerHeight) : 0;
         if (step !== 0) {
             window.scrollBy(0, step);
+        }
+        if (window.scrollY !== current.scrollY) {
+            current.scrollY = window.scrollY;
             follow(current);
         }
         current.frame = requestAnimationFrame(scrollNearEdges);
     };
 
-    /** Ends the drag; dropping moves the item to where it was drawn, cancelling leaves it in place. */
-    const end = (drop: boolean) => {
+    /** Ends the drag, and returns it, or undefined when there is none. */
+    const stop = () => {
         const current = gesture.current;
-        if (!current) {
-            return;
+        if (current) {
+            cancelAnimationFrame(current.frame);
+            gesture.current = null;
+            document.documentElement.removeAttribute(SORTING_ATTRIBUTE);
+            setDrag(null);
         }
-        cancelAnimationFrame(current.frame);
-        gesture.current = null;
-        document.documentElement.removeAttribute(SORTING_ATTRIBUTE);
-        if (drop) {
+        return current ?? undefined;
+    };
+
+    /** Drops the dragged item where it is drawn, unless the list has changed meanwhile. */
+    const drop = () => {
+        const current = stop();
+        if (current?.boxes.length === count) {
             move(current.from, current.to);
         }
-        setDrag(null);
     };
+
+    /** Whether `event` comes from the pointer dragging an item. */
+    const isDragging = (event: PointerEvent<HTMLElement>) => gesture.current?.pointerId === event.pointerId;
 
     const itemProps = (index: number) => {
         let style: CSSProperties | undefined;
-        if (drag) {
+        // Positions measured before an item was added or removed mid-drag no longer fit the list: it is drawn as is.
+        if (drag?.boxes.length === count) {
             const { boxes } = drag;
             if (index === drag.from) {
                 style = { transform: `translate(${drag.offset.x}px, ${drag.offset.y}px)`, position: 'relative', zIndex: 10 };
@@ -169,6 +191,8 @@ export function useSortable({ count, onMove, announcement, instructions, 'data-t
                 boxes,
                 start: pagePoint(client),
                 client,
+                moved: false,
+                scrollY: window.scrollY,
                 frame: requestAnimationFrame(scrollNearEdges)
             };
             document.documentElement.setAttribute(SORTING_ATTRIBUTE, '');
@@ -176,23 +200,32 @@ export function useSortable({ count, onMove, announcement, instructions, 'data-t
         },
         onPointerMove: (event: PointerEvent<HTMLElement>) => {
             const current = gesture.current;
-            if (current?.pointerId === event.pointerId) {
+            if (current && isDragging(event)) {
                 current.client = { x: event.clientX, y: event.clientY };
+                current.moved = true;
                 follow(current);
             }
         },
         onPointerUp: (event: PointerEvent<HTMLElement>) => {
-            if (gesture.current?.pointerId === event.pointerId) {
-                end(true);
+            if (isDragging(event)) {
+                drop();
             }
         },
-        onPointerCancel: () => end(false),
-        onLostPointerCapture: () => end(false),
+        onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+            if (isDragging(event)) {
+                stop();
+            }
+        },
+        onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
+            if (isDragging(event)) {
+                stop();
+            }
+        },
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
             if (gesture.current) {
                 if (event.key === 'Escape') {
                     event.preventDefault();
-                    end(false);
+                    stop();
                 }
                 return;
             }
@@ -219,9 +252,10 @@ export function useSortable({ count, onMove, announcement, instructions, 'data-t
                 aria-atomic='true'
             >
                 {message.text}
+                {message.odd ? '\u00A0' : ''}
             </span>
         </>
     );
 
-    return { itemProps, handleProps, liveRegion, dragging: drag?.from };
+    return { itemProps, handleProps, liveRegion };
 }

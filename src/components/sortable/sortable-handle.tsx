@@ -5,18 +5,17 @@ import type { SortableItem } from './sortable-list';
 type SortableHandleProps = Readonly<{
     /** What `useSortable`'s `handleProps` gives for the item. */
     handle: SortableItem['handle'];
-    /** Whether this item is being dragged. */
-    dragging: boolean;
     /** The translated label: the handle's accessible name and tooltip. */
     label: string;
     'data-testid'?: string;
 }>;
 
 /**
- * The icon-only handle an item of a sortable list is dragged by: a grab cursor on hover, a grabbing one while dragged.
- * It takes no touch gestures, so dragging it does not scroll the page.
+ * The icon-only handle an item of a sortable list is dragged by, with a grab cursor on hover; while dragging, styles.css
+ * makes the cursor grabbing. It takes no touch gestures, so dragging it does not scroll the page, and an iOS long press
+ * shows no menu that would cancel the drag.
  */
-export function SortableHandle({ handle, dragging, label, 'data-testid': testId }: SortableHandleProps) {
+export function SortableHandle({ handle, label, 'data-testid': testId }: SortableHandleProps) {
     return (
         <Button
             {...handle}
@@ -24,7 +23,7 @@ export function SortableHandle({ handle, dragging, label, 'data-testid': testId 
             icon={Bars2Icon}
             variant='transparent'
             showChildren={false}
-            additionalClassName={`min-h-[32px] min-w-[32px] touch-none select-none ${dragging ? 'cursor-grabbing!' : 'cursor-grab!'}`}
+            additionalClassName='min-h-[32px] min-w-[32px] cursor-grab! touch-none select-none [-webkit-touch-callout:none]'
         >
             {label}
         </Button>
