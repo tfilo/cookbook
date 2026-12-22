@@ -25,6 +25,7 @@ import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as RegisterVerifyRouteImport } from './routes/register/verify'
 import { Route as AuthenticatedRecipesRecipeIdRouteImport } from './routes/_authenticated/recipes/$recipeId'
 import { Route as AuthenticatedRecipesNewRouteImport } from './routes/_authenticated/recipes/new'
+import { Route as PicturesPictureIdSizeRouteImport } from './routes/pictures/$pictureId/$size'
 import { Route as AuthenticatedRecipesRecipeIdEditRouteImport } from './routes/_authenticated/recipes/$recipeId_.edit'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -107,6 +108,11 @@ const AuthenticatedRecipesNewRoute = AuthenticatedRecipesNewRouteImport.update({
   path: '/recipes/new',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const PicturesPictureIdSizeRoute = PicturesPictureIdSizeRouteImport.update({
+  id: '/pictures/$pictureId/$size',
+  path: '/pictures/$pictureId/$size',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRecipesRecipeIdEditRoute =
   AuthenticatedRecipesRecipeIdEditRouteImport.update({
     id: '/recipes/$recipeId_/edit',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/register/': typeof RegisterIndexRoute
   '/recipes/$recipeId': typeof AuthenticatedRecipesRecipeIdRoute
   '/recipes/new': typeof AuthenticatedRecipesNewRoute
+  '/pictures/$pictureId/$size': typeof PicturesPictureIdSizeRoute
   '/recipes/$recipeId/edit': typeof AuthenticatedRecipesRecipeIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterIndexRoute
   '/recipes/$recipeId': typeof AuthenticatedRecipesRecipeIdRoute
   '/recipes/new': typeof AuthenticatedRecipesNewRoute
+  '/pictures/$pictureId/$size': typeof PicturesPictureIdSizeRoute
   '/recipes/$recipeId/edit': typeof AuthenticatedRecipesRecipeIdEditRoute
 }
 export interface FileRoutesById {
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/register/': typeof RegisterIndexRoute
   '/_authenticated/recipes/$recipeId': typeof AuthenticatedRecipesRecipeIdRoute
   '/_authenticated/recipes/new': typeof AuthenticatedRecipesNewRoute
+  '/pictures/$pictureId/$size': typeof PicturesPictureIdSizeRoute
   '/_authenticated/recipes/$recipeId_/edit': typeof AuthenticatedRecipesRecipeIdEditRoute
 }
 export interface FileRouteTypes {
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/register/'
     | '/recipes/$recipeId'
     | '/recipes/new'
+    | '/pictures/$pictureId/$size'
     | '/recipes/$recipeId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/recipes/$recipeId'
     | '/recipes/new'
+    | '/pictures/$pictureId/$size'
     | '/recipes/$recipeId/edit'
   id:
     | '__root__'
@@ -225,6 +236,7 @@ export interface FileRouteTypes {
     | '/register/'
     | '/_authenticated/recipes/$recipeId'
     | '/_authenticated/recipes/new'
+    | '/pictures/$pictureId/$size'
     | '/_authenticated/recipes/$recipeId_/edit'
   fileRoutesById: FileRoutesById
 }
@@ -237,6 +249,7 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   RegisterVerifyRoute: typeof RegisterVerifyRoute
   RegisterIndexRoute: typeof RegisterIndexRoute
+  PicturesPictureIdSizeRoute: typeof PicturesPictureIdSizeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -353,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRecipesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/pictures/$pictureId/$size': {
+      id: '/pictures/$pictureId/$size'
+      path: '/pictures/$pictureId/$size'
+      fullPath: '/pictures/$pictureId/$size'
+      preLoaderRoute: typeof PicturesPictureIdSizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/recipes/$recipeId_/edit': {
       id: '/_authenticated/recipes/$recipeId_/edit'
       path: '/recipes/$recipeId/edit'
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   RegisterVerifyRoute: RegisterVerifyRoute,
   RegisterIndexRoute: RegisterIndexRoute,
+  PicturesPictureIdSizeRoute: PicturesPictureIdSizeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

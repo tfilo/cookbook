@@ -6,6 +6,8 @@ import { db } from '../db.server';
 import { Prisma } from '../generated/prisma/client';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { canAddRecipe, canChangeRecipe, canDeleteRecipe } from '../permissions/permissions';
+import { deletePictureFiles } from './picture-files.server';
+import { attachPictures, pictureIdsOf } from './pictures.server';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
 import { RECIPES_PAGE_SIZE, type RecipeSearch, type RecipeSort } from './recipe-search.schema';
 import type { RecipeFormValues, RecipeInput } from './recipes.schema';
@@ -15,6 +17,8 @@ export type RecipeCard = {
     id: string;
     name: string;
     description: string | null;
+    /** The id of its first Picture, the cover, or null when it has none and the card shows a placeholder. */
+    coverId: string | null;
     /** Who may change it is decided by its Author: they see the card's edit button. */
     authorId: string;
 };
@@ -40,6 +44,8 @@ export type RecipeDetail = {
     name: string;
     /** In the order they were given. */
     sections: SectionDetail[];
+    /** The ids of its Pictures, in their order. */
+    pictures: string[];
     /** In the order they were given. */
     sources: string[];
     /** Who may change it is decided by its Author. */
@@ -80,6 +86,7 @@ const editSelect = {
         },
         orderBy: positionOrder
     },
+    pictures: { select: { id: true }, orderBy: positionOrder },
     authorId: true
 } as const;
 
@@ -94,6 +101,7 @@ const detailSelect = {
         },
         orderBy: positionOrder
     },
+    pictures: { select: { id: true }, orderBy: positionOrder },
     sources: { select: { text: true }, orderBy: positionOrder },
     authorId: true,
     author: { select: { username: true } },
@@ -244,7 +252,10 @@ export const recipesService = {
         const direction = search.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
         const [recipes, [{ total }]] = await Promise.all([
             db.$queryRaw<RecipeCard[]>`
-                SELECT r.id, r.name, r.description, r."authorId" FROM "Recipe" r
+                SELECT r.id, r.name, r.description, r."authorId", (
+                    SELECT p.id FROM "Picture" p WHERE p."recipeId" = r.id ORDER BY p.position LIMIT 1
+                ) AS "coverId"
+                FROM "Recipe" r
                 WHERE ${where}
                 ORDER BY ${sortColumns[search.sort]} ${direction}, r.id ${direction}
                 LIMIT ${RECIPES_PAGE_SIZE} OFFSET ${(search.page - 1) * RECIPES_PAGE_SIZE}`,
@@ -259,7 +270,7 @@ export const recipesService = {
         if (!recipe) {
             throw new RecipeError(RecipeErrorCode.NOT_FOUND);
         }
-        const { sections, sources, author, editor, createdAt, updatedAt, ...rest } = recipe;
+        const { sections, pictures, sources, author, editor, createdAt, updatedAt, ...rest } = recipe;
         return {
             ...rest,
             sections: sections.map((section) => ({
@@ -270,6 +281,7 @@ export const recipesService = {
                     unit: unit.abbreviation
                 }))
             })),
+            pictures: pictures.map((picture) => picture.id),
             sources: sources.map((source) => source.text),
             author: author.username,
             createdAt: fromDbDateTime(createdAt),
@@ -307,15 +319,20 @@ export const recipesService = {
     /**
      * Adds a Recipe, whole in one transaction, with the acting User as its Author and Editor and `now` as both its
      * created and changed time. Refused for a Viewer, when its Category, one of its Tags or a Unit of one of its
-     * Ingredients was deleted meanwhile, and when an Ingredient lacks the quantity its Unit requires.
+     * Ingredients was deleted meanwhile, when an Ingredient lacks the quantity its Unit requires, and when a Picture
+     * it names is not a pending upload of the acting User (PICTURE_NOT_FOUND).
      */
-    async create(actor: SessionUser, { tagIds, sources, sections, ...fields }: RecipeInput, now: string): Promise<{ id: string }> {
+    async create(
+        actor: SessionUser,
+        { tagIds, sources, sections, pictureIds, ...fields }: RecipeInput,
+        now: string
+    ): Promise<{ id: string }> {
         assertCanAdd(actor);
         const time = toDbDateTime(now);
         return refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
                 await assertIngredientUnits(tx, sections);
-                return tx.recipe.create({
+                const recipe = await tx.recipe.create({
                     data: {
                         ...fields,
                         tags: { connect: tagIds.map((id) => ({ id })) },
@@ -328,6 +345,9 @@ export const recipesService = {
                     },
                     select: { id: true }
                 });
+                // A new Recipe has no Pictures of its own, so none is removed.
+                await attachPictures(tx, actor, recipe.id, pictureIds);
+                return recipe;
             })
         );
     },
@@ -341,7 +361,7 @@ export const recipesService = {
         if (!recipe) {
             throw new RecipeError(RecipeErrorCode.NOT_FOUND);
         }
-        const { authorId, tags, sources, sections, description, servings, ...fields } = recipe;
+        const { authorId, tags, sources, sections, pictures, description, servings, ...fields } = recipe;
         if (!canChangeRecipe(actor, { authorId })) {
             throw new RecipeError(RecipeErrorCode.FORBIDDEN);
         }
@@ -351,6 +371,7 @@ export const recipesService = {
             servings: servings === null ? '' : String(servings),
             tagIds: tags.map((tag) => tag.id),
             sources: sources.map((source) => source.text),
+            pictureIds: pictures.map((picture) => picture.id),
             sections: sections.map((section) => ({
                 name: section.name ?? '',
                 method: section.method ?? '',
@@ -367,22 +388,24 @@ export const recipesService = {
      * Replaces the whole Recipe in one transaction, with the acting User as its Editor and `now` as its changed time; its
      * Author and added time stay. Saves running at the same time wait for each other, and the last one wins. Refused
      * when the Recipe was deleted meanwhile (NOT_FOUND), when the acting User may not change it (FORBIDDEN), and for the
-     * same reasons as a new Recipe.
+     * same reasons as a new Recipe, the Recipe's own Pictures being allowed too. The Pictures it no longer names are
+     * deleted, with their files.
      */
     async update(
         actor: SessionUser,
         id: string,
-        { tagIds, sources, sections, ...fields }: RecipeInput,
+        { tagIds, sources, sections, pictureIds, ...fields }: RecipeInput,
         now: string
     ): Promise<{ id: string }> {
-        return refuseMissingChoices(() =>
+        const { saved, removedPictures } = await refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
                 await lockRecipeIfAllowed(tx, id, canChangeRecipe, actor);
                 await assertIngredientUnits(tx, sections);
                 // Sections take their Ingredients with them (Cascade).
                 await tx.source.deleteMany({ where: { recipeId: id } });
                 await tx.section.deleteMany({ where: { recipeId: id } });
-                return tx.recipe.update({
+                const removed = await attachPictures(tx, actor, id, pictureIds);
+                const recipe = await tx.recipe.update({
                     where: { id },
                     data: {
                         ...fields,
@@ -394,15 +417,25 @@ export const recipesService = {
                     },
                     select: { id: true }
                 });
+                return { saved: recipe, removedPictures: removed };
             })
         );
+        await deletePictureFiles(removedPictures);
+        return saved;
     },
 
-    /** Deletes a Recipe with its Sections and Sources. Refused when it was deleted meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN). */
+    /**
+     * Deletes a Recipe with its Sections, Sources and Pictures, and then the Pictures' files. Refused when it was deleted
+     * meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN).
+     */
     async remove(actor: SessionUser, id: string): Promise<void> {
-        await db.$transaction(async (tx) => {
+        const pictureIds = await db.$transaction(async (tx) => {
             await lockRecipeIfAllowed(tx, id, canDeleteRecipe, actor);
+            // Read under the Recipe's lock: no save can change its Pictures before it is deleted.
+            const ids = await pictureIdsOf(tx, id);
             await tx.recipe.delete({ where: { id }, select: { id: true } });
+            return ids;
         });
+        await deletePictureFiles(pictureIds);
     }
 };

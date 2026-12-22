@@ -15,6 +15,7 @@ import {
     withKnownChoices,
     type RecipeSearch
 } from '../../recipes/recipe-search.schema';
+import { pictureUrl } from '../../recipes/pictures.schema';
 import { recipeErrorKey } from '../../recipes/recipes.errors';
 import { rememberRecipesSearch } from '../../recipes/recipes-return';
 import { recipeFilterOptionsFn, searchRecipesFn } from '../../recipes/recipes.functions';
@@ -170,7 +171,7 @@ function Pagination({ page, total, onPage }: Readonly<{ page: number; total: num
 }
 
 /**
- * A Recipe's card: a placeholder picture, its name and short description. Clicking it opens the Recipe; with `onEdit`,
+ * A Recipe's card: its cover, the small first Picture, or a placeholder when it has none, its name and short description. Clicking it opens the Recipe; with `onEdit`,
  * a pencil button in its top right corner opens the form that changes it.
  */
 function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardData; onOpen: () => void; onEdit?: () => void }>) {
@@ -180,6 +181,7 @@ function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardDat
             data-testid={`recipes-card-${recipe.id}`}
             title={recipe.name}
             description={recipe.description ?? undefined}
+            imageUrl={recipe.coverId === null ? undefined : pictureUrl(recipe.coverId, 'small')}
             onClick={onOpen}
             onAction={onEdit}
             actionIcon={PencilIcon}

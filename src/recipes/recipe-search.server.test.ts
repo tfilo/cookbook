@@ -33,7 +33,7 @@ async function add(
     time = NOW,
     changed?: string
 ): Promise<string> {
-    const input: RecipeInput = { description: null, servings: null, tagIds: [], sources: [], sections: [], ...recipe };
+    const input: RecipeInput = { description: null, servings: null, tagIds: [], sources: [], sections: [], pictureIds: [], ...recipe };
     const { id } = await recipesService.create(admin, input, time);
     if (changed) {
         await recipesService.update(admin, id, input, changed);
@@ -58,7 +58,7 @@ describe('search', () => {
         const id = await add(fixture, { name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', categoryId: fixture.soups.id });
 
         expect(await recipesService.search(DEFAULT_RECIPE_SEARCH)).toEqual({
-            recipes: [{ id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', authorId: fixture.admin.id }],
+            recipes: [{ id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', coverId: null, authorId: fixture.admin.id }],
             total: 1
         });
     });

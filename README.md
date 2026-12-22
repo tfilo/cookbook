@@ -169,6 +169,8 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 The app's server deletes data that can no longer be used: expired sessions, and email verification links (for Registration and email changes) and password links (for "Zabudnuté heslo" and created Users) 7 days after they expire, used or not. Until then, opening such a link still says it was used or has expired; to keep links longer or shorter, change `EXPIRED_LINK_KEPT_DAYS` in `src/auth/link-token.server.ts`.
 
+It also deletes, with their files, the recipe pictures uploaded in the Recipe form but never saved with a Recipe, 24 hours after they were uploaded (`PENDING_UPLOAD_HOURS` in `src/recipes/pictures.server.ts`). A Recipe form left open longer cannot save the pictures it uploaded before; the form then asks for them to be added again.
+
 The cleanup runs once when the server starts and then every hour, from the Nitro plugin `src/nitro/cleanup.server.ts`, so production needs no separate job or manual step. To change how often it runs, change `CLEANUP_INTERVAL_MS` there. Each run deletes only rows that can no longer be used, so runs from several app instances at the same time are safe.
 
 ### Development with Compose

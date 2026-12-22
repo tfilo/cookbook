@@ -14,7 +14,18 @@ export const RecipeErrorCode = {
     /** The Unit chosen for an Ingredient was deleted meanwhile. */
     UNIT_NOT_FOUND: 'UNIT_NOT_FOUND',
     /** An Ingredient has no quantity, but its Unit requires one. */
-    QUANTITY_REQUIRED: 'QUANTITY_REQUIRED'
+    QUANTITY_REQUIRED: 'QUANTITY_REQUIRED',
+    /** An uploaded picture is larger than MAX_PICTURE_BYTES. */
+    PICTURE_TOO_LARGE: 'PICTURE_TOO_LARGE',
+    /** An uploaded picture has more pixels than MAX_PIXELS. */
+    PICTURE_TOO_MANY_PIXELS: 'PICTURE_TOO_MANY_PIXELS',
+    /** An upload is not a readable JPEG, PNG, WebP or HEIC picture. */
+    PICTURE_UNSUPPORTED: 'PICTURE_UNSUPPORTED',
+    /**
+     * A Picture does not exist, or the acting User may not have it: saving a Recipe names one that is neither the
+     * Recipe's own nor a pending upload of theirs, such as one deleted 24 hours after it was uploaded.
+     */
+    PICTURE_NOT_FOUND: 'PICTURE_NOT_FOUND'
 } as const;
 
 export type RecipeErrorCode = (typeof RecipeErrorCode)[keyof typeof RecipeErrorCode];

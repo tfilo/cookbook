@@ -8,6 +8,7 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { ingredientLine } from '../../../recipes/ingredient-line';
+import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
 import { sourceLink } from '../../../recipes/source-link';
 import { runAction } from '../../../run-action';
@@ -48,7 +49,7 @@ function RecipePage() {
     );
 }
 
-/** The Recipe's name, its Sections, its Sources and, last, who added it and who last changed it, and when. */
+/** The Recipe's name, its Sections, its Pictures, its Sources and, last, who added it and who last changed it, and when. */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
 
@@ -89,6 +90,34 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     )}
                 </Section>
             ))}
+            {recipe.pictures.length > 0 && (
+                <Section
+                    title={t('recipes.detail.pictures')}
+                    hasBorder={false}
+                >
+                    <div
+                        data-testid='recipe-pictures'
+                        className='grid grid-cols-2 gap-xl tablet:grid-cols-4'
+                    >
+                        {recipe.pictures.map((pictureId, index) => (
+                            // Each small Picture opens the large one in a new tab.
+                            <a
+                                key={pictureId}
+                                data-testid={`recipe-picture-${index}`}
+                                href={pictureUrl(pictureId, 'large')}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                            >
+                                <img
+                                    src={pictureUrl(pictureId, 'small')}
+                                    alt={t('recipes.detail.picture', { number: index + 1, name: recipe.name })}
+                                    className='aspect-4/3 w-full rounded-md object-cover'
+                                />
+                            </a>
+                        ))}
+                    </div>
+                </Section>
+            )}
             {recipe.sources.length > 0 && (
                 <Section
                     title={t('recipes.detail.sources')}

@@ -46,7 +46,8 @@ const MINIMAL_RECIPE: Omit<RecipeInput, 'name' | 'categoryId'> = {
     servings: null,
     tagIds: [],
     sources: [],
-    sections: []
+    sections: [],
+    pictureIds: []
 };
 const LATER = '2026-12-09T08:30:00';
 

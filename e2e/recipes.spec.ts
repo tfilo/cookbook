@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { resetDatabase } from './database';
 import { clearEmails } from './maildev';
 import { saveName } from './named-lists';
@@ -53,10 +56,14 @@ async function addIngredient(page: Page, section: number, name: string, unit: st
     await page.getByTestId(`${prefix}-quantity`).fill(quantity);
 }
 
-/** Drags an Ingredient's handle with the mouse onto the handle of another Ingredient, and drops it there. */
-async function dragIngredient(page: Page, section: number, from: number, to: number) {
-    const centre = async (ingredient: number) => {
-        const box = await page.getByTestId(`recipe-section-${section}-ingredient-${ingredient}-handle`).boundingBox();
+/**
+ * Drags the handle with the test id `from` with the mouse onto the handle `to`, and drops it there. Both must fit on the
+ * screen together: the mouse only reaches what is in view.
+ */
+async function dragHandle(page: Page, from: string, to: string) {
+    await page.getByTestId(from).scrollIntoViewIfNeeded();
+    const centre = async (testId: string) => {
+        const box = await page.getByTestId(testId).boundingBox();
         return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
     };
     const start = await centre(from);
@@ -65,6 +72,26 @@ async function dragIngredient(page: Page, section: number, from: number, to: num
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 10 });
     await page.mouse.up();
+}
+
+/** Drags an Ingredient's handle with the mouse onto the handle of another Ingredient, and drops it there. */
+async function dragIngredient(page: Page, section: number, from: number, to: number) {
+    const handle = (ingredient: number) => `recipe-section-${section}-ingredient-${ingredient}-handle`;
+    await dragHandle(page, handle(from), handle(to));
+}
+
+/** A photo of one colour as the browser picks it from disk. */
+async function photo(name: string, format: 'jpeg' | 'png', red: number) {
+    const buffer = await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: red, g: 90, b: 40 } } })
+        .toFormat(format)
+        .toBuffer();
+    return { name, mimeType: `image/${format}`, buffer };
+}
+
+/** The ids of the Pictures in the Recipe form, in the order shown. */
+async function formPictures(page: Page): Promise<(string | null)[]> {
+    const pictures = page.getByTestId(/^recipe-picture-\d+$/);
+    return Promise.all((await pictures.all()).map((picture) => picture.getAttribute('data-picture-id')));
 }
 
 /** On Recepty, opens the add page and fills in the name, Category and Tags of a mushroom soup. */
@@ -135,6 +162,34 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await peterPage.getByTestId('recipe-add-section').click();
     await peterPage.getByTestId('recipe-section-2-method').fill(METHOD);
 
+    // Three Pictures picked at once, a JPEG, a PNG and an iPhone's HEIC photo, are uploaded and shown in the order picked;
+    // the first is the cover.
+    await peterPage.getByTestId('recipe-pictures-file_hidden-input').setInputFiles([
+        await photo('polievka.jpg', 'jpeg', 200),
+        await photo('hriby.png', 'png', 120),
+        {
+            name: 'IMG_0001.HEIC',
+            mimeType: 'image/heic',
+            buffer: await readFile(join(import.meta.dirname, '../test/fixtures/photo.heic'))
+        }
+    ]);
+    await expect(peterPage.getByTestId(/^recipe-picture-\d+$/)).toHaveCount(3);
+    await expect(peterPage.getByTestId('recipe-pictures-uploading')).toHaveCount(0);
+    const [soup, mushrooms, heic] = await formPictures(peterPage);
+    await expect(peterPage.getByTestId('recipe-picture-0')).toContainText('Obal');
+    // The HEIC photo is dragged by its handle to the front, becoming the cover.
+    await dragHandle(peterPage, 'recipe-picture-2-handle', 'recipe-picture-0-handle');
+    await expect.poll(() => formPictures(peterPage)).toEqual([heic, soup, mushrooms]);
+    await expect(peterPage.getByTestId('recipe-picture-0')).toContainText('Obal');
+    // The soup is moved behind the mushrooms with the down arrow on its handle, which says where it is now.
+    await peterPage.getByTestId('recipe-picture-1-handle').focus();
+    await peterPage.keyboard.press('ArrowDown');
+    await expect.poll(() => formPictures(peterPage)).toEqual([heic, mushrooms, soup]);
+    await expect(peterPage.getByTestId('recipe-picture-moved')).toHaveText('Obrázok je teraz na mieste 3 z 3.');
+    // The mushrooms are removed.
+    await peterPage.getByTestId('recipe-picture-1-remove').click();
+    await expect.poll(() => formPictures(peterPage)).toEqual([heic, soup]);
+
     await peterPage.getByTestId('recipe-add-source').click();
     await peterPage.getByTestId('recipe-source-0').fill('https://example.com/hribova-polievka');
     await peterPage.getByTestId('recipe-add-source').click();
@@ -156,6 +211,8 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     const card = evaPage.getByTestId(/^recipes-card-[0-9a-f-]+$/);
     await expect(card).toHaveCount(1);
     await expect(card).toHaveText('Hríbová polievka' + 'Z čerstvých hríbov.');
+    // Its cover is the first Picture, small.
+    await expect(card.locator(`[style*="/pictures/${heic}/small"]`)).toHaveCount(1);
     // A Viewer changes no Recipe, so the card has no pencil button.
     await expect(evaPage.getByTestId(/^recipes-card-[0-9a-f-]+_action$/)).toHaveCount(0);
     await card.click();
@@ -164,7 +221,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     // last, Pridal and Upravil; not the short description. A Section without a name has no
     // title, and within a Section, Suroviny and Postup head only what it has.
     await expect(evaPage.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
-    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Zdroje']);
+    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Obrázky', 'Zdroje']);
     await expect(evaPage.getByRole('heading', { level: 3 })).toHaveText(['Suroviny', 'Postup', 'Suroviny', 'Postup']);
     await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['20 g maslo', '1,5 g múka']);
     await expect(evaPage.getByTestId('recipe-section-0-method')).toHaveText('Múku opražíme na masle.');
@@ -172,6 +229,22 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(evaPage.getByTestId('recipe-section-1-method')).toHaveCount(0);
     await expect(evaPage.getByTestId('recipe-section-2-ingredients')).toHaveCount(0);
     expect(await evaPage.getByTestId('recipe-section-2-method').innerText()).toBe(METHOD);
+    // The small Pictures, after the Methods and before the Sources, in their order, each opening the large one.
+    const pictures = evaPage.getByTestId('recipe-pictures').locator('a');
+    await expect(pictures).toHaveCount(2);
+    await expect(pictures.nth(0)).toHaveAttribute('href', `/pictures/${heic}/large`);
+    await expect(pictures.nth(1)).toHaveAttribute('href', `/pictures/${soup}/large`);
+    await expect(pictures.locator('img').nth(0)).toHaveAttribute('src', `/pictures/${heic}/small`);
+    for (const image of await pictures.locator('img').all()) {
+        await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+    }
+    // Only logged-in Users get the files.
+    const large = await evaPage.request.get(`/pictures/${heic}/large`);
+    expect(large.status()).toBe(200);
+    expect(large.headers()['content-type']).toBe('image/webp');
+    const loggedOut = await browser.newContext();
+    expect((await loggedOut.request.get(`${baseURL}/pictures/${heic}/large`)).status()).toBe(401);
+    await loggedOut.close();
     const link = evaPage.getByTestId('recipe-source-0');
     await expect(link).toHaveAttribute('href', 'https://example.com/hribova-polievka');
     await expect(link).toHaveAttribute('target', '_blank');

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { i18n } from '../i18n';
 import { translated } from '../validation';
+import { PICTURES_MAX } from './pictures.schema';
 
 /** The longest name of a Recipe. */
 export const RECIPE_NAME_MAX_LENGTH = 100;
@@ -111,7 +112,12 @@ export const recipeFormSchema = z.object({
         .max(SOURCES_MAX, { error: translated('validation.sources.tooMany', { max: SOURCES_MAX }) }),
     sections: z
         .array(sectionSchema, { error: required })
-        .max(SECTIONS_MAX, { error: translated('validation.sections.tooMany', { max: SECTIONS_MAX }) })
+        .max(SECTIONS_MAX, { error: translated('validation.sections.tooMany', { max: SECTIONS_MAX }) }),
+    /** The Recipe's Pictures in their order, the first being the cover: its own, and pending uploads to attach. */
+    pictureIds: z
+        .array(z.uuid({ error: translated('validation.picture.invalid') }), { error: required })
+        .max(PICTURES_MAX, { error: translated('validation.pictures.tooMany', { max: PICTURES_MAX }) })
+        .transform((ids) => [...new Set(ids)])
 });
 
 /** A Unit as the Recipe form knows it: whether its Ingredients need a quantity. */

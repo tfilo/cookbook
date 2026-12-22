@@ -49,6 +49,7 @@ model User {
   emailChangeTokens   EmailVerificationToken[]
   authoredRecipes     Recipe[]                 @relation("RecipeAuthor")
   editedRecipes       Recipe[]                 @relation("RecipeEditor")
+  uploadedPictures    Picture[]
 }
 
 // A link sent by email to prove the address belongs to the person: for Registration, or for a User changing their email.
@@ -161,6 +162,7 @@ model Recipe {
   tags        Tag[]
   sources     Source[]
   sections    Section[]
+  pictures    Picture[]
   authorId    String    @db.Uuid
   author      User      @relation("RecipeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   createdAt   DateTime  @db.Timestamp(0)
@@ -216,4 +218,25 @@ model Ingredient {
 
   @@unique([sectionId, position])
   @@index([unitId])
+}
+
+// A photo of a Recipe, stored under UPLOAD_DIR as two WebP files named after its id (src/recipes/picture-files.server.ts).
+// It is uploaded on its own before the Recipe is saved, as a pending upload: no Recipe and no position yet, and only its
+// uploader may attach it. Saving the Recipe attaches it; one still pending after 24 hours is deleted with its files
+// (deleteAbandonedPictureUploads). Attached, it is shown in the order of `position`, from 0; the first is the cover.
+// Deleting the Recipe deletes its Pictures (Cascade), and the service deletes their files once the Recipe is gone.
+model Picture {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId   String?  @db.Uuid
+  recipe     Recipe?  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  position   Int?
+  // Who uploaded it. Null once that User is deleted: a pending upload of theirs is then never attached.
+  uploaderId String?  @db.Uuid
+  uploader   User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @db.Timestamp(0)
+
+  @@unique([recipeId, position])
+  @@index([uploaderId])
+  // Pending uploads are deleted by their upload time (deleteAbandonedPictureUploads).
+  @@index([createdAt])
 }

@@ -21,6 +21,10 @@ const TOO_MANY_SECTIONS = 'Recept môže mať najviac 20 sekcií.';
 const TOO_MANY_INGREDIENTS = 'Sekcia môže mať najviac 50 surovín.';
 const UNIT_ID = '0193a5e2-7c1d-7000-8000-000000000004';
 const OPTIONAL_UNIT_ID = '0193a5e2-7c1d-7000-8000-000000000005';
+const PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000006';
+const OTHER_PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000007';
+const PICTURE_INVALID = 'Neplatný obrázok.';
+const TOO_MANY_PICTURES = 'Recept môže mať najviac 20 obrázkov.';
 
 /** An Ingredient as the form holds it. */
 const ingredient = (quantity = '250', unitId = UNIT_ID, name = 'múka') => ({ name, unitId, quantity });
@@ -35,7 +39,8 @@ const EMPTY_FORM = {
     categoryId: CATEGORY_ID,
     tagIds: [],
     sources: [],
-    sections: []
+    sections: [],
+    pictureIds: []
 };
 
 /** The Recipe that EMPTY_FORM saves. */
@@ -46,7 +51,8 @@ const MINIMAL = {
     categoryId: CATEGORY_ID,
     tagIds: [],
     sources: [],
-    sections: []
+    sections: [],
+    pictureIds: []
 };
 
 describe('recipeFormSchema', () => {
@@ -68,7 +74,8 @@ describe('recipeFormSchema', () => {
                 sections: [
                     { name: ' Mäso ', ingredients: [{ name: ' hovädzie ', unitId: UNIT_ID, quantity: ' 0,5 ' }], method },
                     { name: 'Omáčka', ingredients: [], method: 'Zahustíme.' }
-                ]
+                ],
+                pictureIds: [PICTURE_ID, OTHER_PICTURE_ID]
             })
         ).toEqual({
             name: 'Guláš',
@@ -80,12 +87,25 @@ describe('recipeFormSchema', () => {
             sections: [
                 { name: 'Mäso', ingredients: [{ name: 'hovädzie', unitId: UNIT_ID, quantity: '0.5' }], method },
                 { name: 'Omáčka', ingredients: [], method: 'Zahustíme.' }
-            ]
+            ],
+            pictureIds: [PICTURE_ID, OTHER_PICTURE_ID]
         });
     });
 
     it('keeps each Tag once', () => {
         expect(recipeFormSchema.parse({ ...EMPTY_FORM, tagIds: [TAG_ID, OTHER_TAG_ID, TAG_ID] }).tagIds).toEqual([TAG_ID, OTHER_TAG_ID]);
+    });
+
+    it('keeps each Picture once, in the order given', () => {
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, pictureIds: [OTHER_PICTURE_ID, PICTURE_ID, OTHER_PICTURE_ID] }).pictureIds).toEqual([
+            OTHER_PICTURE_ID,
+            PICTURE_ID
+        ]);
+    });
+
+    it('accepts 20 Pictures', () => {
+        const pictureIds = Array.from({ length: 20 }, (_, index) => `0193a5e2-7c1d-7000-8000-${String(index).padStart(12, '0')}`);
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, pictureIds }).pictureIds).toEqual(pictureIds);
     });
 
     it.each([[' \n\t \n'], ['\n\n']])('stores a Section Method of only whitespace %j as none', (method) => {
@@ -224,6 +244,16 @@ describe('recipeFormSchema', () => {
             ['sections', 0, 'ingredients', 0, 'name'],
             NAME_TOO_LONG
         ],
+        [
+            '21 Pictures',
+            { pictureIds: Array.from({ length: 21 }, (_, index) => `0193a5e2-7c1d-7000-8000-${String(index).padStart(12, '0')}`) },
+            ['pictureIds'],
+            TOO_MANY_PICTURES
+        ],
+        ['a Picture id that is not an id', { pictureIds: [PICTURE_ID, 'photo.jpg'] }, ['pictureIds', 1], PICTURE_INVALID],
+        ['a Picture id with a missing digit', { pictureIds: [PICTURE_ID.slice(0, -1)] }, ['pictureIds', 0], PICTURE_INVALID],
+        ['a missing Pictures list', { pictureIds: undefined }, ['pictureIds'], REQUIRED],
+        ['Pictures that are not a list', { pictureIds: 'obrázok' }, ['pictureIds'], REQUIRED],
         ['a missing Sections list', { sections: undefined }, ['sections'], REQUIRED],
         ['Sections that are not a list', { sections: 'Cesto' }, ['sections'], REQUIRED],
         ['a missing Section name', { sections: [section({ name: undefined })] }, ['sections', 0, 'name'], REQUIRED],
