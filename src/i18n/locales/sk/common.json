@@ -25,7 +25,6 @@
             "category": "Kategória",
             "allCategories": "Všetky kategórie",
             "tags": "Značky",
-            "tagsHint": "Iba recepty so všetkými zvolenými značkami.",
             "sort": "Zoradiť podľa",
             "sortBy": "Zoradiť podľa: {{sort}}",
             "sorts": {

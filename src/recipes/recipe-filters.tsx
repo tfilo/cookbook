@@ -156,7 +156,6 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('recipes.search.tagsHint')}</p>
                     </Column>
                 </Grid>
             </Flex>
