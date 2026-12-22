@@ -10,9 +10,9 @@ test('an Admin adds, renames and deletes Categories on Kategórie', async ({ pag
     await page.getByTestId('header_menu_item_3').click();
     await expect(page.getByTestId('categories-empty')).toHaveText('Zatiaľ tu nie sú žiadne kategórie.');
 
-    await saveName(page, 'categories', () => page.getByTestId('categories-create').click(), 'Polievky');
+    await saveName(page, 'categories', () => page.getByTestId('categories_action_0').click(), 'Polievky');
     await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória Polievky bola pridaná.');
-    await saveName(page, 'categories', () => page.getByTestId('categories-create').click(), 'Čokoládové dezerty');
+    await saveName(page, 'categories', () => page.getByTestId('categories_action_0').click(), 'Čokoládové dezerty');
     await expect(latestToast(page, 'categories-notice')).toHaveText('Kategória Čokoládové dezerty bola pridaná.');
     await expect(page.getByTestId('categories-table').locator('tbody tr')).toHaveText(['Čokoládové dezerty', 'Polievky']);
 

@@ -25,5 +25,5 @@ test('a User sees a loader over the old page while the page chosen in the header
     release();
 
     await expect(page.getByTestId('page-loading')).toHaveCount(0);
-    await expect(page.getByTestId('users-create')).toBeVisible();
+    await expect(page.getByTestId('users_action_0')).toBeVisible();
 });

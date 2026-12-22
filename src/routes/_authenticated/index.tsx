@@ -66,19 +66,13 @@ function RecipesPage() {
         <Page
             data-testid='recipes'
             title={t('recipes.title')}
+            // The add button is only for those who may add Recipes; the server refuses everyone else too.
+            actions={
+                canAddRecipe(user)
+                    ? [{ label: t('recipes.create'), icon: PlusIcon, onClick: () => router.navigate({ to: '/recipes/new' }) }]
+                    : undefined
+            }
         >
-            {/* The add button is only for those who may add Recipes; the server refuses everyone else too. */}
-            {canAddRecipe(user) && (
-                <Flex justify='end'>
-                    <Button
-                        data-testid='recipes-create'
-                        icon={PlusIcon}
-                        onClick={() => router.navigate({ to: '/recipes/new' })}
-                    >
-                        {t('recipes.create')}
-                    </Button>
-                </Flex>
-            )}
             {!results.ok ? (
                 <LoadError error={results.error} />
             ) : !options.ok ? (

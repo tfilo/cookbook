@@ -11,9 +11,9 @@ test('an Admin adds, renames and deletes Tags on Značky, told how many Recipes 
     await page.getByTestId('header_menu_item_1').click();
     await expect(page.getByTestId('tags-empty')).toHaveText('Zatiaľ tu nie sú žiadne značky.');
 
-    await saveName(page, 'tags', () => page.getByTestId('tags-create').click(), 'Ryby');
+    await saveName(page, 'tags', () => page.getByTestId('tags_action_0').click(), 'Ryby');
     await expect(latestToast(page, 'tags-notice')).toHaveText('Značka Ryby bola pridaná.');
-    await saveName(page, 'tags', () => page.getByTestId('tags-create').click(), 'Šalát');
+    await saveName(page, 'tags', () => page.getByTestId('tags_action_0').click(), 'Šalát');
     await expect(latestToast(page, 'tags-notice')).toHaveText('Značka Šalát bola pridaná.');
     await expect(page.getByTestId('tags-table').locator('tbody tr')).toHaveText(['Ryby', 'Šalát']);
 

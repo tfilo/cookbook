@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { CheckIcon, KeyIcon, NoSymbolIcon, PlayIcon, PlusIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { Button, createColumns, Flex, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
+import { Button, createColumns, Modal, Notice, Page, Table, Tag } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usersErrorKey } from '../../users/users-error-key';
@@ -197,43 +197,32 @@ function UsersPage() {
         <Page
             data-testid='users'
             title={t('users.title')}
+            actions={
+                result.ok ? [{ label: t('users.create'), icon: PlusIcon, disabled: busy, onClick: () => setCreating(true) }] : undefined
+            }
         >
             {result.ok ? (
-                <>
-                    <Flex justify='end'>
-                        <Button
-                            data-testid='users-create'
-                            icon={PlusIcon}
-                            disabled={busy}
-                            onClick={() => {
-                                setCreating(true);
-                            }}
-                        >
-                            {t('users.create')}
-                        </Button>
-                    </Flex>
-                    {result.value.length > 0 ? (
-                        <Table
-                            data-testid='users-table'
-                            columns={columns}
-                            data={result.value}
-                            renderMobileRow={(user) => (
-                                <MobileRow
-                                    title={user.username}
-                                    aside={stateTag(user, `users-state-mobile-${user.username}`)}
-                                    actions={actionButtons(user, 'mobile')}
-                                >
-                                    <p>{user.email}</p>
-                                    <p>
-                                        {t('users.columns.role')}: {t(`users.role.${user.role}`)}
-                                    </p>
-                                </MobileRow>
-                            )}
-                        />
-                    ) : (
-                        <Notice>{t('users.empty')}</Notice>
-                    )}
-                </>
+                result.value.length > 0 ? (
+                    <Table
+                        data-testid='users-table'
+                        columns={columns}
+                        data={result.value}
+                        renderMobileRow={(user) => (
+                            <MobileRow
+                                title={user.username}
+                                aside={stateTag(user, `users-state-mobile-${user.username}`)}
+                                actions={actionButtons(user, 'mobile')}
+                            >
+                                <p>{user.email}</p>
+                                <p>
+                                    {t('users.columns.role')}: {t(`users.role.${user.role}`)}
+                                </p>
+                            </MobileRow>
+                        )}
+                    />
+                ) : (
+                    <Notice>{t('users.empty')}</Notice>
+                )
             ) : (
                 <Notice
                     variant='danger'
