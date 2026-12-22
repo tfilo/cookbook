@@ -19,12 +19,22 @@ export type PictureUploadDeps = {
     now: () => string;
 };
 
-function json(status: number, body: unknown): Response {
-    return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+/** The status of a refused upload; any other refusal is 422. */
+const REFUSAL_STATUS: Partial<Record<RecipeErrorCode, number>> = {
+    [RecipeErrorCode.FORBIDDEN]: 403,
+    [RecipeErrorCode.PICTURE_TOO_LARGE]: 413
+};
+
+/** A refusal the Recipe form translates: its code, with the status REFUSAL_STATUS gives it unless `status` is given. */
+function refuse(error: RecipeErrorCode, status = REFUSAL_STATUS[error] ?? 422): Response {
+    return Response.json({ ok: false, error }, { status, headers: NO_STORE });
 }
 
-function tooLarge(): Response {
-    return json(413, { ok: false, error: RecipeErrorCode.PICTURE_TOO_LARGE });
+/** A broken request, which the Recipe form never sends: no body, and the form reports it as UNEXPECTED. */
+function broken(status: 400 | 411): Response {
+    return new Response(null, { status, headers: NO_STORE });
 }
 
 /** The request's body, or null as soon as it runs past `limit` bytes: the rest is never read. */
@@ -62,42 +72,39 @@ async function pictureOf(body: Uint8Array<ArrayBuffer>, contentType: string | nu
     }
 }
 
-/** The status of a refused upload; any other refusal is 422. */
-const REFUSAL_STATUS: Partial<Record<RecipeErrorCode, number>> = {
-    [RecipeErrorCode.FORBIDDEN]: 403,
-    [RecipeErrorCode.PICTURE_TOO_LARGE]: 413
-};
-
+/**
+ * Stores the one picture of a multipart POST as a pending upload of the logged-in User, and answers its id. Before the
+ * body is read, it refuses a visitor who is not logged in (401), a User whose Role may not add Pictures (403), and a
+ * missing (411), malformed (400) or too large (413) Content-Length. The body is read only up to its declared length:
+ * a longer one is refused as too large too.
+ */
 export async function receivePictureUpload(request: Request, deps: PictureUploadDeps): Promise<Response> {
     const user = await deps.readUser();
     if (!user) {
-        return json(401, { ok: false, error: RecipeErrorCode.FORBIDDEN });
+        return refuse(RecipeErrorCode.FORBIDDEN, 401);
     }
     if (!canAddRecipe(user)) {
-        return json(403, { ok: false, error: RecipeErrorCode.FORBIDDEN });
+        return refuse(RecipeErrorCode.FORBIDDEN);
     }
     const declared = request.headers.get('content-length');
     if (declared === null) {
-        return new Response(null, { status: 411 });
+        return broken(411);
     }
     if (!/^\d+$/.test(declared)) {
-        return new Response(null, { status: 400 });
+        return broken(400);
     }
     const length = Number(declared);
     if (length > MAX_UPLOAD_BYTES) {
-        return tooLarge();
+        return refuse(RecipeErrorCode.PICTURE_TOO_LARGE);
     }
     const body = await readAtMost(request, length);
     if (!body) {
-        return tooLarge();
+        return refuse(RecipeErrorCode.PICTURE_TOO_LARGE);
     }
     const picture = await pictureOf(body, request.headers.get('content-type'));
     if (!picture) {
-        return new Response(null, { status: 400 });
+        return broken(400);
     }
     const result = await toResult(isRecipeError, () => picturesService.upload(user, picture, deps.now()));
-    if (result.ok) {
-        return json(200, result);
-    }
-    return json(REFUSAL_STATUS[result.error] ?? 422, result);
+    return result.ok ? Response.json(result, { headers: NO_STORE }) : refuse(result.error);
 }

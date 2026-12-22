@@ -61,7 +61,7 @@ async function pictureRequest(...files: (File | string)[]): Promise<Request> {
 }
 
 /** The deps of an upload by `user`, or by a visitor who is not logged in. */
-function as(user: SessionUser | null) {
+function uploadBy(user: SessionUser | null) {
     return { readUser: () => Promise.resolve(user), now: () => NOW };
 }
 
@@ -69,7 +69,7 @@ describe('receivePictureUpload', () => {
     it('refuses a visitor who is not logged in without reading the body', async () => {
         const request = uploadRequest(new Uint8Array(100));
 
-        const response = await receivePictureUpload(request, as(null));
+        const response = await receivePictureUpload(request, uploadBy(null));
 
         expect(response.status).toBe(401);
         expect(await response.json()).toEqual({ ok: false, error: 'FORBIDDEN' });
@@ -80,7 +80,7 @@ describe('receivePictureUpload', () => {
         const viewer = await createTestUser('eva', NOW, { role: Role.VIEWER });
         const request = uploadRequest(new Uint8Array(100));
 
-        const response = await receivePictureUpload(request, as(viewer));
+        const response = await receivePictureUpload(request, uploadBy(viewer));
 
         expect(response.status).toBe(403);
         expect(await response.json()).toEqual({ ok: false, error: 'FORBIDDEN' });
@@ -90,10 +90,37 @@ describe('receivePictureUpload', () => {
     it('refuses a request without a Content-Length without reading the body', async () => {
         const request = uploadRequest(new Uint8Array(100), null);
 
-        const response = await receivePictureUpload(request, as(await creator()));
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
 
         expect(response.status).toBe(411);
         expect(request.bodyUsed).toBe(false);
+    });
+
+    it('reads a body of exactly the limit, refusing it only as no form', async () => {
+        const request = uploadRequest(new Uint8Array(MAX_UPLOAD_BYTES), String(MAX_UPLOAD_BYTES), 'image/png');
+
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
+
+        expect(response.status).toBe(400);
+        expect(request.bodyUsed).toBe(true);
+    });
+
+    it('refuses a Content-Length too large to be a number as too large', async () => {
+        const request = uploadRequest(new Uint8Array(100), '99999999999999999999999');
+
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
+
+        expect(response.status).toBe(413);
+        expect(request.bodyUsed).toBe(false);
+    });
+
+    it('refuses a body shorter than its Content-Length as a broken request', async () => {
+        const { body, contentType } = await multipart(formOf(await png()));
+        const request = uploadRequest(body.subarray(0, body.byteLength - 10), String(body.byteLength), contentType);
+
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
+
+        expect(response.status).toBe(400);
     });
 
     it.each(['', 'abc', '-1', '1.5', '1e3', '0x10', '10, 10'])(
@@ -101,7 +128,7 @@ describe('receivePictureUpload', () => {
         async (contentLength) => {
             const request = uploadRequest(new Uint8Array(100), contentLength);
 
-            const response = await receivePictureUpload(request, as(await creator()));
+            const response = await receivePictureUpload(request, uploadBy(await creator()));
 
             expect(response.status).toBe(400);
             expect(request.bodyUsed).toBe(false);
@@ -111,7 +138,7 @@ describe('receivePictureUpload', () => {
     it('refuses a Content-Length above the limit as too large without reading the body', async () => {
         const request = uploadRequest(new Uint8Array(100), String(MAX_UPLOAD_BYTES + 1));
 
-        const response = await receivePictureUpload(request, as(await creator()));
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
 
         expect(response.status).toBe(413);
         expect(await response.json()).toEqual({ ok: false, error: 'PICTURE_TOO_LARGE' });
@@ -121,7 +148,7 @@ describe('receivePictureUpload', () => {
     it("stores a Creator's picture as their pending upload and answers its id", async () => {
         const peter = await creator();
 
-        const response = await receivePictureUpload(await pictureRequest(await png()), as(peter));
+        const response = await receivePictureUpload(await pictureRequest(await png()), uploadBy(peter));
 
         expect(response.status).toBe(200);
         const result = (await response.json()) as { ok: true; value: { id: string } };
@@ -133,7 +160,7 @@ describe('receivePictureUpload', () => {
     it('refuses as too large a body above the limit that declares a smaller Content-Length', async () => {
         const request = uploadRequest(new Uint8Array(MAX_UPLOAD_BYTES + 1), '100');
 
-        const response = await receivePictureUpload(request, as(await creator()));
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
 
         expect(response.status).toBe(413);
         expect(await response.json()).toEqual({ ok: false, error: 'PICTURE_TOO_LARGE' });
@@ -143,7 +170,7 @@ describe('receivePictureUpload', () => {
         const { body, contentType } = await multipart(formOf(await png()));
         const request = uploadRequest(body, String(body.byteLength - 1), contentType);
 
-        const response = await receivePictureUpload(request, as(await creator()));
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
 
         expect(response.status).toBe(413);
         expect(await response.json()).toEqual({ ok: false, error: 'PICTURE_TOO_LARGE' });
@@ -156,15 +183,24 @@ describe('receivePictureUpload', () => {
         ['a body that is no form', () => Promise.resolve(uploadRequest(new Uint8Array(100), '100', 'image/png'))],
         ['a broken multipart body', () => Promise.resolve(uploadRequest(new Uint8Array(100), '100', 'multipart/form-data; boundary=x'))]
     ])('refuses %s as a broken request', async (_, request) => {
-        const response = await receivePictureUpload(await request(), as(await creator()));
+        const response = await receivePictureUpload(await request(), uploadBy(await creator()));
 
         expect(response.status).toBe(400);
+    });
+
+    it('accepts a Content-Length with leading zeros', async () => {
+        const { body, contentType } = await multipart(formOf(await png()));
+        const request = uploadRequest(body, `00${body.byteLength}`, contentType);
+
+        const response = await receivePictureUpload(request, uploadBy(await creator()));
+
+        expect(response.status).toBe(200);
     });
 
     it('refuses a picture larger than 10 MB that fits in the request limit', async () => {
         const big = new File([new Uint8Array(MAX_PICTURE_BYTES + 1)], 'polievka.png', { type: 'image/png' });
 
-        const response = await receivePictureUpload(await pictureRequest(big), as(await creator()));
+        const response = await receivePictureUpload(await pictureRequest(big), uploadBy(await creator()));
 
         expect(response.status).toBe(413);
         expect(await response.json()).toEqual({ ok: false, error: 'PICTURE_TOO_LARGE' });
@@ -173,7 +209,7 @@ describe('receivePictureUpload', () => {
     it('refuses a file that is no picture', async () => {
         const text = new File(['polievka'], 'polievka.png', { type: 'image/png' });
 
-        const response = await receivePictureUpload(await pictureRequest(text), as(await creator()));
+        const response = await receivePictureUpload(await pictureRequest(text), uploadBy(await creator()));
 
         expect(response.status).toBe(422);
         expect(await response.json()).toEqual({ ok: false, error: 'PICTURE_UNSUPPORTED' });
