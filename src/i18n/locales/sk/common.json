@@ -114,7 +114,7 @@
             "pictures": "Obrázky",
             "picture": "Obrázok {{number}} receptu {{name}}"
         },
-        "viewer": {
+        "lightbox": {
             "title": "Obrázky receptu {{name}}",
             "previous": "Predchádzajúci obrázok",
             "next": "Ďalší obrázok",

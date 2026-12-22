@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyStep, largeFilesToLoad, stepTo, swipeStep } from './picture-viewer-navigation';
+import { keyStep, largeFilesToLoad, stepTo, swipeStep } from './picture-lightbox-navigation';
 
 describe('stepTo', () => {
     it('moves to the next and the previous Picture', () => {

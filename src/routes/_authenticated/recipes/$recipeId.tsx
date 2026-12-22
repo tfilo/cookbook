@@ -9,7 +9,7 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { ingredientLine } from '../../../recipes/ingredient-line';
-import { PictureViewer } from '../../../recipes/picture-viewer';
+import { PictureLightbox } from '../../../recipes/picture-lightbox';
 import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
 import { sourceLink } from '../../../recipes/source-link';
@@ -54,9 +54,9 @@ function RecipePage() {
 /** The Recipe's name, its Sections, its Pictures, its Sources and, last, who added it and who last changed it, and when. */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
-    // The Picture shown full screen, or null while the viewer is closed.
+    // The Picture shown full screen, or null while the lightbox is closed.
     const [shownPicture, setShownPicture] = useState<number | null>(null);
-    // The small Picture clicked to open the viewer gets focus back when it closes.
+    // The small Picture clicked to open the lightbox gets focus back when it closes.
     const openedFrom = useRef<HTMLButtonElement | null>(null);
 
     return (
@@ -106,7 +106,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                         className='grid grid-cols-2 gap-xl tablet:grid-cols-4'
                     >
                         {recipe.pictures.map((pictureId, index) => (
-                            // Each small Picture opens the viewer at it.
+                            // Each small Picture opens the lightbox at it.
                             <button
                                 key={pictureId}
                                 type='button'
@@ -125,7 +125,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                             </button>
                         ))}
                     </div>
-                    <PictureViewer
+                    <PictureLightbox
                         pictureIds={recipe.pictures}
                         recipeName={recipe.name}
                         index={shownPicture}
