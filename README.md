@@ -51,7 +51,7 @@ The app reads the variables described in [Environment variables](#environment-va
 
 ### Reverse proxy and login rate limiting
 
-Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. The proxy must accept request bodies of at least 16 MB, because a recipe picture may be up to 10 MB.
+Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. Limit the size of request bodies in the proxy to 11 MB (nginx `client_max_body_size 11m`): a recipe picture may be up to 10 MB, and the app itself refuses an upload above that, with a little room for the form around it, before reading it. The proxy's limit stops a larger body even before it reaches the app.
 
 The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
 
@@ -67,7 +67,7 @@ server {
     listen 443 ssl;
     server_name cookbook.example.com;
     # ssl_certificate and ssl_certificate_key here
-    client_max_body_size 16m;
+    client_max_body_size 11m;
 
     location /_serverFn/ {
         limit_req zone=forms burst=20 nodelay;

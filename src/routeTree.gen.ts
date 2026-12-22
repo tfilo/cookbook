@@ -21,6 +21,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedTagsRouteImport } from './routes/_authenticated/tags'
 import { Route as AuthenticatedUnitsRouteImport } from './routes/_authenticated/units'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as PicturesIndexRouteImport } from './routes/pictures/index'
 import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as RegisterVerifyRouteImport } from './routes/register/verify'
 import { Route as AuthenticatedRecipesRecipeIdRouteImport } from './routes/_authenticated/recipes/$recipeId'
@@ -87,6 +88,11 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const PicturesIndexRoute = PicturesIndexRouteImport.update({
+  id: '/pictures/',
+  path: '/pictures/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterIndexRoute = RegisterIndexRouteImport.update({
   id: '/register/',
   path: '/register/',
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/units': typeof AuthenticatedUnitsRoute
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
+  '/pictures/': typeof PicturesIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/recipes/$recipeId': typeof AuthenticatedRecipesRecipeIdRoute
   '/recipes/new': typeof AuthenticatedRecipesNewRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
   '/': typeof AuthenticatedIndexRoute
+  '/pictures': typeof PicturesIndexRoute
   '/register': typeof RegisterIndexRoute
   '/recipes/$recipeId': typeof AuthenticatedRecipesRecipeIdRoute
   '/recipes/new': typeof AuthenticatedRecipesNewRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/register/verify': typeof RegisterVerifyRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/pictures/': typeof PicturesIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/_authenticated/recipes/$recipeId': typeof AuthenticatedRecipesRecipeIdRoute
   '/_authenticated/recipes/new': typeof AuthenticatedRecipesNewRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/units'
     | '/users'
     | '/register/verify'
+    | '/pictures/'
     | '/register/'
     | '/recipes/$recipeId'
     | '/recipes/new'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/register/verify'
     | '/'
+    | '/pictures'
     | '/register'
     | '/recipes/$recipeId'
     | '/recipes/new'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/register/verify'
     | '/_authenticated/'
+    | '/pictures/'
     | '/register/'
     | '/_authenticated/recipes/$recipeId'
     | '/_authenticated/recipes/new'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   RegisterVerifyRoute: typeof RegisterVerifyRoute
+  PicturesIndexRoute: typeof PicturesIndexRoute
   RegisterIndexRoute: typeof RegisterIndexRoute
   PicturesPictureIdSizeRoute: typeof PicturesPictureIdSizeRoute
 }
@@ -338,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/pictures/': {
+      id: '/pictures/'
+      path: '/pictures'
+      fullPath: '/pictures/'
+      preLoaderRoute: typeof PicturesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register/': {
       id: '/register/'
       path: '/register'
@@ -419,6 +439,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   RegisterVerifyRoute: RegisterVerifyRoute,
+  PicturesIndexRoute: PicturesIndexRoute,
   RegisterIndexRoute: RegisterIndexRoute,
   PicturesPictureIdSizeRoute: PicturesPictureIdSizeRoute,
 }

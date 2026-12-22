@@ -6,9 +6,9 @@ import { SortableHandle } from '../components/sortable/sortable-handle';
 import { SortableList } from '../components/sortable/sortable-list';
 import { showToast } from '../components/toast';
 import { runAction } from '../run-action';
+import { uploadPicture } from './picture-upload';
 import { PICTURE_ACCEPT, pictureFileRefusal, PICTURES_MAX, pictureUrl } from './pictures.schema';
 import { recipeErrorKey } from './recipes.errors';
-import { uploadPictureFn } from './recipes.functions';
 
 /** The test id of the toast that says a picture was not added. */
 const NOT_ADDED_TEST_ID = 'recipe-pictures-error';
@@ -57,9 +57,7 @@ export function RecipePictures({ pictureIds, currentCount, onAdd, onMove, onRemo
             notAdded(file, t(recipeErrorKey(refusal)));
             return;
         }
-        const body = new FormData();
-        body.append('picture', file);
-        const result = await runAction(() => uploadPictureFn({ data: body }));
+        const result = await runAction(() => uploadPicture(file));
         if (!result.ok) {
             notAdded(file, t(recipeErrorKey(result.error)));
             return;
