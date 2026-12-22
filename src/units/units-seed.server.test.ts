@@ -1,15 +1,13 @@
-import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import { seedStatement } from '../../test/seed-statement';
 import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
 import { Role } from '../generated/prisma/client';
 import { unitGroupsService, unitsService } from './units.server';
 
-// Every test starts with emptied tables, so this runs the seeding migration again to see what a new installation holds.
-const SEED = new URL('../../prisma/migrations/20261221122606_seed_units/migration.sql', import.meta.url);
-
+// Every test starts with emptied tables, so this runs the migration's seed again to see what a new installation holds.
 it("starts a new installation with the family's Unit groups and Units, sorted the Slovak way", async () => {
-    await db.$executeRawUnsafe(await readFile(SEED, 'utf8'));
+    await db.$executeRawUnsafe(await seedStatement('Unit'));
     const admin = await createTestUser('jana', '2026-12-21T10:00:00', { role: Role.ADMIN });
 
     expect((await unitGroupsService.list(admin)).map(({ name }) => name)).toEqual(['Dĺžka', 'Hmotnosť', 'Množstvo', 'Objem', 'Ostatné']);
