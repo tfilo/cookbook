@@ -11,7 +11,8 @@ import { IngredientHeader, IngredientRow } from './ingredient-row';
 import { RecipePictures } from './recipe-pictures';
 import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
-import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
+import { RecipeErrorCode, recipeErrorKey } from './recipes.errors';
+import { ingredientField, toUnitOptions } from './recipe-form-fields';
 import { useBackToRecipes } from './recipes-return';
 import { createRecipeFn, deleteRecipeFn, relatedRecipeNameFn, searchRelatedRecipesFn, updateRecipeFn } from './recipes.functions';
 import {
@@ -27,7 +28,7 @@ import {
     SOURCES_MAX,
     type RecipeFormValues
 } from './recipes.schema';
-import type { RecipeFormOptions, RecipeUnit } from './recipes.server';
+import type { RecipeFormOptions } from './recipes.server';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
@@ -56,27 +57,6 @@ const EMPTY: RecipeFormValues = {
     pictureIds: [],
     relatedIds: []
 };
-
-/** The Units as Select options, grouped by Unit group; `units` are sorted by Unit group already. */
-function toUnitOptions(units: RecipeUnit[]) {
-    const groups: { label: string; options: { value: string; label: string }[] }[] = [];
-    for (const unit of units) {
-        const option = { value: unit.id, label: `${unit.name} (${unit.abbreviation})` };
-        const last = groups.at(-1);
-        if (last?.label === unit.unitGroupName) {
-            last.options.push(option);
-        } else {
-            groups.push({ label: unit.unitGroupName, options: [option] });
-        }
-    }
-    return groups;
-}
-
-/** The form field a refusal about one Ingredient is shown under: its quantity, or its Unit when that is gone. */
-function ingredientField(error: string, { section, ingredient }: IngredientPosition) {
-    const field = error === RecipeErrorCode.QUANTITY_REQUIRED ? 'quantity' : 'unitId';
-    return `sections[${section}].ingredients[${ingredient}].${field}` as const;
-}
 
 /**
  * One page of the Recipes the Related recipes autocomplete offers, by name, never `excludeId`, the Recipe being changed.
