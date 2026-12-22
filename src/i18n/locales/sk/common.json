@@ -106,6 +106,8 @@
         },
         "detail": {
             "ingredients": "Suroviny",
+            "portions": "Počet porcií",
+            "multiplier": "Násobok množstiev",
             "method": "Postup",
             "sources": "Zdroje",
             "author": "Pridal",
@@ -333,6 +335,9 @@
         },
         "servings": {
             "invalid": "Počet porcií musí byť celé číslo od {{min}} do {{max}}."
+        },
+        "scale": {
+            "invalid": "Zadajte {{min}} – {{max}}."
         },
         "category": {
             "required": "Vyberte kategóriu."

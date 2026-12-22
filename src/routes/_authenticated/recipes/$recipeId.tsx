@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
+import { useSelector } from '@tanstack/react-form';
 import { createFileRoute } from '@tanstack/react-router';
-import { Flex, List, Notice, Page, Section } from '@tfilo/tope-ui';
+import { Flex, List, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../date-time-format';
@@ -8,7 +9,8 @@ import { recipeErrorKey } from '../../../recipes/recipes.errors';
 import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
-import { ingredientLine } from '../../../recipes/ingredient-line';
+import { formatQuantity, ingredientLine } from '../../../recipes/ingredient-line';
+import { isScalable, isScaleEntry, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
 import { PictureLightbox } from '../../../recipes/picture-lightbox';
 import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
@@ -51,13 +53,21 @@ function RecipePage() {
     );
 }
 
-/** The Recipe's name, its Sections, its Pictures, its Sources and, last, who added it and who last changed it, and when. */
+/**
+ * The Recipe's name, the portions it is cooked for (or a multiplier when it has no Servings), its Sections, its
+ * Pictures, its Sources and, last, who added it and who last changed it, and when.
+ */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
     // The Picture shown full screen, or null while the lightbox is closed.
     const [shownPicture, setShownPicture] = useState<number | null>(null);
     // The small Picture clicked to open the lightbox gets focus back when it closes.
     const openedFrom = useRef<HTMLButtonElement | null>(null);
+    // The portions cooked, or the multiplier, as typed. It only changes what is shown; nothing is saved.
+    const scaleForm = useAppForm({ defaultValues: { entered: (recipe.servings ?? 1) as number | null } });
+    const entered = useSelector(scaleForm.store, (state) => state.values.entered);
+    // While what is typed is not valid, the quantities are shown as saved.
+    const scale: Scale | undefined = isScaleEntry(entered) ? { servings: recipe.servings, entered } : undefined;
 
     return (
         <Page
@@ -65,6 +75,45 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
             title={recipe.name}
             onBack={onBack}
         >
+            {/* Only a Recipe with a quantity to recalculate offers scaling. */}
+            {isScalable(recipe.sections) && (
+                // The one field whose label is beside it, not above (CODING_STANDARDS.md): a narrow input for a short number.
+                <div className='flex items-baseline gap-md'>
+                    <label
+                        htmlFor='recipe-scale'
+                        data-testid='recipe-scale_label'
+                    >
+                        {t(recipe.servings === null ? 'recipes.detail.multiplier' : 'recipes.detail.portions')}
+                    </label>
+                    {/* tope-ui inputs are 100 px wide at least; the short error runs past the input on one line. */}
+                    <div className='w-[90px] [&_input]:min-w-none **:[[role=alert]]:whitespace-nowrap'>
+                        <scaleForm.AppField
+                            name='entered'
+                            validators={{
+                                onChange: ({ value }) =>
+                                    isScaleEntry(value)
+                                        ? undefined
+                                        : t('validation.scale.invalid', {
+                                              min: formatQuantity(String(SCALE_MIN)),
+                                              max: formatQuantity(String(SCALE_MAX))
+                                          })
+                            }}
+                        >
+                            {(field) => (
+                                <field.Input
+                                    id='recipe-scale'
+                                    data-testid='recipe-scale'
+                                    type='number'
+                                    // The arrows add or take away one portion; decimals, such as 1,5, can still be typed.
+                                    // No `min`: the browser would count steps from it (0,1, 1,1, 2,1…). The validator checks it.
+                                    step={1}
+                                    max={SCALE_MAX}
+                                />
+                            )}
+                        </scaleForm.AppField>
+                    </div>
+                </div>
+            )}
             {recipe.sections.map((section, index) => (
                 // Sections are shown in their saved order, which does not change on this page.
                 <Section
@@ -78,7 +127,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                             <SubHeading>{t('recipes.detail.ingredients')}</SubHeading>
                             <List
                                 data-testid={`recipe-section-${index}-ingredients`}
-                                items={section.ingredients.map(ingredientLine)}
+                                items={section.ingredients.map((ingredient) => ingredientLine(ingredient, scale))}
                             />
                         </>
                     )}

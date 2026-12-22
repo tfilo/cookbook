@@ -20,4 +20,14 @@ describe('ingredientLine', () => {
     it('leaves out a quantity that was not given', () => {
         expect(ingredientLine({ quantity: null, unit: 'št.', name: 'soľ' })).toBe('št. soľ');
     });
+
+    it('reads the quantity scaled for the portions cooked', () => {
+        expect(ingredientLine({ quantity: '0.5', unit: 'kg', name: 'múka hladká' }, { servings: 4, entered: 6 })).toBe(
+            '0,75 kg múka hladká'
+        );
+    });
+
+    it('leaves an Ingredient without a quantity as it is when scaled', () => {
+        expect(ingredientLine({ quantity: null, unit: 'št.', name: 'soľ' }, { servings: null, entered: 2 })).toBe('št. soľ');
+    });
 });
