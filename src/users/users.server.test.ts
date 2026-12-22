@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { APP_URL, linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
 import { recipeInput } from '../../test/recipe-fixtures';
 import { createTestUser } from '../../test/test-user';
 import type { SessionUser } from '../auth/auth.types';
@@ -38,14 +38,7 @@ function createAdmin(username = 'jana'): Promise<SessionUser> {
     return createTestUser(username, NOW, { role: Role.ADMIN });
 }
 
-const APP_URL = 'https://cookbook.example.com';
-
 const LATER = '2026-12-09T08:30:00';
-
-function setup() {
-    const mailer = createInMemoryMailer();
-    return { mailer, deps: { mailer, appUrl: APP_URL } };
-}
 
 /** A mailer whose mail server is down. */
 const failingMailer = { send: () => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:1025')) };
@@ -100,7 +93,7 @@ describe('approveUser', () => {
     it('makes a Pending User an Active Viewer, emails them that they were approved and reports them notified', async () => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         const outcome = await approveUser(deps, admin, peter.id, LATER);
 
@@ -117,7 +110,7 @@ describe('approveUser', () => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING, role: Role.CREATOR });
 
-        await approveUser(setup().deps, admin, peter.id, LATER);
+        await approveUser(mailSetup().deps, admin, peter.id, LATER);
 
         expect(await roleOf('peter')).toEqual({ role: Role.VIEWER, updatedAt: toDbDateTime(LATER) });
     });
@@ -152,7 +145,7 @@ describe('approveUser', () => {
     it.each([UserState.ACTIVE, UserState.DISABLED])('refuses a User who is %s, and changes and sends nothing', async (state) => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(approveUser(deps, admin, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
@@ -162,7 +155,7 @@ describe('approveUser', () => {
 
     it('refuses a User who does not exist', async () => {
         const admin = await createAdmin();
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(approveUser(deps, admin, '0193a5e2-7c1d-7000-8000-000000000000', LATER)).rejects.toMatchObject({
             code: UsersErrorCode.USER_NOT_FOUND
@@ -173,7 +166,7 @@ describe('approveUser', () => {
     it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and changes and sends nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(approveUser(deps, fero, peter.id, LATER)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
@@ -186,7 +179,7 @@ describe('rejectUser', () => {
     it('deletes a Pending User, emails them that they were rejected and reports them notified', async () => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         const outcome = await rejectUser(deps, admin, peter.id);
 
@@ -226,7 +219,7 @@ describe('rejectUser', () => {
     it.each([UserState.ACTIVE, UserState.DISABLED])('refuses a User who is %s, and deletes and sends nothing', async (state) => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(rejectUser(deps, admin, peter.id)).rejects.toMatchObject({ code: UsersErrorCode.INVALID_USER_STATE });
 
@@ -237,7 +230,7 @@ describe('rejectUser', () => {
     it('refuses a User who does not exist, for example one another Admin has just rejected', async () => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
         await rejectUser(deps, admin, peter.id);
 
         await expect(rejectUser(deps, admin, peter.id)).rejects.toMatchObject({ code: UsersErrorCode.USER_NOT_FOUND });
@@ -247,7 +240,7 @@ describe('rejectUser', () => {
     it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and deletes and sends nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(rejectUser(deps, fero, peter.id)).rejects.toMatchObject({ code: UsersErrorCode.FORBIDDEN });
 
@@ -262,7 +255,7 @@ describe('simultaneous decisions', () => {
         const admin = await createAdmin();
         const jozef = await createAdmin('jozef');
         const peter = await createTestUser('peter', NOW, { state: UserState.PENDING });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         const [approved, rejected] = await Promise.allSettled([
             approveUser(deps, admin, peter.id, LATER),
@@ -284,19 +277,14 @@ describe('simultaneous decisions', () => {
 });
 
 /** The token in the link of an email sent to a new User, failing the test if the email is any other kind. */
-function userCreatedTokenOf(email: Email | undefined): string {
-    if (email?.template !== 'user-created') {
-        throw new Error(`Expected a user-created email, got ${JSON.stringify(email)}`);
-    }
-    return new URL(email.variables.link).searchParams.get('token')!;
-}
+const userCreatedTokenOf = (email: Email | undefined) => linkTokenOf(email, 'user-created');
 
 const NEW_PASSWORD = 'Abcdefghij12';
 
 describe('createUser', () => {
     it.each([Role.ADMIN, Role.CREATOR, Role.VIEWER])('creates an Active User with the Role %s', async (role) => {
         const admin = await createAdmin();
-        const { deps } = setup();
+        const { deps } = mailSetup();
 
         await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role }, LATER);
 
@@ -308,7 +296,7 @@ describe('createUser', () => {
 
     it('emails the new User that a User was created, with a link to set a password', async () => {
         const admin = await createAdmin();
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         const outcome = await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.VIEWER }, LATER);
 
@@ -327,7 +315,7 @@ describe('createUser', () => {
 
     it('sends a link that works for 72 hours and lets the new User set their password and log in', async () => {
         const admin = await createAdmin();
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
         await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.VIEWER }, LATER);
         const token = userCreatedTokenOf(mailer.sent[0]);
 
@@ -346,7 +334,7 @@ describe('createUser', () => {
 
     it('cannot be logged into before the User sets a password', async () => {
         const admin = await createAdmin();
-        const { deps } = setup();
+        const { deps } = mailSetup();
         await createUserAsAdmin(deps, admin, { email: 'peter@example.com', username: 'peter', role: Role.VIEWER }, LATER);
 
         const { passwordHash } = (await db.user.findUnique({ where: { username: 'peter' }, select: { passwordHash: true } }))!;
@@ -365,7 +353,7 @@ describe('createUser', () => {
     ])('refuses a %s that a User already has, ignoring letter case, and sends nothing', async (_, input, code) => {
         const admin = await createAdmin();
         await createTestUser('fero', NOW);
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(createUserAsAdmin(deps, admin, { ...input, role: Role.VIEWER }, LATER)).rejects.toMatchObject({ code });
 
@@ -395,7 +383,7 @@ describe('createUser', () => {
 
     it.each(ROLES_THAT_CANNOT_MANAGE_USERS)('is refused to a %s, and creates and sends nothing', async (role) => {
         const fero = await createTestUser('fero', NOW, { role });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(
             createUserAsAdmin(deps, fero, { email: 'peter@example.com', username: 'peter', role: Role.ADMIN }, LATER)
@@ -624,7 +612,7 @@ describe('changeUserRole', () => {
 
     it('refuses to make the last Admin who has set a password a Viewer, even when an Admin created by an Admin has not set one yet', async () => {
         const admin = await createAdmin();
-        const { deps } = setup();
+        const { deps } = mailSetup();
         await createUserAsAdmin(deps, admin, { email: 'jozef@example.com', username: 'jozef', role: Role.ADMIN }, LATER);
 
         await expect(changeUserRole(admin, admin.id, Role.VIEWER, LATER)).rejects.toMatchObject({ code: UsersErrorCode.LAST_ADMIN });
@@ -634,7 +622,7 @@ describe('changeUserRole', () => {
 
     it('lets the last Admin who had set a password step down once a new Admin has set theirs', async () => {
         const admin = await createAdmin();
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
         await createUserAsAdmin(deps, admin, { email: 'jozef@example.com', username: 'jozef', role: Role.ADMIN }, LATER);
         const token = userCreatedTokenOf(mailer.sent[0]);
         await resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, LATER);
@@ -695,7 +683,7 @@ describe('deleteUser', () => {
         const admin = await createAdmin();
         const peter = await createTestUser('peter', NOW);
         await logIn('peter');
-        const { deps } = setup();
+        const { deps } = mailSetup();
         await createUserAsAdmin(deps, admin, { email: 'eva@example.com', username: 'eva', role: Role.VIEWER }, NOW);
         await disableUser(admin, peter.id, NOW);
         await db.passwordResetToken.create({

@@ -1,29 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { APP_URL, linkOf, linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
 import { createTestUser } from '../../test/test-user';
-import type { Email } from '../mail/mailer.types';
 import { db } from '../db.server';
 import { AuthErrorCode } from './auth.errors';
 import { checkRegistrationToken, completeRegistration, startRegistration, type RegistrationDeps } from './registration.server';
 import { Role, UserState } from '../generated/prisma/client';
 
 const NOW = '2026-12-08T10:00:00';
-const APP_URL = 'https://cookbook.example.com';
 
 const PASSWORD = 'Abcdefghij12';
 
-/** The verification link in an email, failing the test if the email is any other kind. */
-function verificationLink(email: Email | undefined): string {
-    if (email?.template !== 'registration-verification') {
-        throw new Error(`Expected a verification email, got ${JSON.stringify(email)}`);
-    }
-    return email.variables.link;
-}
-
 /** Starts Registration for `email` and returns the token from the emailed link. */
-async function registrationToken(deps: RegistrationDeps & { mailer: ReturnType<typeof createInMemoryMailer> }, email: string, now = NOW) {
+async function registrationToken(deps: RegistrationDeps & { mailer: ReturnType<typeof mailSetup>['mailer'] }, email: string, now = NOW) {
     await startRegistration(deps, { email }, now);
-    return new URL(verificationLink(deps.mailer.sent.at(-1))).searchParams.get('token')!;
+    return linkTokenOf(deps.mailer.sent.at(-1), 'registration-verification');
 }
 
 function complete(deps: RegistrationDeps, token: string, username: string, now = NOW) {
@@ -31,8 +21,8 @@ function complete(deps: RegistrationDeps, token: string, username: string, now =
 }
 
 function setup({ registrationEnabled = true } = {}) {
-    const mailer = createInMemoryMailer();
-    return { mailer, deps: { mailer, registrationEnabled, appUrl: APP_URL } };
+    const { mailer, deps } = mailSetup();
+    return { mailer, deps: { ...deps, registrationEnabled } };
 }
 
 describe('startRegistration', () => {
@@ -43,7 +33,9 @@ describe('startRegistration', () => {
 
         expect(mailer.sent).toHaveLength(1);
         expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'registration-verification' });
-        expect(verificationLink(mailer.sent[0])).toMatch(/^https:\/\/cookbook\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/);
+        expect(linkOf(mailer.sent[0], 'registration-verification')).toMatch(
+            /^https:\/\/cookbook\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/
+        );
     });
 
     it('stores only a hash of the token, and creates no User before verification', async () => {
@@ -51,7 +43,7 @@ describe('startRegistration', () => {
 
         await startRegistration(deps, { email: 'jana@example.com' }, NOW);
 
-        const token = new URL(verificationLink(mailer.sent[0])).searchParams.get('token')!;
+        const token = linkTokenOf(mailer.sent[0], 'registration-verification');
         const [stored] = await db.emailVerificationToken.findMany();
         expect(stored.tokenHash).not.toContain(token);
         expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/);

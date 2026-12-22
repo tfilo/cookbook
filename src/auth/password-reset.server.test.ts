@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { APP_URL, linkOf, linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
 import { expectOneSucceeded, raceForUser } from '../../test/race';
 import { createTestUser } from '../../test/test-user';
 import { db } from '../db.server';
@@ -13,28 +13,14 @@ import { confirmEmailChange, requestEmailChange } from '../profile/profile.serve
 import { disableUser } from '../users/users.server';
 
 const NOW = '2026-12-08T10:00:00';
-const APP_URL = 'https://cookbook.example.com';
 const OLD_PASSWORD = 'Abcdefghij12';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
-
-function setup() {
-    const mailer = createInMemoryMailer();
-    return { mailer, deps: { mailer, appUrl: APP_URL } };
-}
-
-/** The reset link in an email, failing the test if the email is any other kind. */
-function resetLink(email: Email | undefined): string {
-    if (email?.template !== 'password-reset') {
-        throw new Error(`Expected a password reset email, got ${JSON.stringify(email)}`);
-    }
-    return email.variables.link;
-}
 
 /**
  * Requests a reset link and waits until the email that is sent in the background reaches the mailer.
  * Returns that email.
  */
-async function requestAndReceive(deps: ReturnType<typeof setup>['deps'], identifier: string, now = NOW) {
+async function requestAndReceive(deps: ReturnType<typeof mailSetup>['deps'], identifier: string, now = NOW) {
     const before = deps.mailer.sent.length;
     await requestPasswordReset(deps, { identifier }, now);
     await vi.waitFor(() => expect(deps.mailer.sent.length).toBeGreaterThan(before));
@@ -42,14 +28,12 @@ async function requestAndReceive(deps: ReturnType<typeof setup>['deps'], identif
 }
 
 /** The token in an emailed reset link. */
-function tokenOf(email: Email | undefined): string {
-    return new URL(resetLink(email)).searchParams.get('token')!;
-}
+const tokenOf = (email: Email | undefined) => linkTokenOf(email, 'password-reset');
 
 describe('requestPasswordReset', () => {
     it('emails the User a reset link when given their username', async () => {
         await createTestUser('jana', NOW);
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await requestAndReceive(deps, 'jana');
 
@@ -59,12 +43,14 @@ describe('requestPasswordReset', () => {
             template: 'password-reset',
             variables: { username: 'jana', validHours: 1 }
         });
-        expect(resetLink(mailer.sent[0])).toMatch(/^https:\/\/cookbook\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/);
+        expect(linkOf(mailer.sent[0], 'password-reset')).toMatch(
+            /^https:\/\/cookbook\.example\.com\/reset-password\?token=[A-Za-z0-9_-]{43}$/
+        );
     });
 
     it('accepts the email instead of the username, ignoring letter case, and emails the stored address', async () => {
         await createTestUser('jana', NOW);
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await requestAndReceive(deps, 'Jana@Example.COM');
 
@@ -76,7 +62,7 @@ describe('requestPasswordReset', () => {
         ['an unknown email', 'peter@example.com']
     ])('answers %s exactly as for a User, sending nothing and storing nothing', async (_, identifier) => {
         await createTestUser('jana', NOW);
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(requestPasswordReset(deps, { identifier }, NOW)).resolves.toBeUndefined();
         // Gives a wrongly started background send time to show up.
@@ -91,7 +77,7 @@ describe('requestPasswordReset', () => {
         ['a Disabled User', UserState.DISABLED]
     ])('answers %s exactly as for an unknown one, sending nothing and storing nothing', async (_, state) => {
         await createTestUser('jana', NOW, { state });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
 
         await expect(requestPasswordReset(deps, { identifier: 'jana' }, NOW)).resolves.toBeUndefined();
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -118,7 +104,7 @@ describe('requestPasswordReset', () => {
 
     it('stores only a hash of the token', async () => {
         await createTestUser('jana', NOW);
-        const { deps } = setup();
+        const { deps } = mailSetup();
 
         const token = tokenOf(await requestAndReceive(deps, 'jana'));
         const [stored] = await db.passwordResetToken.findMany();
@@ -129,7 +115,7 @@ describe('requestPasswordReset', () => {
 
 /** Requests a reset link for jana at `now` and returns the link's token. */
 async function requestedToken(now = NOW) {
-    return tokenOf(await requestAndReceive(setup().deps, 'jana', now));
+    return tokenOf(await requestAndReceive(mailSetup().deps, 'jana', now));
 }
 
 describe('checkPasswordResetToken', () => {
@@ -247,13 +233,10 @@ describe('resetPassword', () => {
 
     it('cancels a pending email change, so its link no longer works', async () => {
         const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
-        const { mailer, deps } = setup();
+        const { mailer, deps } = mailSetup();
         await requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW);
         const verification = mailer.sent.find((email) => email.template === 'email-change-verification');
-        if (verification?.template !== 'email-change-verification') {
-            throw new Error(`Expected an email change verification email, got ${JSON.stringify(mailer.sent)}`);
-        }
-        const emailToken = new URL(verification.variables.link).searchParams.get('token')!;
+        const emailToken = linkTokenOf(verification, 'email-change-verification');
         const token = await requestedToken();
 
         await reset(token);
@@ -318,8 +301,8 @@ describe('deleteLongExpiredPasswordLinks', () => {
     it('keeps an expired link for 7 days, so opening it still says it expired, and deletes it from then on', async () => {
         await createTestUser('jana', NOW);
         await createTestUser('peter', NOW);
-        const janas = tokenOf(await requestAndReceive(setup().deps, 'jana', '2026-12-08T10:00:00'));
-        const peters = tokenOf(await requestAndReceive(setup().deps, 'peter', '2026-12-08T10:00:01'));
+        const janas = tokenOf(await requestAndReceive(mailSetup().deps, 'jana', '2026-12-08T10:00:00'));
+        const peters = tokenOf(await requestAndReceive(mailSetup().deps, 'peter', '2026-12-08T10:00:01'));
 
         expect(await deleteLongExpiredPasswordLinks('2026-12-15T10:59:59')).toBe(0);
         await expect(checkPasswordResetToken(janas, '2026-12-15T10:59:59')).rejects.toMatchObject({
