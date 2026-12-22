@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseScaleEntry, scaleQuantity } from './recipe-scale';
+import { isScalable, parseScaleEntry, scaleQuantity } from './recipe-scale';
 
 describe('scaleQuantity', () => {
     it('recalculates a quantity for the portions cooked, from the Servings it makes', () => {
@@ -64,5 +64,22 @@ describe('parseScaleEntry', () => {
         ['Infinity', 'Infinity']
     ])('rejects %s (%j)', (_, text) => {
         expect(parseScaleEntry(text)).toBeNull();
+    });
+});
+
+describe('isScalable', () => {
+    const salt = { name: 'soľ', quantity: null, unit: 'št.' };
+
+    it('is true when an Ingredient of any Section has a quantity', () => {
+        const sections = [
+            { name: null, ingredients: [salt], method: null },
+            { name: null, ingredients: [{ name: 'múka', quantity: '250', unit: 'g' }], method: null }
+        ];
+        expect(isScalable(sections)).toBe(true);
+    });
+
+    it('is false when no Ingredient has a quantity, or there are none', () => {
+        expect(isScalable([{ name: null, ingredients: [salt], method: null }])).toBe(false);
+        expect(isScalable([{ name: null, ingredients: [], method: 'Podávame.' }])).toBe(false);
     });
 });

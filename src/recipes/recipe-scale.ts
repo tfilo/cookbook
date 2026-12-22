@@ -1,3 +1,5 @@
+import type { SectionDetail } from './recipes.server';
+
 /** What the quantities are scaled by: the portions or the multiplier the User entered, and the Recipe's Servings. */
 export type Scale = { servings: number | null; entered: number };
 
@@ -47,4 +49,9 @@ export function scaleQuantity(quantity: string, { servings, entered }: Scale): s
     const rounded = Math.floor((2 * numerator + denominator) / (2 * denominator));
     // An amount, however small, is never shown as none.
     return formatHundredths(Math.max(rounded, 1));
+}
+
+/** Whether a Recipe has anything to scale: an Ingredient with a quantity in any of its Sections. */
+export function isScalable(sections: SectionDetail[]): boolean {
+    return sections.some((section) => section.ingredients.some((ingredient) => ingredient.quantity !== null));
 }

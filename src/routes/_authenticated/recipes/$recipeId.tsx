@@ -10,7 +10,7 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { formatQuantity, ingredientLine } from '../../../recipes/ingredient-line';
-import { parseScaleEntry, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
+import { isScalable, parseScaleEntry, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
 import { PictureLightbox } from '../../../recipes/picture-lightbox';
 import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
@@ -68,8 +68,6 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
     const entered = useSelector(scaleForm.store, (state) => parseScaleEntry(state.values.entered));
     // While what is typed is not valid, the quantities are shown as saved.
     const scale: Scale | undefined = entered === null ? undefined : { servings: recipe.servings, entered };
-    // Only a Recipe with a quantity to recalculate offers scaling.
-    const scalable = recipe.sections.some((section) => section.ingredients.some((ingredient) => ingredient.quantity !== null));
 
     return (
         <Page
@@ -77,7 +75,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
             title={recipe.name}
             onBack={onBack}
         >
-            {scalable && (
+            {/* Only a Recipe with a quantity to recalculate offers scaling. */}
+            {isScalable(recipe.sections) && (
                 <Grid maxRows={4}>
                     <Column>
                         <scaleForm.AppField
