@@ -1,14 +1,14 @@
-import { useRouter } from '@tanstack/react-router';
 import { Notice, Page } from '@tfilo/tope-ui';
+import { useBackToRecipes } from './recipes-return';
 
 /** The Recipe form's page when the form cannot open: its title and why, with Back returning to Recepty. */
 export function RecipeFormLoadError({ title, message }: Readonly<{ title: string; message: string }>) {
-    const router = useRouter();
+    const back = useBackToRecipes();
     return (
         <Page
             data-testid='recipe-form'
             title={title}
-            onBack={() => router.navigate({ to: '/' })}
+            onBack={back}
         >
             <Notice
                 variant='danger'

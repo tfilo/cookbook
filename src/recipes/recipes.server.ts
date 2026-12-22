@@ -7,6 +7,7 @@ import { Prisma } from '../generated/prisma/client';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { canAddRecipe, canChangeRecipe, canDeleteRecipe } from '../permissions/permissions';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
+import { RECIPES_PAGE_SIZE, type RecipeSearch, type RecipeSort } from './recipe-search.schema';
 import type { RecipeFormValues, RecipeInput } from './recipes.schema';
 
 /** A Recipe on Recepty: what its card shows. The short description is shown only here. */
@@ -14,7 +15,12 @@ export type RecipeCard = {
     id: string;
     name: string;
     description: string | null;
+    /** Who may change it is decided by its Author: they see the card's edit button. */
+    authorId: string;
 };
+
+/** One page of Recepty: its Recipes and how many match in all, for the pages. */
+export type RecipePage = { recipes: RecipeCard[]; total: number };
 
 /** One line of a Section as the Recipe page shows it. */
 export type IngredientDetail = {
@@ -49,13 +55,14 @@ export type RecipeDetail = {
 /** A Unit the Recipe form offers for an Ingredient, with the name of its Unit group, under which it is listed. */
 export type RecipeUnit = { id: string; name: string; abbreviation: string; requiresQuantity: boolean; unitGroupName: string };
 
+/** What Recepty can be filtered by. */
+export type RecipeFilterOptions = { categories: NamedItem[]; tags: NamedItem[] };
+
 /** What the Recipe form offers to choose from. Units are sorted by their Unit group's name, then by their own. */
-export type RecipeFormOptions = { categories: NamedItem[]; tags: NamedItem[]; units: RecipeUnit[] };
+export type RecipeFormOptions = RecipeFilterOptions & { units: RecipeUnit[] };
 
 const nameOrder = { name: 'asc' } as const;
 const namedItemSelect = { id: true, name: true } as const;
-
-const cardSelect = { id: true, name: true, description: true } as const;
 
 const positionOrder = { position: 'asc' } as const;
 
@@ -187,14 +194,66 @@ function createSections(sections: RecipeInput['sections']) {
     };
 }
 
+/** The column each sort uses. The name's column has the Slovak collation, so it sorts the Slovak way. */
+const sortColumns: Record<RecipeSort, Prisma.Sql> = {
+    name: Prisma.sql`r.name`,
+    created: Prisma.sql`r."createdAt"`,
+    updated: Prisma.sql`r."updatedAt"`
+};
+
+/** `text` as a LIKE pattern that matches it anywhere: its own %, _ and \\ match only themselves. */
+function containsPattern(text: string): string {
+    return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+/**
+ * The condition a Recipe must meet to be on Recepty: `q` in its name or short description, whatever
+ * the letter case and accents (unaccent), its Category, and every one of the Tags.
+ */
+function searchCondition({ q, category, tags }: RecipeSearch): Prisma.Sql {
+    const conditions: Prisma.Sql[] = [];
+    if (q !== '') {
+        const pattern = containsPattern(q);
+        conditions.push(Prisma.sql`(
+            unaccent(r.name) ILIKE unaccent(${pattern})
+            OR unaccent(r.description) ILIKE unaccent(${pattern})
+        )`);
+    }
+    if (category !== '') {
+        conditions.push(Prisma.sql`r."categoryId" = ${category}::uuid`);
+    }
+    // The schema removes repeated Tags, so the count equals their number exactly when the Recipe has them all. The
+    // table is Prisma's for the implicit Recipe–Tag relation: "A" is the Recipe, "B" the Tag.
+    if (tags.length > 0) {
+        conditions.push(Prisma.sql`(
+            SELECT count(*) FROM "_RecipeToTag" rt
+            WHERE rt."A" = r.id AND rt."B" IN (${Prisma.join(tags.map((id) => Prisma.sql`${id}::uuid`))})
+        ) = ${tags.length}`);
+    }
+    return conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.join(conditions, ' AND ');
+}
+
 /**
  * Every User lists and opens Recipes, so reading needs no acting User: the server functions refuse a request without a
  * session. A Creator or an Admin adds them; an Admin changes and deletes any, a Creator only those they are the Author of.
  */
 export const recipesService = {
-    /** Every Recipe as a card, the last changed first; ties are broken by id so the order is stable. */
-    async list(): Promise<RecipeCard[]> {
-        return db.recipe.findMany({ select: cardSelect, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }] });
+    /**
+     * One page of the Recipes that match `search`, as cards, sorted as it says; ties are broken by id, in the same
+     * direction, so every Recipe is on exactly one page. Past the last page there are none, but `total` still counts them.
+     */
+    async search(search: RecipeSearch): Promise<RecipePage> {
+        const where = searchCondition(search);
+        const direction = search.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+        const [recipes, [{ total }]] = await Promise.all([
+            db.$queryRaw<RecipeCard[]>`
+                SELECT r.id, r.name, r.description, r."authorId" FROM "Recipe" r
+                WHERE ${where}
+                ORDER BY ${sortColumns[search.sort]} ${direction}, r.id ${direction}
+                LIMIT ${RECIPES_PAGE_SIZE} OFFSET ${(search.page - 1) * RECIPES_PAGE_SIZE}`,
+            db.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total FROM "Recipe" r WHERE ${where}`
+        ]);
+        return { recipes, total };
     },
 
     /** A Recipe as its page shows it, for any User. Refused when it does not exist. */
@@ -222,12 +281,20 @@ export const recipesService = {
         };
     },
 
+    /** Every Category and Tag Recepty can be filtered by, sorted the Slovak way, for any User. */
+    async filterOptions(): Promise<RecipeFilterOptions> {
+        const [categories, tags] = await Promise.all([
+            db.category.findMany({ select: namedItemSelect, orderBy: nameOrder }),
+            db.tag.findMany({ select: namedItemSelect, orderBy: nameOrder })
+        ]);
+        return { categories, tags };
+    },
+
     /** Every Category, Tag and Unit the Recipe form offers, sorted the Slovak way. Only for those who add Recipes. */
     async formOptions(actor: SessionUser): Promise<RecipeFormOptions> {
         assertCanAdd(actor);
-        const [categories, tags, units] = await Promise.all([
-            db.category.findMany({ select: namedItemSelect, orderBy: nameOrder }),
-            db.tag.findMany({ select: namedItemSelect, orderBy: nameOrder }),
+        const [{ categories, tags }, units] = await Promise.all([
+            recipesService.filterOptions(),
             db.unit.findMany({
                 select: { id: true, name: true, abbreviation: true, requiresQuantity: true, unitGroup: { select: { name: true } } },
                 orderBy: [{ unitGroup: nameOrder }, nameOrder]

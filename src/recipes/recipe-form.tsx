@@ -1,16 +1,18 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Modal, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { showToast } from '../components/toast';
+import { showOutcome, showToast } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
 import { SortableHandle } from '../components/sortable/sortable-handle';
 import { SortableList } from '../components/sortable/sortable-list';
 import { IngredientHeader, IngredientRow } from './ingredient-row';
-import type { NamedItem } from '../named-lists/named-list.server';
+import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
-import { createRecipeFn, updateRecipeFn } from './recipes.functions';
+import { useBackToRecipes } from './recipes-return';
+import { createRecipeFn, deleteRecipeFn, updateRecipeFn } from './recipes.functions';
 import {
     DESCRIPTION_MAX_LENGTH,
     INGREDIENT_NAME_MAX_LENGTH,
@@ -50,8 +52,6 @@ const EMPTY: RecipeFormValues = {
     sections: [EMPTY_SECTION]
 };
 
-const toOptions = (items: NamedItem[]) => items.map(({ id, name }) => ({ value: id, label: name }));
-
 /** The Units as Select options, grouped by Unit group; `units` are sorted by Unit group already. */
 function toUnitOptions(units: RecipeUnit[]) {
     const groups: { label: string; options: { value: string; label: string }[] }[] = [];
@@ -77,17 +77,32 @@ function ingredientField(error: string, { section, ingredient }: IngredientPosit
 export type EditedRecipe = { id: string; values: RecipeFormValues };
 
 /**
- * A Creator or an Admin adds a Recipe on its own page, or changes `recipe`, choosing its Category and Tags from
- * `options`. Once saved, it opens the Recipe.
+ * A Creator or an Admin adds a Recipe on its own page, or changes or deletes `recipe`, choosing its Category and Tags
+ * from `options`. Once saved, it opens the Recipe; once deleted, or when left, it returns to Recepty.
  */
 export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOptions; recipe?: EditedRecipe }>) {
     const { t } = useTranslation();
     const router = useRouter();
     /** Where the page's title and button labels are in the translations. */
     const pageKeys = recipe ? 'recipes.editPage' : 'recipes.createPage';
-    /** Back and Cancel return to the Recipe being changed, or to Recepty. */
-    const leave = () =>
-        recipe ? router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } }) : router.navigate({ to: '/' });
+    /** Back and Cancel return to Recepty as the User left it. */
+    const leave = useBackToRecipes();
+    const [deleting, setDeleting] = useState(false);
+
+    /** Deletes the Recipe being changed, as it was saved, and returns to Recepty. */
+    const remove = async (edited: EditedRecipe) => {
+        const result = await runAction(() => deleteRecipeFn({ data: { id: edited.id } }));
+        if (!result.ok) {
+            showOutcome('recipe-form', { kind: 'error', message: t(recipeErrorKey(result.error)) });
+            // A Recipe someone deleted meanwhile is gone: there is nothing left to change.
+            if (result.error === RecipeErrorCode.NOT_FOUND) {
+                await leave();
+            }
+            return;
+        }
+        showOutcome('recipe-form', { kind: 'success', message: t('recipes.deleted', { name: edited.values.name }) });
+        await leave();
+    };
 
     const unitOptions = toUnitOptions(options.units);
     /** A chosen Unit shows only its abbreviation, which fits the narrow field. */
@@ -113,7 +128,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                 );
                 // A Recipe someone deleted meanwhile cannot be saved again: leave the form for Recepty.
                 if (result.error === RecipeErrorCode.NOT_FOUND) {
-                    await router.navigate({ to: '/' });
+                    await leave();
                 }
                 return;
             }
@@ -186,7 +201,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                     compact
                                     placeholder={t('recipes.fields.chooseCategory')}
                                     required
-                                    options={toOptions(options.categories)}
+                                    options={namedItemOptions(options.categories)}
                                 />
                             )}
                         </form.AppField>
@@ -200,7 +215,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                     title={t('recipes.fields.tags')}
                                     multiple
                                     allowEmptyOption
-                                    options={toOptions(options.tags)}
+                                    options={namedItemOptions(options.tags)}
                                 />
                             )}
                         </form.AppField>
@@ -452,6 +467,15 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                     <form.AppForm>
                         <form.SubscribeButton data-testid='recipe-submit'>{t(`${pageKeys}.submit`)}</form.SubscribeButton>
                     </form.AppForm>
+                    {recipe && (
+                        <Button
+                            data-testid='recipe-delete'
+                            variant='danger'
+                            onClick={() => setDeleting(true)}
+                        >
+                            {t('recipes.editPage.delete')}
+                        </Button>
+                    )}
                     <Button
                         data-testid='recipe-cancel'
                         variant='outline'
@@ -460,6 +484,22 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                         {t(`${pageKeys}.cancel`)}
                     </Button>
                 </Flex>
+                {recipe && (
+                    <Modal
+                        data-testid='recipe-delete-modal'
+                        openModal={deleting}
+                        variant='danger'
+                        title={t('recipes.deleteModal.title')}
+                        body={t('recipes.deleteModal.body', { name: recipe.values.name })}
+                        confirmLabel={t('recipes.deleteModal.confirm')}
+                        onClose={async (confirm) => {
+                            setDeleting(false);
+                            if (confirm) {
+                                await remove(recipe);
+                            }
+                        }}
+                    />
+                )}
             </Page>
         </form>
     );

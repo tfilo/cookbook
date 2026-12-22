@@ -5,6 +5,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { requireSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../wall-clock';
 import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
+import type { RecipeSearch } from './recipe-search.schema';
 import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
@@ -21,7 +22,8 @@ function run<T>(act: (actor: SessionUser) => Promise<T>): Promise<RecipeResult<T
 }
 
 export const recipeActions = {
-    list: () => run(() => recipesService.list()),
+    search: (search: RecipeSearch) => run(() => recipesService.search(search)),
+    filterOptions: () => run(() => recipesService.filterOptions()),
     get: ({ id }: { id: string }) => run(() => recipesService.get(id)),
     formOptions: () => run((actor) => recipesService.formOptions(actor)),
     create: (input: RecipeInput) => run((actor) => recipesService.create(actor, input, wallClockNow())),

@@ -7,6 +7,7 @@ import { tagsService } from '../tags/tags.server';
 import { UnitErrorCode } from '../units/units.errors';
 import { unitGroupsService, unitsService } from '../units/units.server';
 import { RecipeErrorCode } from './recipes.errors';
+import { DEFAULT_RECIPE_SEARCH } from './recipe-search.schema';
 import type { RecipeInput } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
@@ -30,6 +31,11 @@ async function setUp() {
     const piece = await unitsService.create(admin, { name: 'Kus', abbreviation: 'ks', unitGroupId: other.id, requiresQuantity: true });
     const pinch = await unitsService.create(admin, { name: 'Štipka', abbreviation: 'št.', unitGroupId: other.id, requiresQuantity: false });
     return { admin, soups, desserts, mushrooms, meatless, gram, piece, pinch };
+}
+
+/** The cards on the first page of Recepty, with no search or filter. */
+async function listed() {
+    return (await recipesService.search(DEFAULT_RECIPE_SEARCH)).recipes;
 }
 
 /** A Recipe with only what is required. */
@@ -144,7 +150,7 @@ describe('create and get', () => {
             code: RecipeErrorCode.QUANTITY_REQUIRED,
             ingredient: { section: 1, ingredient: 1 }
         });
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('refuses an Ingredient whose Unit was deleted meanwhile, saying which one, and adds nothing', async () => {
@@ -160,7 +166,7 @@ describe('create and get', () => {
             code: RecipeErrorCode.UNIT_NOT_FOUND,
             ingredient: { section: 0, ingredient: 1 }
         });
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('keeps the Sources in the order given', async () => {
@@ -177,7 +183,7 @@ describe('create and get', () => {
         const viewer = await createTestUser('eva', NOW);
 
         await expect(recipesService.create(viewer, minimal(soups.id), NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('refuses a Category deleted meanwhile and adds nothing', async () => {
@@ -186,7 +192,7 @@ describe('create and get', () => {
         await expect(recipesService.create(admin, minimal(MISSING_ID), NOW)).rejects.toMatchObject({
             code: RecipeErrorCode.CATEGORY_NOT_FOUND
         });
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('refuses an acting User deleted meanwhile like one without a session, and adds nothing', async () => {
@@ -194,7 +200,7 @@ describe('create and get', () => {
         const gone = { ...admin, id: MISSING_ID };
 
         await expect(recipesService.create(gone, minimal(soups.id), NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('refuses a Tag deleted meanwhile and adds nothing', async () => {
@@ -203,7 +209,7 @@ describe('create and get', () => {
         await expect(
             recipesService.create(admin, { ...minimal(soups.id), tagIds: [mushrooms.id, MISSING_ID], sources: ['babka'] }, NOW)
         ).rejects.toMatchObject({ code: RecipeErrorCode.TAG_NOT_FOUND });
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('refuses to open a Recipe that does not exist', async () => {
@@ -211,7 +217,7 @@ describe('create and get', () => {
     });
 });
 
-describe('list', () => {
+describe('search with no search text or filter', () => {
     it('lists every Recipe as a card, the last changed first', async () => {
         const { admin, soups, desserts } = await setUp();
         const creator = await createTestUser('peter', NOW, { role: Role.CREATOR });
@@ -222,14 +228,22 @@ describe('list', () => {
         );
         const cake = await recipesService.create(admin, minimal(desserts.id, 'Bábovka'), LATER);
 
-        expect(await recipesService.list()).toEqual([
-            { id: cake.id, name: 'Bábovka', description: null },
-            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.' }
+        expect(await listed()).toEqual([
+            { id: cake.id, name: 'Bábovka', description: null, authorId: admin.id },
+            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', authorId: creator.id }
         ]);
     });
 
     it('lists nothing when there are no Recipes', async () => {
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
+    });
+});
+
+describe('filterOptions', () => {
+    it('gives any User every Category and Tag to filter Recepty by, sorted the Slovak way', async () => {
+        const { soups, desserts, mushrooms, meatless } = await setUp();
+
+        expect(await recipesService.filterOptions()).toEqual({ categories: [desserts, soups], tags: [meatless, mushrooms] });
     });
 });
 
@@ -266,7 +280,7 @@ describe('deleting what a Recipe uses', () => {
         const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
 
         await expect(categoriesService.remove(admin, soups.id)).rejects.toMatchObject({ code: 'IN_USE' });
-        expect((await recipesService.list()).map((recipe) => recipe.id)).toEqual([id]);
+        expect((await listed()).map((recipe) => recipe.id)).toEqual([id]);
     });
 
     it('refuses to delete a Unit an Ingredient uses, and deletes it once no Recipe uses it', async () => {
@@ -307,7 +321,7 @@ describe('deleting what a Recipe uses', () => {
 
         await tagsService.remove(admin, mushrooms.id);
 
-        expect((await recipesService.list()).map((recipe) => recipe.id)).toEqual([id]);
+        expect((await listed()).map((recipe) => recipe.id)).toEqual([id]);
         expect(await tagsService.countRecipes(admin, meatless.id)).toBe(1);
     });
 });
@@ -435,7 +449,7 @@ describe.each(ACTORS)('%s', (_, role, isAuthor, allowed) => {
             await expect(recipesService.get(id)).rejects.toMatchObject({ code: RecipeErrorCode.NOT_FOUND });
         } else {
             await expect(deleting).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
-            expect((await recipesService.list()).map((recipe) => recipe.id)).toEqual([id]);
+            expect((await listed()).map((recipe) => recipe.id)).toEqual([id]);
         }
     });
 });
@@ -468,7 +482,7 @@ describe('changing or deleting a Recipe deleted meanwhile', () => {
         } else {
             expectOneSucceeded(outcomes, RecipeErrorCode.NOT_FOUND);
         }
-        expect(await recipesService.list()).toEqual([]);
+        expect(await listed()).toEqual([]);
     });
 
     it('refuses one of two overlapping deletes', async () => {

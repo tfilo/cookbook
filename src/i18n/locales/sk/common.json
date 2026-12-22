@@ -18,6 +18,35 @@
         "created": "Recept {{name}} bol pridaný.",
         "updated": "Recept {{name}} bol uložený.",
         "deleted": "Recept {{name}} bol odstránený.",
+        "noMatch": "Hľadaniu nezodpovedá žiadny recept.",
+        "search": {
+            "text": "Hľadať",
+            "placeholder": "Vyhľadávanie",
+            "showFilters": "Zobraziť kategóriu a značky",
+            "hideFilters": "Skryť kategóriu a značky",
+            "submit": "Hľadať",
+            "category": "Kategória",
+            "allCategories": "Všetky kategórie",
+            "tags": "Značky",
+            "sort": "Zoradiť podľa",
+            "sortBy": "Zoradiť podľa: {{sort}}",
+            "sorts": {
+                "name": "Názov",
+                "created": "Čas pridania",
+                "updated": "Čas úpravy"
+            },
+            "order": "Poradie",
+            "orderBy": "Poradie: {{order}}",
+            "orders": {
+                "asc": "Vzostupne",
+                "desc": "Zostupne"
+            }
+        },
+        "pages": {
+            "previous": "Predchádzajúca",
+            "next": "Ďalšia",
+            "current": "Strana {{page}} z {{pages}}"
+        },
         "createPage": {
             "title": "Pridať recept",
             "submit": "Uložiť",
@@ -27,6 +56,7 @@
         "editPage": {
             "title": "Upraviť recept",
             "submit": "Uložiť",
+            "delete": "Odstrániť",
             "cancel": "Zrušiť"
         },
         "fields": {
@@ -64,9 +94,10 @@
             "sources": "Zdroje",
             "author": "Pridal",
             "editor": "Upravil",
-            "byAt": "{{username}}, {{dateTime}}",
-            "edit": "Upraviť recept",
-            "delete": "Odstrániť recept"
+            "byAt": "{{username}}, {{dateTime}}"
+        },
+        "card": {
+            "edit": "Upraviť recept"
         },
         "deleteModal": {
             "title": "Odstrániť recept",

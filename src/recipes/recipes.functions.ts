@@ -1,9 +1,16 @@
 // Server functions for Recepty and the Recipe pages. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
 import { recipeActions } from './recipe-actions.server';
+import { recipeSearchSchema } from './recipe-search.schema';
 import { recipeFormSchema, recipeIdSchema, recipeUpdateSchema } from './recipes.schema';
 
-export const listRecipesFn = createServerFn({ method: 'GET' }).handler(() => recipeActions.list());
+/** One page of Recepty, searched, filtered and sorted. */
+export const searchRecipesFn = createServerFn({ method: 'GET' })
+    .validator(recipeSearchSchema)
+    .handler(({ data }) => recipeActions.search(data));
+
+/** The Categories and Tags Recepty can be filtered by. */
+export const recipeFilterOptionsFn = createServerFn({ method: 'GET' }).handler(() => recipeActions.filterOptions());
 
 export const getRecipeFn = createServerFn({ method: 'GET' })
     .validator(recipeIdSchema)
