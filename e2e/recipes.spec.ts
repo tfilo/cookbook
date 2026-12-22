@@ -75,7 +75,8 @@ async function swipe(page: Page, direction: 'left' | 'right') {
  * screen together: the mouse only reaches what is in view.
  */
 async function dragHandle(page: Page, from: string, to: string) {
-    await page.getByTestId(from).scrollIntoViewIfNeeded();
+    // Centred, not just in view: a handle at the very edge of the screen does not start a drag.
+    await page.getByTestId(from).evaluate((element) => element.scrollIntoView({ block: 'center' }));
     const centre = async (testId: string) => {
         const box = await page.getByTestId(testId).boundingBox();
         return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
@@ -122,6 +123,9 @@ async function startMushroomSoup(page: Page) {
 }
 
 test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ browser, page, baseURL }) => {
+    // The longest journey: three Users, a whole Recipe with three uploaded photos, and the lightbox. It runs close to the
+    // default 30 seconds locally and past them on slower CI runners.
+    test.slow();
     // The first User becomes the Admin, who prepares a Category and Tags, and approves a Creator and a Viewer.
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });

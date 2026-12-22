@@ -23,6 +23,8 @@ export const SECTION_NAME_MAX_LENGTH = 100;
 /** The most Ingredients a Section can have, and the longest name of one. */
 export const INGREDIENTS_MAX = 50;
 export const INGREDIENT_NAME_MAX_LENGTH = 100;
+/** The most Related recipes a Recipe can have. */
+export const RELATED_RECIPES_MAX = 10;
 /** The smallest and the largest quantity of an Ingredient, with at most two decimals. */
 const QUANTITY_MIN = 0.01;
 const QUANTITY_MAX = 99_999.99;
@@ -117,7 +119,12 @@ export const recipeFormSchema = z.object({
     pictureIds: z
         .array(z.uuid({ error: translated('validation.picture.invalid') }), { error: required })
         .max(PICTURES_MAX, { error: translated('validation.pictures.tooMany', { max: PICTURES_MAX }) })
-        .transform((ids) => [...new Set(ids)])
+        .transform((ids) => [...new Set(ids)]),
+    /** The Related recipes in the order shown, each one once. That none is the Recipe itself is checked when it is saved. */
+    relatedIds: z
+        .array(z.uuid({ error: translated('validation.relatedRecipe.invalid') }), { error: required })
+        .max(RELATED_RECIPES_MAX, { error: translated('validation.relatedRecipes.tooMany', { max: RELATED_RECIPES_MAX }) })
+        .refine((ids) => new Set(ids).size === ids.length, { error: translated('validation.relatedRecipes.duplicate') })
 });
 
 /** A Unit as the Recipe form knows it: whether its Ingredients need a quantity. */
@@ -149,6 +156,32 @@ export const recipeIdSchema = z.object({ id: z.uuid({ error: translated('validat
 
 /** Names the Recipe to change and gives all its new values, validated like a new Recipe's. */
 export const recipeUpdateSchema = recipeFormSchema.extend(recipeIdSchema.shape);
+
+/** The most Recipes one page of the Related recipes autocomplete asks for, and the last page it may ask for, from 0. */
+export const RELATED_SEARCH_PAGE_SIZE_MAX = 50;
+const RELATED_SEARCH_PAGE_MAX = 10_000;
+
+/**
+ * One page of the Recipes the Related recipes autocomplete offers: `q` is matched against their names, `page` counts
+ * from 0, and `excludeId` names the Recipe being changed, which is never offered.
+ */
+export const relatedRecipeSearchSchema = z.object({
+    q: z
+        .string({ error: required })
+        .trim()
+        .max(RECIPE_NAME_MAX_LENGTH, { error: translated('validation.search.tooLong', { max: RECIPE_NAME_MAX_LENGTH }) }),
+    page: z
+        .int({ error: translated('validation.page.invalid') })
+        .min(0, { error: translated('validation.page.invalid') })
+        .max(RELATED_SEARCH_PAGE_MAX, { error: translated('validation.page.invalid') }),
+    pageSize: z
+        .int({ error: translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX }) })
+        .min(1, { error: translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX }) })
+        .max(RELATED_SEARCH_PAGE_SIZE_MAX, { error: translated('validation.pageSize.invalid', { max: RELATED_SEARCH_PAGE_SIZE_MAX }) }),
+    excludeId: z.uuid({ error: translated('validation.id.invalid') }).optional()
+});
+
+export type RelatedRecipeSearch = z.output<typeof relatedRecipeSearchSchema>;
 
 /** The form's values, before validation. */
 export type RecipeFormValues = z.input<typeof recipeFormSchema>;

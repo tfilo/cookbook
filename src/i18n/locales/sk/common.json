@@ -102,7 +102,9 @@
             "pictureMoved": "Obrázok je teraz na mieste {{position}} z {{count}}.",
             "pictureNotUploaded": "Obrázok {{name}} sa nepodarilo pridať: {{reason}}",
             "tooManyPictures": "Recept môže mať najviac {{max}} obrázkov. Obrázok {{name}} nebol pridaný.",
-            "waitForPictures": "Počkajte, kým sa obrázky nahrajú."
+            "waitForPictures": "Počkajte, kým sa obrázky nahrajú.",
+            "relatedRecipes": "Súvisiace recepty",
+            "relatedRecipesHint": "Zobrazia sa celé v tomto recepte, v poradí, v akom ich vyberiete."
         },
         "detail": {
             "ingredients": "Suroviny",
@@ -141,6 +143,9 @@
             "PICTURE_TOO_MANY_PIXELS": "Obrázok môže mať najviac 64 megapixelov.",
             "PICTURE_UNSUPPORTED": "Toto nie je obrázok vo formáte JPEG, PNG, WebP ani HEIC, alebo je poškodený.",
             "PICTURE_NOT_FOUND": "Niektorý z obrázkov sa medzitým stratil. Odstráňte ho a pridajte znova.",
+            "RELATED_RECIPE_NOT_FOUND": "Niektorý z vybraných súvisiacich receptov medzitým zanikol. Skontrolujte súvisiace recepty.",
+            "RELATED_RECIPE_DUPLICATE": "Každý súvisiaci recept môže byť vybraný iba raz.",
+            "RELATED_RECIPE_SELF": "Recept nemôže súvisieť sám so sebou.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
@@ -375,6 +380,22 @@
         },
         "pictures": {
             "tooMany": "Recept môže mať najviac {{max}} obrázkov."
+        },
+        "search": {
+            "tooLong": "Hľadaný text môže mať najviac {{max}} znakov."
+        },
+        "page": {
+            "invalid": "Neplatná strana."
+        },
+        "pageSize": {
+            "invalid": "Počet na stranu musí byť celé číslo od 1 do {{max}}."
+        },
+        "relatedRecipe": {
+            "invalid": "Neplatný recept."
+        },
+        "relatedRecipes": {
+            "tooMany": "Recept môže mať najviac {{max}} súvisiacich receptov.",
+            "duplicate": "Každý súvisiaci recept môže byť vybraný iba raz."
         }
     },
     "auth": {

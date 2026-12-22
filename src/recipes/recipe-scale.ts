@@ -49,6 +49,18 @@ export function scaleQuantity(quantity: string, { servings, entered }: Scale): s
     return formatHundredths(Math.max(rounded, 1));
 }
 
+/**
+ * How a Related recipe is scaled along with the main Recipe's `scale`: to the same portions when both have Servings,
+ * otherwise by the same multiplier, which is the portions cooked over the main Recipe's Servings, or the multiplier
+ * entered when it has none. Undefined, so its quantities are shown as saved, while the main Recipe's are.
+ */
+export function relatedScale(scale: Scale | undefined, servings: number | null): Scale | undefined {
+    if (scale === undefined || scale.servings === null || servings === null) {
+        return scale;
+    }
+    return { servings, entered: scale.entered };
+}
+
 /** Whether a Recipe has anything to scale: an Ingredient with a quantity in any of its Sections. */
 export function isScalable(sections: SectionDetail[]): boolean {
     return sections.some((section) => section.ingredients.some((ingredient) => ingredient.quantity !== null));

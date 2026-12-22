@@ -25,6 +25,8 @@ export type SeededRecipe = {
     category: string;
     tags?: string[];
     ingredients?: string[];
+    /** How many portions its Ingredients make; none when not given. */
+    servings?: number;
     updatedAt: string;
 };
 
@@ -53,9 +55,16 @@ export async function seedRecipes(author: string, recipes: SeededRecipe[]): Prom
         };
         for (const recipe of recipes) {
             const recipeId = await id(
-                `INSERT INTO "Recipe" (name, description, "categoryId", "authorId", "createdAt", "editorId", "updatedAt")
-                 VALUES ($1, $2, $3, $4, $5, $4, $5) RETURNING id`,
-                [recipe.name, recipe.description ?? null, await named('Category', categories, recipe.category), userId, recipe.updatedAt]
+                `INSERT INTO "Recipe" (name, description, servings, "categoryId", "authorId", "createdAt", "editorId", "updatedAt")
+                 VALUES ($1, $2, $3, $4, $5, $6, $5, $6) RETURNING id`,
+                [
+                    recipe.name,
+                    recipe.description ?? null,
+                    recipe.servings ?? null,
+                    await named('Category', categories, recipe.category),
+                    userId,
+                    recipe.updatedAt
+                ]
             );
             for (const tag of recipe.tags ?? []) {
                 await client.query(`INSERT INTO "_RecipeToTag" ("A", "B") VALUES ($1, $2)`, [recipeId, await named('Tag', tags, tag)]);

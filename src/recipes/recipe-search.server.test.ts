@@ -33,7 +33,16 @@ async function add(
     time = NOW,
     changed?: string
 ): Promise<string> {
-    const input: RecipeInput = { description: null, servings: null, tagIds: [], sources: [], sections: [], pictureIds: [], ...recipe };
+    const input: RecipeInput = {
+        description: null,
+        servings: null,
+        tagIds: [],
+        sources: [],
+        sections: [],
+        pictureIds: [],
+        relatedIds: [],
+        ...recipe
+    };
     const { id } = await recipesService.create(admin, input, time);
     if (changed) {
         await recipesService.update(admin, id, input, changed);

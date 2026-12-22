@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { parsePictureUpload } from './pictures.schema';
 import { recipeActions } from './recipe-actions.server';
 import { recipeSearchSchema } from './recipe-search.schema';
-import { recipeFormSchema, recipeIdSchema, recipeUpdateSchema } from './recipes.schema';
+import { recipeFormSchema, recipeIdSchema, recipeUpdateSchema, relatedRecipeSearchSchema } from './recipes.schema';
 
 /** One page of Recepty, searched, filtered and sorted. */
 export const searchRecipesFn = createServerFn({ method: 'GET' })
@@ -18,6 +18,16 @@ export const getRecipeFn = createServerFn({ method: 'GET' })
     .handler(({ data }) => recipeActions.get(data));
 
 export const recipeFormOptionsFn = createServerFn({ method: 'GET' }).handler(() => recipeActions.formOptions());
+
+/** One page of the Recipes the Related recipes autocomplete offers. */
+export const searchRelatedRecipesFn = createServerFn({ method: 'GET' })
+    .validator(relatedRecipeSearchSchema)
+    .handler(({ data }) => recipeActions.relatedOptions(data));
+
+/** The name of a Recipe picked as a Related recipe, or null once it was deleted. */
+export const relatedRecipeNameFn = createServerFn({ method: 'GET' })
+    .validator(recipeIdSchema)
+    .handler(({ data }) => recipeActions.relatedName(data));
 
 export const createRecipeFn = createServerFn({ method: 'POST' })
     .validator(recipeFormSchema)
