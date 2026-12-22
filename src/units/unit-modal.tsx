@@ -6,9 +6,8 @@ import { FormModal } from '../components/form-modal';
 import { placeRefusal } from '../form-refusal';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { runAction } from '../run-action';
-import type { UnitResult } from './unit-actions.server';
 import { UnitErrorCode, unitErrorKey } from './units.errors';
-import { createUnitFn, updateUnitFn } from './units.functions';
+import { createUnitFn, updateUnitFn, type UnitResult } from './units.functions';
 import { unitFormSchema, type UnitFormInput } from './units.schema';
 import type { Unit } from './units.server';
 
