@@ -4,8 +4,9 @@ import type { SessionUser } from '../auth/auth.types';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
 import { Prisma } from '../generated/prisma/client';
-import type { NamedItem } from '../named-lists/named-list.server';
+import { namedItemSelect, type NamedItem } from '../named-lists/named-list.server';
 import { canAddRecipe, canChangeRecipe, canDeleteRecipe } from '../permissions/permissions';
+import { refusePrisma } from '../prisma-refusal.server';
 import { deletePictureFiles } from './picture-files.server';
 import { attachPictures, pictureIdsOf } from './pictures.server';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
@@ -77,7 +78,6 @@ export type RecipeFilterOptions = { categories: NamedItem[]; tags: NamedItem[] }
 export type RecipeFormOptions = RecipeFilterOptions & { units: RecipeUnit[] };
 
 const nameOrder = { name: 'asc' } as const;
-const namedItemSelect = { id: true, name: true } as const;
 
 const positionOrder = { position: 'asc' } as const;
 
@@ -129,6 +129,11 @@ const detailSelect = {
     related: { select: { related: { select: contentSelect } }, orderBy: positionOrder }
 } as const;
 
+/** An Ingredient's quantity as text, exact, with a decimal dot, such as "0.5"; `none` when it has none. */
+function quantityText<T>(quantity: Prisma.Decimal | null, none: T): string | T {
+    return quantity === null ? none : quantity.toString();
+}
+
 /** A Recipe's content as the database gives it, in the shape the Recipe page shows. */
 function toContent({
     sections,
@@ -146,7 +151,7 @@ function toContent({
             ...section,
             ingredients: section.ingredients.map(({ name, quantity, unit }) => ({
                 name,
-                quantity: quantity === null ? null : quantity.toString(),
+                quantity: quantityText(quantity, null),
                 unit: unit.abbreviation
             }))
         })),
@@ -196,29 +201,24 @@ const RELATED_FOREIGN_KEY = 'RecipeRelation_relatedId_fkey';
  * deleted meanwhile (CATEGORY_NOT_FOUND), the Unit's refusing a Unit deleted after assertIngredientUnits read it
  * (UNIT_NOT_FOUND), the Related recipe's refusing a Recipe deleted meanwhile (RELATED_RECIPE_NOT_FOUND), and connecting
  * a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key that refuses is the
- * Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session (FORBIDDEN).
+ * Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session (UNAUTHENTICATED).
  */
 async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
-    try {
-        return await write();
-    } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError) {
-            if (error.code === 'P2003') {
-                const meta = JSON.stringify(error.meta ?? {});
-                if (meta.includes(CATEGORY_FOREIGN_KEY)) {
-                    throw new RecipeError(RecipeErrorCode.CATEGORY_NOT_FOUND);
+    return write().catch((error: unknown) =>
+        refusePrisma(error, {
+            P2003: ({ meta }) => {
+                const key = JSON.stringify(meta ?? {});
+                if (key.includes(CATEGORY_FOREIGN_KEY)) {
+                    return new RecipeError(RecipeErrorCode.CATEGORY_NOT_FOUND);
                 }
-                if (meta.includes(RELATED_FOREIGN_KEY)) {
-                    throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_NOT_FOUND);
+                if (key.includes(RELATED_FOREIGN_KEY)) {
+                    return new RecipeError(RecipeErrorCode.RELATED_RECIPE_NOT_FOUND);
                 }
-                throw new RecipeError(meta.includes(UNIT_FOREIGN_KEY) ? RecipeErrorCode.UNIT_NOT_FOUND : RecipeErrorCode.FORBIDDEN);
-            }
-            if (error.code === 'P2025') {
-                throw new RecipeError(RecipeErrorCode.TAG_NOT_FOUND);
-            }
-        }
-        throw error;
-    }
+                return new RecipeError(key.includes(UNIT_FOREIGN_KEY) ? RecipeErrorCode.UNIT_NOT_FOUND : RecipeErrorCode.UNAUTHENTICATED);
+            },
+            P2025: () => new RecipeError(RecipeErrorCode.TAG_NOT_FOUND)
+        })
+    );
 }
 
 /**
@@ -266,6 +266,11 @@ function assertRelated(relatedIds: RecipeInput['relatedIds'], id?: string) {
     if (id !== undefined && relatedIds.includes(id)) {
         throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_SELF);
     }
+}
+
+/** The Sources to create with a Recipe, keeping the order given. */
+function createSources(sources: RecipeInput['sources']) {
+    return { create: sources.map((text, position) => ({ text, position })) };
 }
 
 /** The references to create from a Recipe to its Related recipes, keeping the order given. */
@@ -425,7 +430,7 @@ export const recipesService = {
                     data: {
                         ...fields,
                         tags: { connect: tagIds.map((id) => ({ id })) },
-                        sources: { create: sources.map((text, position) => ({ text, position })) },
+                        sources: createSources(sources),
                         sections: createSections(sections),
                         related: createRelated(relatedIds),
                         authorId: actor.id,
@@ -469,7 +474,7 @@ export const recipesService = {
                 ingredients: section.ingredients.map(({ name, unitId, quantity }) => ({
                     name,
                     unitId,
-                    quantity: quantity === null ? '' : quantity.toString()
+                    quantity: quantityText(quantity, '')
                 }))
             }))
         };
@@ -503,7 +508,7 @@ export const recipesService = {
                     data: {
                         ...fields,
                         tags: { set: tagIds.map((tagId) => ({ id: tagId })) },
-                        sources: { create: sources.map((text, position) => ({ text, position })) },
+                        sources: createSources(sources),
                         sections: createSections(sections),
                         related: createRelated(relatedIds),
                         editorId: actor.id,

@@ -23,12 +23,14 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 /** The status of a refused upload; any other refusal is 422. */
 const REFUSAL_STATUS: Partial<Record<RecipeErrorCode, number>> = {
+    [RecipeErrorCode.UNAUTHENTICATED]: 401,
     [RecipeErrorCode.FORBIDDEN]: 403,
     [RecipeErrorCode.PICTURE_TOO_LARGE]: 413
 };
 
-/** A refusal the Recipe form translates: its code, with the status REFUSAL_STATUS gives it unless `status` is given. */
-function refuse(error: RecipeErrorCode, status = REFUSAL_STATUS[error] ?? 422): Response {
+/** A refusal the Recipe form translates: its code, with the status REFUSAL_STATUS gives it. */
+function refuse(error: RecipeErrorCode): Response {
+    const status = REFUSAL_STATUS[error] ?? 422;
     return Response.json({ ok: false, error }, { status, headers: NO_STORE });
 }
 
@@ -81,7 +83,7 @@ async function pictureOf(body: Uint8Array<ArrayBuffer>, contentType: string | nu
 export async function receivePictureUpload(request: Request, deps: PictureUploadDeps): Promise<Response> {
     const user = await deps.readUser();
     if (!user) {
-        return refuse(RecipeErrorCode.FORBIDDEN, 401);
+        return refuse(RecipeErrorCode.UNAUTHENTICATED);
     }
     if (!canAddRecipe(user)) {
         return refuse(RecipeErrorCode.FORBIDDEN);

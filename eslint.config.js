@@ -74,7 +74,7 @@ export default defineConfig([
                             group: ['**/token.server'],
                             importNames: ['generateToken'],
                             message:
-                                'For a token in an emailed link, use createLinkToken and assertLinkTokenUsable from src/auth/link-token.server.ts.'
+                                'For a token in an emailed link, use createLinkToken and findUsableToken from src/auth/link-token.server.ts.'
                         }
                     ]
                 }

@@ -1,9 +1,11 @@
 // The services behind Jednotky: the named list of Unit groups, and the Units in them.
 import type { SessionUser } from '../auth/auth.types';
 import { db } from '../db.server';
-import { Prisma } from '../generated/prisma/client';
+import type { Prisma } from '../generated/prisma/client';
+import { manageGuards } from '../manage-guards';
 import { namedListService } from '../named-lists/named-list.server';
 import { canManageUnits } from '../permissions/permissions';
+import { refusePrisma } from '../prisma-refusal.server';
 import { UnitError, UnitErrorCode } from './units.errors';
 import type { UnitFormInput, UpdateUnitInput } from './units.schema';
 
@@ -33,38 +35,17 @@ function toUnit({ unitGroup, ...unit }: Prisma.UnitGetPayload<{ select: typeof u
     return { ...unit, unitGroupId: unitGroup.id, unitGroupName: unitGroup.name };
 }
 
-function assertCanManage(actor: SessionUser) {
-    if (!canManageUnits(actor)) {
-        throw new UnitError(UnitErrorCode.FORBIDDEN);
-    }
-}
-
-/** Refuses with NOT_FOUND when a write touched no row: the Unit was deleted meanwhile. */
-function assertFound({ count }: { count: number }) {
-    if (count === 0) {
-        throw new UnitError(UnitErrorCode.NOT_FOUND);
-    }
-}
+/** Refuses a User who may not manage Units (FORBIDDEN), and a write to a Unit deleted meanwhile (NOT_FOUND). */
+const { assertCanManage, assertFound } = manageGuards(canManageUnits, (code) => new UnitError(UnitErrorCode[code]));
 
 /**
- * Turns the database's refusals of a write into the Unit's: the unique index refusing a name another Unit has
- * (NAME_TAKEN), and the foreign key refusing a Unit group deleted meanwhile (UNIT_GROUP_NOT_FOUND).
+ * The database's refusals of a write, as the Unit's: the unique index refusing a name another Unit has (NAME_TAKEN),
+ * and the foreign key refusing a Unit group deleted meanwhile (UNIT_GROUP_NOT_FOUND).
  */
-async function refuseInvalidWrite<T>(write: () => Promise<T>): Promise<T> {
-    try {
-        return await write();
-    } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError) {
-            if (error.code === 'P2002') {
-                throw new UnitError(UnitErrorCode.NAME_TAKEN);
-            }
-            if (error.code === 'P2003') {
-                throw new UnitError(UnitErrorCode.UNIT_GROUP_NOT_FOUND);
-            }
-        }
-        throw error;
-    }
-}
+const invalidWrite = {
+    P2002: () => new UnitError(UnitErrorCode.NAME_TAKEN),
+    P2003: () => new UnitError(UnitErrorCode.UNIT_GROUP_NOT_FOUND)
+};
 
 /** An Admin lists, adds, changes and deletes Units. */
 export const unitsService = {
@@ -78,7 +59,9 @@ export const unitsService = {
     /** Adds a Unit to a Unit group. Its name must differ from every other Unit's, whatever the letter case. */
     async create(actor: SessionUser, input: UnitFormInput): Promise<Unit> {
         assertCanManage(actor);
-        return toUnit(await refuseInvalidWrite(() => db.unit.create({ data: input, select: unitSelect })));
+        return toUnit(
+            await db.unit.create({ data: input, select: unitSelect }).catch((error: unknown) => refusePrisma(error, invalidWrite))
+        );
     },
 
     /**
@@ -87,20 +70,16 @@ export const unitsService = {
      */
     async update(actor: SessionUser, { id, ...values }: UpdateUnitInput): Promise<void> {
         assertCanManage(actor);
-        assertFound(await refuseInvalidWrite(() => db.unit.updateMany({ where: { id }, data: values })));
+        assertFound(await db.unit.updateMany({ where: { id }, data: values }).catch((error: unknown) => refusePrisma(error, invalidWrite)));
     },
 
     /** Deletes a Unit. Refused when an Ingredient uses it (IN_USE), and when it was deleted meanwhile. */
     async remove(actor: SessionUser, id: string): Promise<void> {
         assertCanManage(actor);
-        try {
-            assertFound(await db.unit.deleteMany({ where: { id } }));
-        } catch (error) {
-            // The foreign key from Ingredient refuses (Restrict).
-            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-                throw new UnitError(UnitErrorCode.IN_USE);
-            }
-            throw error;
-        }
+        // The foreign key from Ingredient refuses (Restrict).
+        const deleted = await db.unit
+            .deleteMany({ where: { id } })
+            .catch((error: unknown) => refusePrisma(error, { P2003: () => new UnitError(UnitErrorCode.IN_USE) }));
+        assertFound(deleted);
     }
 };

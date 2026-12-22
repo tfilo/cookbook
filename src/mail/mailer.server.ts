@@ -2,7 +2,7 @@ import Handlebars from 'handlebars';
 import nodemailer from 'nodemailer';
 import { getEnv, type Env } from '../config/env.server';
 import { i18n } from '../i18n';
-import type { Email, EmailTemplates, Mailer } from './mailer.types';
+import type { Email, EmailTemplates, MailDeps, Mailer } from './mailer.types';
 import skUserApproved from './templates/sk/user-approved.hbs?raw';
 import skUserPending from './templates/sk/user-pending.hbs?raw';
 import skUserRejected from './templates/sk/user-rejected.hbs?raw';
@@ -94,4 +94,9 @@ let mailer: Mailer | undefined;
 export function getMailer(): Mailer {
     mailer ??= createSmtpMailer(getEnv().smtp);
     return mailer;
+}
+
+/** What the running app's services that email links need: its mailer and its public base URL. */
+export function getMailDeps(): MailDeps {
+    return { mailer: getMailer(), appUrl: getEnv().appUrl };
 }

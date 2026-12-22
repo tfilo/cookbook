@@ -4,6 +4,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Notice } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { InvalidLinkPage } from '../components/invalid-link-page';
 import { MessagePage } from '../components/message-page';
 import { showToast } from '../components/toast';
 import { profileErrorKey } from '../profile/profile-error-key';
@@ -48,18 +49,12 @@ function VerifyEmailPage() {
 
     if (!tokenCheck.ok) {
         return (
-            <MessagePage
+            <InvalidLinkPage
                 data-testid='verify-email'
                 title={t('profile.verifyEmail.title')}
+                message={t(profileErrorKey(tokenCheck.error))}
                 action={<ContinueButton />}
-            >
-                <Notice
-                    variant='danger'
-                    data-testid='verify-email-error'
-                >
-                    {t(profileErrorKey(tokenCheck.error))}
-                </Notice>
-            </MessagePage>
+            />
         );
     }
 

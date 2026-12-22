@@ -1,13 +1,15 @@
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, createColumns, Flex, Modal, Notice, Table } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Notice, Table } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from '../components/delete-button';
+import { DeleteModal } from '../components/delete-modal';
+import { useDeleteConfirmation } from '../components/use-delete-confirmation';
 import { MobileRow } from '../components/mobile-row';
 import { showOutcome } from '../components/toast';
 import type { NamedItem } from '../named-lists/named-list.server';
-import { runAction, type ActionOutcome } from '../run-action';
+import type { ActionOutcome } from '../run-action';
 import { UnitModal, type UnitEditing } from './unit-modal';
 import { unitErrorKey, type UnitErrorCode } from './units.errors';
 import { deleteUnitFn } from './units.functions';
@@ -27,25 +29,13 @@ export function UnitList({ units, unitGroups }: Readonly<{ units: ActionOutcome<
     const { t } = useTranslation();
     const router = useRouter();
     const [editing, setEditing] = useState<UnitEditing | null>(null);
-    const [deleting, setDeleting] = useState<Unit | null>(null);
-    const [busy, setBusy] = useState(false);
-
-    /** Deletes a Unit, then reloads the page in every case: a refusal usually means another Admin acted first. */
-    const remove = async (unit: Unit) => {
-        setBusy(true);
-        try {
-            const outcome = await runAction(() => deleteUnitFn({ data: { id: unit.id } }));
-            showOutcome(
-                'units',
-                outcome.ok
-                    ? { kind: 'success', message: t('units.deleted', { name: unit.name }) }
-                    : { kind: 'error', message: t(unitErrorKey(outcome.error)) }
-            );
-            await router.invalidate();
-        } finally {
-            setBusy(false);
-        }
-    };
+    const confirmation = useDeleteConfirmation({
+        page: 'units',
+        remove: (unit: Unit) => deleteUnitFn({ data: { id: unit.id } }),
+        deletedMessage: (unit) => t('units.deleted', { name: unit.name }),
+        errorMessage: (error: UnitErrorCode | 'UNEXPECTED') => t(unitErrorKey(error))
+    });
+    const { busy } = confirmation;
 
     const requiresQuantity = (unit: Unit) => t(`units.requiresQuantity.${unit.requiresQuantity ? 'yes' : 'no'}`);
 
@@ -54,7 +44,7 @@ export function UnitList({ units, unitGroups }: Readonly<{ units: ActionOutcome<
             data-testid={deleteTestId(unit, layout)}
             label={t('units.delete')}
             disabled={busy}
-            onClick={() => setDeleting(unit)}
+            onClick={() => confirmation.askToDelete(unit)}
         />
     );
 
@@ -105,7 +95,7 @@ export function UnitList({ units, unitGroups }: Readonly<{ units: ActionOutcome<
                     data={units.value}
                     onRowClick={(unit) => {
                         if (!busy) {
-                            setEditing({ kind: 'update', unit });
+                            setEditing({ kind: 'change', item: unit });
                         }
                     }}
                     renderMobileRow={(unit) => (
@@ -136,20 +126,12 @@ export function UnitList({ units, unitGroups }: Readonly<{ units: ActionOutcome<
                     }}
                 />
             )}
-            <Modal
+            <DeleteModal
                 data-testid='units-delete-modal'
-                openModal={deleting !== null}
-                variant='danger'
+                confirmation={confirmation}
                 title={t('units.deleteModal.title')}
-                body={t('units.deleteModal.body', { name: deleting?.name ?? '' })}
+                body={(unit) => t('units.deleteModal.body', { name: unit.name })}
                 confirmLabel={t('units.deleteModal.confirm')}
-                onClose={async (confirm) => {
-                    const unit = deleting;
-                    setDeleting(null);
-                    if (confirm && unit) {
-                        await remove(unit);
-                    }
-                }}
             />
         </>
     );

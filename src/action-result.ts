@@ -1,3 +1,6 @@
+import type { SessionUser } from './auth/auth.types';
+import { readSession } from './auth/session-cookie.server';
+
 /**
  * The outcome of a server function a page calls: its value, or the domain error code saying why it was refused. A
  * refusal may carry `details` the page needs for its message, such as how many Recipes use what it refuses to delete.
@@ -23,4 +26,28 @@ export async function toResult<T, R extends { code: string }, D = never>(
         }
         throw error;
     }
+}
+
+/**
+ * Runs `act` for the logged-in User inside a server function, like `toResult`. A request without a session is refused
+ * with the error `makeRefusal` makes, the module's UNAUTHENTICATED. `act` is also given the session cookie's token, for
+ * a change that keeps this session and ends the others.
+ */
+export function runForActor<T, R extends { code: string }, D = never>(
+    isRefusal: (error: unknown) => error is R,
+    makeRefusal: () => R,
+    act: (actor: SessionUser, sessionToken: string) => Promise<T>,
+    detailsOf?: (refusal: R) => D | undefined
+): Promise<ActionResult<T, R['code'], D>> {
+    return toResult(
+        isRefusal,
+        async () => {
+            const session = await readSession();
+            if (!session) {
+                throw makeRefusal();
+            }
+            return act(session.user, session.token);
+        },
+        detailsOf
+    );
 }

@@ -1,6 +1,7 @@
 import { useAppForm } from '@tfilo/tope-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { modeOf, type Editing } from '../components/edit-mode';
 import { FormModal } from '../components/form-modal';
 import { placeRefusal } from '../form-refusal';
 import { runAction } from '../run-action';
@@ -16,7 +17,7 @@ const fieldOfError = {
 } as const;
 
 /** What the modal does: add an item, or rename the one given. */
-export type NamedItemEditing = { kind: 'create' } | { kind: 'rename'; item: NamedItem };
+export type NamedItemEditing = Editing<NamedItem>;
 
 /** How the modal saves the name: the list's server functions. */
 export type NamedItemSaving = {
@@ -25,24 +26,14 @@ export type NamedItemSaving = {
 };
 
 /** Everything that differs between adding and renaming, decided once. */
-function modeOf(editing: NamedItemEditing, saving: NamedItemSaving) {
-    switch (editing.kind) {
-        case 'create':
-            return {
-                modal: 'createModal',
-                savedKey: 'created',
-                initialName: '',
-                save: (name: string) => saving.create(name)
-            } as const;
-        case 'rename':
-            return {
-                modal: 'renameModal',
-                savedKey: 'renamed',
-                initialName: editing.item.name,
-                save: (name: string) => saving.rename(editing.item.id, name)
-            } as const;
-    }
-}
+const namedItemModeOf = (editing: NamedItemEditing, saving: NamedItemSaving) =>
+    modeOf(editing, {
+        change: { modal: 'renameModal', savedKey: 'renamed' } as const,
+        emptyValues: { name: '' },
+        valuesOf: (item: NamedItem) => ({ name: item.name }),
+        create: (name: string) => saving.create(name),
+        update: (item: NamedItem, name: string) => saving.rename(item.id, name)
+    });
 
 /**
  * The Admin adds an item to the named list `list`, or renames one. Rendered only while open, so the name starts empty
@@ -63,10 +54,10 @@ export function NamedItemModal({
 }>) {
     const { t } = useTranslation();
     const toastContainerId = useId();
-    const { modal, savedKey, initialName, save } = modeOf(editing, saving);
+    const { modal, savedKey, initialValues, save } = namedItemModeOf(editing, saving);
 
     const form = useAppForm({
-        defaultValues: { name: initialName },
+        defaultValues: initialValues,
         validators: {
             onChange: nameFormSchema
         },

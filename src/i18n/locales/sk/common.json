@@ -133,6 +133,7 @@
             "confirm": "Odstrániť"
         },
         "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Recept neexistuje. Možno ho medzitým niekto odstránil.",
             "CATEGORY_NOT_FOUND": "Vybraná kategória medzitým zanikla. Vyberte inú.",
@@ -179,6 +180,7 @@
             "confirm": "Odstrániť"
         },
         "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Značka už neexistuje.",
             "NAME_TAKEN": "Značka s týmto názvom už existuje.",
@@ -212,6 +214,7 @@
             "confirm": "Odstrániť"
         },
         "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Kategória jednotiek už neexistuje.",
             "NAME_TAKEN": "Kategória jednotiek s týmto názvom už existuje.",
@@ -255,6 +258,7 @@
             "confirm": "Odstrániť"
         },
         "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Jednotka už neexistuje.",
             "NAME_TAKEN": "Jednotka s týmto názvom už existuje.",
@@ -290,6 +294,7 @@
             "confirm": "Odstrániť"
         },
         "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "NOT_FOUND": "Kategória už neexistuje.",
             "NAME_TAKEN": "Kategória s týmto názvom už existuje.",
@@ -520,6 +525,7 @@
         },
         "empty": "Zatiaľ tu nie sú žiadni používatelia.",
         "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
             "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
             "USER_NOT_FOUND": "Používateľ už neexistuje.",
             "INVALID_USER_STATE": "Stav používateľa sa medzitým zmenil, táto akcia preň už nie je možná.",

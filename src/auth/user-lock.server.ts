@@ -1,11 +1,20 @@
-import type { Prisma, UserState } from '../generated/prisma/client';
+import type { Prisma, Role, UserState } from '../generated/prisma/client';
 
-/** What a caller checks about a User once their row is locked. */
-export type LockedUserRow = { username: string; email: string; passwordHash: string; state: UserState };
+/** What a caller checks about a User once their row is locked. `hasPassword` is false until the User set their own. */
+export type LockedUserRow = {
+    username: string;
+    email: string;
+    passwordHash: string;
+    role: Role;
+    state: UserState;
+    hasPassword: boolean;
+};
 
 /**
  * Locks a User's row for the rest of the transaction and returns the User as they are now, or null when they are gone.
  * Refuses nothing itself: each caller makes its own checks under the lock and throws its own errors.
+ *
+ * An Admin acting on a User locks it too, so two Admins cannot act on the same User at once.
  *
  * Everything that changes a User's password or email takes its locks in this one order, so calls that overlap wait for
  * each other instead of deadlocking:
@@ -17,7 +26,8 @@ export type LockedUserRow = { username: string; email: string; passwordHash: str
  */
 export async function lockUserRow(tx: Prisma.TransactionClient, userId: string): Promise<LockedUserRow | null> {
     const [user] = await tx.$queryRaw<LockedUserRow[]>`
-        SELECT username::text AS username, email::text AS email, "passwordHash", state::text AS state
+        SELECT username::text AS username, email::text AS email, "passwordHash", role::text AS role, state::text AS state,
+            "passwordSetAt" IS NOT NULL AS "hasPassword"
         FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
     return user ?? null;
 }

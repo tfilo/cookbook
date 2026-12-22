@@ -27,3 +27,6 @@ export type Email = {
 export interface Mailer {
     send(email: Email): Promise<void>;
 }
+
+/** What a service that emails links needs: the mailer, and the public base URL for the links, without a trailing slash. */
+export type MailDeps = { mailer: Mailer; appUrl: string };

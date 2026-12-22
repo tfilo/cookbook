@@ -211,7 +211,9 @@ describe('create and get', () => {
         const { admin, soups } = await setUp();
         const gone = { ...admin, id: MISSING_ID };
 
-        await expect(recipesService.create(gone, minimal(soups.id), NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
+        await expect(recipesService.create(gone, minimal(soups.id), NOW)).rejects.toMatchObject({
+            code: RecipeErrorCode.UNAUTHENTICATED
+        });
         expect(await listed()).toEqual([]);
     });
 
@@ -592,7 +594,7 @@ describe('saving a Recipe', () => {
 
         await expect(recipesService.update({ ...admin, id: MISSING_ID }, id, minimal(soups.id, 'Kapustnica'), LATER)).rejects.toMatchObject(
             {
-                code: RecipeErrorCode.FORBIDDEN
+                code: RecipeErrorCode.UNAUTHENTICATED
             }
         );
         expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš' });

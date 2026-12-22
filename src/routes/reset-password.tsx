@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -10,16 +10,13 @@ import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { showToast } from '../components/toast';
-import { MessagePage } from '../components/message-page';
+import { InvalidLinkPage } from '../components/invalid-link-page';
+import { redirectIfLoggedIn } from '../auth/redirect-if-logged-in';
 
 // Opened from the emailed reset link: the User chooses a new password.
 export const Route = createFileRoute('/reset-password')({
     validateSearch: z.object({ token: z.string().catch('') }),
-    beforeLoad: ({ context }) => {
-        if (context.user) {
-            throw redirect({ to: '/' });
-        }
-    },
+    beforeLoad: redirectIfLoggedIn,
     loaderDeps: ({ search }) => ({ token: search.token }),
     // Checks the link without using it up; it is used only when the new password is saved.
     loader: ({ deps }) =>
@@ -55,9 +52,10 @@ function ResetPasswordPage() {
 
     if (!tokenCheck.ok) {
         return (
-            <MessagePage
+            <InvalidLinkPage
                 data-testid='reset-password'
                 title={t('auth.resetPassword.title')}
+                message={t(authErrorKey(tokenCheck.error))}
                 action={
                     <Button
                         as={Link}
@@ -67,14 +65,7 @@ function ResetPasswordPage() {
                         {t('auth.resetPassword.requestNew')}
                     </Button>
                 }
-            >
-                <Notice
-                    variant='danger'
-                    data-testid='reset-password-error'
-                >
-                    {t(authErrorKey(tokenCheck.error))}
-                </Notice>
-            </MessagePage>
+            />
         );
     }
 

@@ -3,6 +3,8 @@ import { errorKeyFor } from '../error-key';
 
 /** Why an operation on a Unit was refused. Each code has a Slovak message under `units.errors` in the translations. */
 export const UnitErrorCode = {
+    /** The request has no session of an Active User. */
+    UNAUTHENTICATED: 'UNAUTHENTICATED',
     /** The acting User may not manage Units. */
     FORBIDDEN: 'FORBIDDEN',
     /** The Unit was deleted meanwhile, for example by another Admin. */

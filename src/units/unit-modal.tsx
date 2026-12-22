@@ -1,6 +1,7 @@
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { modeOf, type Editing } from '../components/edit-mode';
 import { FormModal } from '../components/form-modal';
 import { placeRefusal } from '../form-refusal';
 import type { NamedItem } from '../named-lists/named-list.server';
@@ -18,37 +19,25 @@ const fieldOfError = {
 } as const;
 
 /** What the modal does: add a Unit, or change the one given. */
-export type UnitEditing = { kind: 'create' } | { kind: 'update'; unit: Unit };
+export type UnitEditing = Editing<Unit>;
 
 /** The form's values: the Unit group is '' until one is chosen. */
 type UnitFormValues = { name: string; abbreviation: string; unitGroupId: string; requiresQuantity: boolean };
 
 /** Everything that differs between adding and changing, decided once. */
-function modeOf(editing: UnitEditing): {
-    modal: 'createModal' | 'updateModal';
-    savedKey: 'created' | 'updated';
-    initialValues: UnitFormValues;
-    save: (values: UnitFormInput) => Promise<UnitResult<unknown>>;
-} {
-    switch (editing.kind) {
-        case 'create':
-            return {
-                modal: 'createModal',
-                savedKey: 'created',
-                initialValues: { name: '', abbreviation: '', unitGroupId: '', requiresQuantity: true },
-                save: (values: UnitFormInput) => createUnitFn({ data: values })
-            };
-        case 'update': {
-            const { id, name, abbreviation, unitGroupId, requiresQuantity } = editing.unit;
-            return {
-                modal: 'updateModal',
-                savedKey: 'updated',
-                initialValues: { name, abbreviation, unitGroupId, requiresQuantity },
-                save: (values: UnitFormInput) => updateUnitFn({ data: { id, ...values } })
-            };
-        }
-    }
-}
+const unitModeOf = (editing: UnitEditing) =>
+    modeOf(editing, {
+        change: { modal: 'updateModal', savedKey: 'updated' } as const,
+        emptyValues: { name: '', abbreviation: '', unitGroupId: '', requiresQuantity: true } satisfies UnitFormValues,
+        valuesOf: ({ name, abbreviation, unitGroupId, requiresQuantity }: Unit): UnitFormValues => ({
+            name,
+            abbreviation,
+            unitGroupId,
+            requiresQuantity
+        }),
+        create: (values: UnitFormInput): Promise<UnitResult<unknown>> => createUnitFn({ data: values }),
+        update: ({ id }: Unit, values: UnitFormInput): Promise<UnitResult<unknown>> => updateUnitFn({ data: { id, ...values } })
+    });
 
 /**
  * The Admin adds a Unit to one of `unitGroups`, or changes one, possibly moving it to another Unit group. Rendered
@@ -67,7 +56,7 @@ export function UnitModal({
 }>) {
     const { t } = useTranslation();
     const toastContainerId = useId();
-    const { modal, savedKey, initialValues, save } = modeOf(editing);
+    const { modal, savedKey, initialValues, save } = unitModeOf(editing);
 
     const form = useAppForm({
         defaultValues: initialValues,

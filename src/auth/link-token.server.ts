@@ -16,23 +16,29 @@ export function createLinkToken(appUrl: string, path: string): { tokenHash: stri
 /** Why a link is refused. */
 export type LinkTokenRefusal = 'invalid' | 'used' | 'expired';
 
+/** The error each kind of link is refused with for each reason, so it can tell the User what to do next. */
+export type LinkTokenRefusals = Record<LinkTokenRefusal, () => Error>;
+
 /**
- * Returns the stored link token if there is one, unused and not yet expired; otherwise throws the error `refuse` makes
- * for the reason, so each kind of link can tell the User what to do next.
+ * The stored link token of an emailed link's `token`, if `find` finds it by its hash, unused and not yet expired;
+ * otherwise throws the error `refusals` gives for the reason. `find` returns null for a token of another kind, such
+ * as an email change token opened as a Registration link.
  */
-export function assertLinkTokenUsable<T extends { usedAt: Date | null; expiresAt: Date }>(
-    stored: T | null,
+export async function findUsableToken<T extends { usedAt: Date | null; expiresAt: Date }>(
+    find: (tokenHash: string) => Promise<T | null>,
+    token: string,
     now: string,
-    refuse: (reason: LinkTokenRefusal) => Error
-): T {
+    refusals: LinkTokenRefusals
+): Promise<T> {
+    const stored = await find(hashToken(token));
     if (!stored) {
-        throw refuse('invalid');
+        throw refusals.invalid();
     }
     if (stored.usedAt) {
-        throw refuse('used');
+        throw refusals.used();
     }
     if (isReached(stored.expiresAt, now)) {
-        throw refuse('expired');
+        throw refusals.expired();
     }
     return stored;
 }

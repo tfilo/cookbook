@@ -2,11 +2,10 @@
 // schema, calls the services that manage Users with the current wall-clock time, and turns a refused operation into an error code
 // that the page translates. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
-import { toResult, type ActionResult } from '../action-result';
-import { requireSessionUser } from '../auth/session-cookie.server';
-import { getEnv } from '../config/env.server';
+import { runForActor, type ActionResult } from '../action-result';
+import type { SessionUser } from '../auth/auth.types';
 import { wallClockNow } from '../wall-clock';
-import { getMailer } from '../mail/mailer.server';
+import { getMailDeps } from '../mail/mailer.server';
 import { UsersError, UsersErrorCode, isUsersError } from './users.errors';
 import { createUserSchema, deleteUserSchema, userIdSchema, userRoleSchema } from './users.schema';
 import {
@@ -19,62 +18,42 @@ import {
     listUsers,
     rejectUser,
     type NotifiedOutcome,
-    type UsersDeps,
     type UserListItem
 } from './users.server';
 
 /** The outcome of an action on Users: its value, or why it was refused. */
 export type UsersResult<T> = ActionResult<T, UsersErrorCode>;
 
-function usersDeps(): UsersDeps {
-    return { mailer: getMailer(), appUrl: getEnv().appUrl };
-}
+/** Runs `act` for the logged-in User. Without a session the request is refused. */
+const run = <T>(act: (actor: SessionUser) => Promise<T>): Promise<UsersResult<T>> =>
+    runForActor(isUsersError, () => new UsersError(UsersErrorCode.UNAUTHENTICATED), act);
 
-/** The logged-in User acting on other Users. Without a session the request is refused like any non-Admin's. */
-const requireActor = () => requireSessionUser(() => new UsersError(UsersErrorCode.FORBIDDEN));
-
-export const listUsersFn = createServerFn({ method: 'GET' }).handler((): Promise<UsersResult<UserListItem[]>> =>
-    toResult(isUsersError, async () => listUsers(await requireActor()))
-);
+export const listUsersFn = createServerFn({ method: 'GET' }).handler(() => run((actor): Promise<UserListItem[]> => listUsers(actor)));
 
 export const approveUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<NotifiedOutcome>> =>
-        toResult(isUsersError, async () => approveUser(usersDeps(), await requireActor(), data.userId, wallClockNow()))
-    );
+    .handler(({ data }) => run((actor): Promise<NotifiedOutcome> => approveUser(getMailDeps(), actor, data.userId, wallClockNow())));
 
 export const rejectUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<NotifiedOutcome>> =>
-        toResult(isUsersError, async () => rejectUser(usersDeps(), await requireActor(), data.userId))
-    );
+    .handler(({ data }) => run((actor): Promise<NotifiedOutcome> => rejectUser(getMailDeps(), actor, data.userId)));
 
 export const createUserFn = createServerFn({ method: 'POST' })
     .validator(createUserSchema)
-    .handler(({ data }): Promise<UsersResult<NotifiedOutcome>> =>
-        toResult(isUsersError, async () => createUser(usersDeps(), await requireActor(), data, wallClockNow()))
-    );
+    .handler(({ data }) => run((actor): Promise<NotifiedOutcome> => createUser(getMailDeps(), actor, data, wallClockNow())));
 
 export const disableUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<void>> =>
-        toResult(isUsersError, async () => disableUser(await requireActor(), data.userId, wallClockNow()))
-    );
+    .handler(({ data }) => run((actor) => disableUser(actor, data.userId, wallClockNow())));
 
 export const enableUserFn = createServerFn({ method: 'POST' })
     .validator(userIdSchema)
-    .handler(({ data }): Promise<UsersResult<void>> =>
-        toResult(isUsersError, async () => enableUser(await requireActor(), data.userId, wallClockNow()))
-    );
+    .handler(({ data }) => run((actor) => enableUser(actor, data.userId, wallClockNow())));
 
 export const changeUserRoleFn = createServerFn({ method: 'POST' })
     .validator(userRoleSchema)
-    .handler(({ data }): Promise<UsersResult<void>> =>
-        toResult(isUsersError, async () => changeUserRole(await requireActor(), data.userId, data.role, wallClockNow()))
-    );
+    .handler(({ data }) => run((actor) => changeUserRole(actor, data.userId, data.role, wallClockNow())));
 
 export const deleteUserFn = createServerFn({ method: 'POST' })
     .validator(deleteUserSchema)
-    .handler(({ data }): Promise<UsersResult<void>> =>
-        toResult(isUsersError, async () => deleteUser(await requireActor(), data.userId, data.username))
-    );
+    .handler(({ data }) => run((actor) => deleteUser(actor, data.userId, data.username)));

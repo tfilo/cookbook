@@ -72,7 +72,7 @@ describe('receivePictureUpload', () => {
         const response = await receivePictureUpload(request, uploadBy(null));
 
         expect(response.status).toBe(401);
-        expect(await response.json()).toEqual({ ok: false, error: 'FORBIDDEN' });
+        expect(await response.json()).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
         expect(request.bodyUsed).toBe(false);
     });
 

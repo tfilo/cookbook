@@ -2,6 +2,8 @@ import { DomainError } from '../domain-error';
 
 /** Why an operation on Users was refused. Each code has a Slovak message under `users.errors` in the translations. */
 export const UsersErrorCode = {
+    /** The request has no session of an Active User. */
+    UNAUTHENTICATED: 'UNAUTHENTICATED',
     /** The acting User is not an Admin. */
     FORBIDDEN: 'FORBIDDEN',
     USER_NOT_FOUND: 'USER_NOT_FOUND',

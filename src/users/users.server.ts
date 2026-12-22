@@ -2,20 +2,15 @@ import { randomBytes } from 'node:crypto';
 import type { SessionUser } from '../auth/auth.types';
 import { hashPassword } from '../auth/password.server';
 import { sendPasswordLink } from '../auth/password-reset.server';
+import { lockUserRow, type LockedUserRow } from '../auth/user-lock.server';
 import { db } from '../db.server';
 import { fromDbDateTime, toDbDateTime } from '../date-time.server';
 import { Role, UserState, type Prisma } from '../generated/prisma/client';
-import type { Mailer } from '../mail/mailer.types';
+import type { MailDeps } from '../mail/mailer.types';
 import { canManageUsers } from '../permissions/permissions';
 import { UsersError, UsersErrorCode } from './users.errors';
 import { lockAndFindTakenIdentity } from './user-identity.server';
 import type { CreateUserInput } from './users.schema';
-
-export type UsersDeps = {
-    mailer: Mailer;
-    /** Public base URL for links in emails, without a trailing slash. */
-    appUrl: string;
-};
 
 /** One row of the Admin's users list. */
 export type UserListItem = {
@@ -62,24 +57,21 @@ export type NotifiedOutcome = NotifiedUser & {
     notified: boolean;
 };
 
-type LockedUser = { id: string; username: string; email: string; role: Role; state: UserState; hasPassword: boolean };
+type LockedUser = LockedUserRow & { id: string };
 
 /**
- * Locks a User's row for the rest of the transaction, so two Admins cannot act on the same User at once.
+ * Locks a User's row for the rest of the transaction (`lockUserRow`), so two Admins cannot act on the same User at once.
  * Throws when the User does not exist, or when given `state` and the User is no longer in it.
  */
-async function lockUser(tx: Prisma.TransactionClient, userId: string, state?: UserState): Promise<LockedUser> {
-    const [user] = await tx.$queryRaw<LockedUser[]>`
-        SELECT id, username::text AS username, email::text AS email, role::text AS role, state::text AS state,
-            "passwordSetAt" IS NOT NULL AS "hasPassword"
-        FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
-    if (!user) {
+async function lockExistingUser(tx: Prisma.TransactionClient, userId: string, state?: UserState): Promise<LockedUser> {
+    const row = await lockUserRow(tx, userId);
+    if (!row) {
         throw new UsersError(UsersErrorCode.USER_NOT_FOUND);
     }
-    if (state !== undefined && user.state !== state) {
+    if (state !== undefined && row.state !== state) {
         throw new UsersError(UsersErrorCode.INVALID_USER_STATE);
     }
-    return user;
+    return { ...row, id: userId };
 }
 
 /**
@@ -126,11 +118,11 @@ async function notify<T extends string>(user: NotifiedUser, template: T, send: (
  * The email is sent after the change is committed, so it never announces a decision that was not saved, and the row is
  * not kept locked while the mail server answers.
  */
-export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: string, now: string): Promise<NotifiedOutcome> {
+export async function approveUser(deps: MailDeps, actor: SessionUser, userId: string, now: string): Promise<NotifiedOutcome> {
     assertCanManageUsers(actor);
     const user = await db.$transaction(async (tx) => {
         // The row lock lets only one of a simultaneous approve and reject act on the User.
-        const pending = await lockUser(tx, userId, UserState.PENDING);
+        const pending = await lockExistingUser(tx, userId, UserState.PENDING);
         await tx.user.update({
             where: { id: pending.id },
             data: { state: UserState.ACTIVE, role: Role.VIEWER, updatedAt: toDbDateTime(now) }
@@ -147,10 +139,10 @@ export async function approveUser(deps: UsersDeps, actor: SessionUser, userId: s
  * The email is sent after the delete is committed, so it never announces a decision that was not saved, and the row is
  * not kept locked while the mail server answers.
  */
-export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: string): Promise<NotifiedOutcome> {
+export async function rejectUser(deps: MailDeps, actor: SessionUser, userId: string): Promise<NotifiedOutcome> {
     assertCanManageUsers(actor);
     const user = await db.$transaction(async (tx) => {
-        const pending = await lockUser(tx, userId, UserState.PENDING);
+        const pending = await lockExistingUser(tx, userId, UserState.PENDING);
         await tx.user.delete({ where: { id: pending.id } });
         return pending;
     });
@@ -166,7 +158,7 @@ export async function rejectUser(deps: UsersDeps, actor: SessionUser, userId: st
  * The email is sent after the User is committed. If it fails, or the link expires, the User stays and can ask for a new
  * link with "Zabudnuté heslo"; the outcome says whether they were notified.
  */
-export async function createUser(deps: UsersDeps, actor: SessionUser, input: CreateUserInput, now: string): Promise<NotifiedOutcome> {
+export async function createUser(deps: MailDeps, actor: SessionUser, input: CreateUserInput, now: string): Promise<NotifiedOutcome> {
     assertCanManageUsers(actor);
     // A hash of a random secret nobody knows, so no password logs in until the User sets one, and a login attempt
     // takes as long as for any other User.
@@ -203,7 +195,7 @@ export async function disableUser(actor: SessionUser, userId: string, now: strin
     assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
         await lockAdmins(tx);
-        const user = await lockUser(tx, userId, UserState.ACTIVE);
+        const user = await lockExistingUser(tx, userId, UserState.ACTIVE);
         await assertNotLastActiveAdmin(tx, user);
         await tx.user.update({ where: { id: user.id }, data: { state: UserState.DISABLED, updatedAt: toDbDateTime(now) } });
         await tx.session.deleteMany({ where: { userId: user.id } });
@@ -214,7 +206,7 @@ export async function disableUser(actor: SessionUser, userId: string, now: strin
 export async function enableUser(actor: SessionUser, userId: string, now: string): Promise<void> {
     assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
-        const user = await lockUser(tx, userId, UserState.DISABLED);
+        const user = await lockExistingUser(tx, userId, UserState.DISABLED);
         await tx.user.update({ where: { id: user.id }, data: { state: UserState.ACTIVE, updatedAt: toDbDateTime(now) } });
     });
 }
@@ -228,7 +220,7 @@ export async function changeUserRole(actor: SessionUser, userId: string, role: R
     assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
         await lockAdmins(tx);
-        const user = await lockUser(tx, userId);
+        const user = await lockExistingUser(tx, userId);
         if (user.state === UserState.PENDING) {
             throw new UsersError(UsersErrorCode.INVALID_USER_STATE);
         }
@@ -247,7 +239,7 @@ export async function changeUserRole(actor: SessionUser, userId: string, role: R
 export async function deleteUser(actor: SessionUser, userId: string, confirmationUsername: string): Promise<void> {
     assertCanManageUsers(actor);
     await db.$transaction(async (tx) => {
-        const user = await lockUser(tx, userId, UserState.DISABLED);
+        const user = await lockExistingUser(tx, userId, UserState.DISABLED);
         if (confirmationUsername !== user.username) {
             throw new UsersError(UsersErrorCode.USERNAME_MISMATCH);
         }

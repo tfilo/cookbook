@@ -1,8 +1,7 @@
 // What the Recipes server functions run: each resolves the session, calls the Recipes service, and turns a refused
 // operation into an error code that the page translates.
-import { toResult, type ActionResult } from '../action-result';
+import { runForActor, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
-import { requireSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../wall-clock';
 import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
 import type { RecipeSearch } from './recipe-search.schema';
@@ -13,13 +12,13 @@ import { recipesService } from './recipes.server';
 export type RecipeResult<T> = ActionResult<T, RecipeErrorCode, IngredientPosition>;
 
 /** Runs `act` for the logged-in User. Without a session the request is refused. */
-function run<T>(act: (actor: SessionUser) => Promise<T>): Promise<RecipeResult<T>> {
-    return toResult(
+const run = <T>(act: (actor: SessionUser) => Promise<T>): Promise<RecipeResult<T>> =>
+    runForActor(
         isRecipeError,
-        async () => act(await requireSessionUser(() => new RecipeError(RecipeErrorCode.FORBIDDEN))),
+        () => new RecipeError(RecipeErrorCode.UNAUTHENTICATED),
+        act,
         (refusal) => refusal.ingredient
     );
-}
 
 export const recipeActions = {
     search: (search: RecipeSearch) => run(() => recipesService.search(search)),

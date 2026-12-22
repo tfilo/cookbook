@@ -5,7 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { toResult, type ActionResult } from '../action-result';
 import { getEnv } from '../config/env.server';
 import { wallClockNow } from '../wall-clock';
-import { getMailer } from '../mail/mailer.server';
+import { getMailDeps } from '../mail/mailer.server';
 import {
     linkTokenSchema,
     loginSchema,
@@ -16,19 +16,13 @@ import {
 } from './auth.schema';
 import { isAuthError } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { checkPasswordResetToken, requestPasswordReset, resetPassword, type PasswordResetDeps } from './password-reset.server';
+import { checkPasswordResetToken, requestPasswordReset, resetPassword } from './password-reset.server';
 import { checkRegistrationToken, completeRegistration, startRegistration, type RegistrationDeps } from './registration.server';
 import { deleteSessionCookie, getSessionCookie, readSessionUser, setSessionCookie } from './session-cookie.server';
 import { login, logout } from './session.server';
 
 function registrationDeps(): RegistrationDeps {
-    const env = getEnv();
-    return { mailer: getMailer(), registrationEnabled: env.registrationEnabled, appUrl: env.appUrl };
-}
-
-// Password reset does not depend on REGISTRATION_ENABLED: it works with Registration off.
-function passwordResetDeps(): PasswordResetDeps {
-    return { mailer: getMailer(), appUrl: getEnv().appUrl };
+    return { ...getMailDeps(), registrationEnabled: getEnv().registrationEnabled };
 }
 
 /** The logged-in User, or null. Each call extends the session to 30 days, in the database and in the cookie. */
@@ -74,7 +68,8 @@ export const completeRegistrationFn = createServerFn({ method: 'POST' })
 
 export const requestPasswordResetFn = createServerFn({ method: 'POST' })
     .validator(passwordResetRequestSchema)
-    .handler(({ data }) => toResult(isAuthError, () => requestPasswordReset(passwordResetDeps(), data, wallClockNow())));
+    // Password reset does not depend on REGISTRATION_ENABLED: it works with Registration off.
+    .handler(({ data }) => toResult(isAuthError, () => requestPasswordReset(getMailDeps(), data, wallClockNow())));
 
 export const checkPasswordResetTokenFn = createServerFn({ method: 'GET' })
     .validator(linkTokenSchema)

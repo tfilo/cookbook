@@ -4,8 +4,9 @@ import type { SessionUser } from '../auth/auth.types';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
-import { Prisma } from '../generated/prisma/client';
+import type { Prisma } from '../generated/prisma/client';
 import { canAddRecipe } from '../permissions/permissions';
+import { refusePrisma } from '../prisma-refusal.server';
 import { deletePictureFiles, makePictureFiles, readPictureFile, writePictureFiles } from './picture-files.server';
 import type { PictureSize } from './pictures.schema';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
@@ -28,16 +29,10 @@ export const picturesService = {
             throw new RecipeError(RecipeErrorCode.FORBIDDEN);
         }
         const files = await makePictureFiles(upload);
-        let picture: { id: string };
-        try {
-            picture = await db.picture.create({ data: { uploaderId: actor.id, createdAt: toDbDateTime(now) }, select: { id: true } });
-        } catch (error) {
+        const picture = await db.picture
+            .create({ data: { uploaderId: actor.id, createdAt: toDbDateTime(now) }, select: { id: true } })
             // The only foreign key is the uploader's: the acting User was deleted meanwhile, like having no session.
-            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-                throw new RecipeError(RecipeErrorCode.FORBIDDEN);
-            }
-            throw error;
-        }
+            .catch((error: unknown) => refusePrisma(error, { P2003: () => new RecipeError(RecipeErrorCode.UNAUTHENTICATED) }));
         try {
             await writePictureFiles(picture.id, files);
         } catch (error) {
