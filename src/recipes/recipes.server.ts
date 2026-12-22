@@ -31,7 +31,7 @@ export type IngredientDetail = {
     unit: string;
 };
 
-/** A Section as the Recipe page shows it. Its name is null when none was given. */
+/** A Section as the Recipe page shows it. Its name is null when none was given, and it then has no title. */
 export type SectionDetail = { name: string | null; ingredients: IngredientDetail[]; method: string | null };
 
 /** A Recipe as its page shows it. */

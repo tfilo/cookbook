@@ -191,7 +191,7 @@ model Section {
   recipeId    String       @db.Uuid
   recipe      Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   position    Int
-  // Null when none was given or it was only whitespace: the Recipe page then gives it a general title.
+  // Null when none was given or it was only whitespace: the Recipe page then shows it without a title.
   name        String?
   // The Section's Method, exactly as typed. Null when none was given or it was only whitespace.
   method      String?

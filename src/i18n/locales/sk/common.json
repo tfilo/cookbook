@@ -89,7 +89,6 @@
             "ingredientMoved": "Surovina je teraz na mieste {{position}} z {{count}}."
         },
         "detail": {
-            "unnamedSection": "Sekcia receptu",
             "ingredients": "Suroviny",
             "method": "Postup",
             "sources": "Zdroje",

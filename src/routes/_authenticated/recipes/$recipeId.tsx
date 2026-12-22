@@ -62,7 +62,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                 // Sections are shown in their saved order, which does not change on this page.
                 <Section
                     key={index}
-                    title={section.name ?? t('recipes.detail.unnamedSection')}
+                    // A Section without a name has no title.
+                    title={section.name ?? undefined}
                     hasBorder={false}
                 >
                     {section.ingredients.length > 0 && (

@@ -161,10 +161,10 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await card.click();
 
     // The page shows the name, the Sections in their order with their Ingredients and Methods as typed, the Sources and,
-    // last, Pridal and Upravil; not the short description. A Section without a name is titled Sekcia receptu, and within
-    // a Section, Suroviny and Postup head only what it has.
+    // last, Pridal and Upravil; not the short description. A Section without a name has no
+    // title, and within a Section, Suroviny and Postup head only what it has.
     await expect(evaPage.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
-    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Sekcia receptu', 'Sekcia receptu', 'Zdroje']);
+    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Zdroje']);
     await expect(evaPage.getByRole('heading', { level: 3 })).toHaveText(['Suroviny', 'Postup', 'Suroviny', 'Postup']);
     await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['20 g maslo', '1,5 g múka']);
     await expect(evaPage.getByTestId('recipe-section-0-method')).toHaveText('Múku opražíme na masle.');
