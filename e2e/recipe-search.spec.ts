@@ -100,4 +100,9 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await page.reload();
     await expect(names).toHaveText(['Cesnaková polievka']);
     await expect(page.getByTestId('recipes-category')).toHaveText('Polievky');
+
+    // A page past the last shows the last one.
+    await page.goto('/?page=9');
+    await expect(page.getByTestId('recipes-page')).toHaveText('Strana 2 z 2');
+    await expect(names).toHaveText(['Koláč 02', 'Koláč 01']);
 });

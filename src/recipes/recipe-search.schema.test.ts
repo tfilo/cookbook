@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     DEFAULT_RECIPE_SEARCH,
+    pageCount,
     recipeSearchSchema,
     SEARCH_TAGS_MAX,
     SEARCH_TEXT_MAX_LENGTH,
@@ -72,6 +73,11 @@ describe('recipeSearchSchema', () => {
         expect(parse({ q }).q).toBe(q);
     });
 
+    it('measures the search text without the spaces around it', () => {
+        const q = 'x'.repeat(SEARCH_TEXT_MAX_LENGTH);
+        expect(parse({ q: `  ${q}  ` }).q).toBe(q);
+    });
+
     it('ignores unknown parameters', () => {
         expect(parse({ foo: 'bar' })).toEqual(DEFAULT_RECIPE_SEARCH);
     });
@@ -93,5 +99,18 @@ describe('withKnownChoices', () => {
     it('drops a Category and Tags deleted since, and starts again on page 1', () => {
         const search = { ...DEFAULT_RECIPE_SEARCH, q: 'huby', category: MISSING_ID, tags: [TAG_ID, MISSING_ID], page: 3 };
         expect(withKnownChoices(search, options)).toEqual({ ...DEFAULT_RECIPE_SEARCH, q: 'huby', tags: [TAG_ID] });
+    });
+});
+
+describe('pageCount', () => {
+    it.each([
+        [0, 1],
+        [1, 1],
+        [24, 1],
+        [25, 2],
+        [48, 2],
+        [49, 3]
+    ])('fills %i Recipes into %i pages', (total, pages) => {
+        expect(pageCount(total)).toBe(pages);
     });
 });

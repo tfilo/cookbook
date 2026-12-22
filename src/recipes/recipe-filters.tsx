@@ -4,6 +4,7 @@ import { MagnifyingGlassIcon } from '@heroicons/react/16/solid';
 import { Column, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { namedItemOptions } from '../named-lists/named-item-options';
 import { RECIPE_SORTS, SEARCH_TEXT_MAX_LENGTH, SORT_ORDERS, type RecipeSearch } from './recipe-search.schema';
 import type { RecipeFilterOptions } from './recipes.server';
 
@@ -30,7 +31,8 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
         onSubmit: ({ value }) => onSearch(value)
     });
 
-    // Back and forward change the address without this form: show what it now says.
+    // Back and forward change the address without this form: show what it now says. The values as text are the
+    // effect's dependency, since `values` is a new object on every render.
     const key = JSON.stringify(values);
     useEffect(() => {
         form.reset(JSON.parse(key) as FilterValues);
@@ -79,7 +81,7 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
                                 compact
                                 allowEmptyOption
                                 placeholder={t('recipes.search.allCategories')}
-                                options={options.categories.map(({ id, name }) => ({ value: id, label: name }))}
+                                options={namedItemOptions(options.categories)}
                             />
                         )}
                     </form.AppField>
@@ -96,7 +98,7 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
                                 title={t('recipes.search.tags')}
                                 multiple
                                 allowEmptyOption
-                                options={options.tags.map(({ id, name }) => ({ value: id, label: name }))}
+                                options={namedItemOptions(options.tags)}
                             />
                         )}
                     </form.AppField>

@@ -7,7 +7,7 @@ import { placeRefusal } from '../form-refusal';
 import { SortableHandle } from '../components/sortable/sortable-handle';
 import { SortableList } from '../components/sortable/sortable-list';
 import { IngredientHeader, IngredientRow } from './ingredient-row';
-import type { NamedItem } from '../named-lists/named-list.server';
+import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
 import { createRecipeFn, updateRecipeFn } from './recipes.functions';
@@ -49,8 +49,6 @@ const EMPTY: RecipeFormValues = {
     sources: [],
     sections: [EMPTY_SECTION]
 };
-
-const toOptions = (items: NamedItem[]) => items.map(({ id, name }) => ({ value: id, label: name }));
 
 /** The Units as Select options, grouped by Unit group; `units` are sorted by Unit group already. */
 function toUnitOptions(units: RecipeUnit[]) {
@@ -186,7 +184,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                     compact
                                     placeholder={t('recipes.fields.chooseCategory')}
                                     required
-                                    options={toOptions(options.categories)}
+                                    options={namedItemOptions(options.categories)}
                                 />
                             )}
                         </form.AppField>
@@ -200,7 +198,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                     title={t('recipes.fields.tags')}
                                     multiple
                                     allowEmptyOption
-                                    options={toOptions(options.tags)}
+                                    options={namedItemOptions(options.tags)}
                                 />
                             )}
                         </form.AppField>

@@ -19,21 +19,21 @@ export const SORT_ORDERS = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
 /** Recepty with no search or filter: every Recipe, the last changed first, on page 1. */
-export const DEFAULT_RECIPE_SEARCH = {
-    q: '',
-    category: '',
-    tags: [] as string[],
-    sort: 'updated' as RecipeSort,
-    order: 'desc' as SortOrder,
-    page: 1
-};
+export const DEFAULT_RECIPE_SEARCH: Readonly<{
+    q: string;
+    category: string;
+    tags: string[];
+    sort: RecipeSort;
+    order: SortOrder;
+    page: number;
+}> = { q: '', category: '', tags: [], sort: 'updated', order: 'desc', page: 1 };
 
 // Each value is optional in the address (default) and falls back to its default when it is not valid (catch).
 const { q, category, tags, sort, order, page } = DEFAULT_RECIPE_SEARCH;
 
 export const recipeSearchSchema = z.object({
     /** Matched against a Recipe's name, short description and Ingredient names. Empty matches every Recipe. */
-    q: z.string().max(SEARCH_TEXT_MAX_LENGTH).trim().default(q).catch(q),
+    q: z.string().trim().max(SEARCH_TEXT_MAX_LENGTH).default(q).catch(q),
     /** The id of the Category; empty for every Category. */
     category: z.uuid().or(z.literal('')).default(category).catch(category),
     /** The ids of Tags a Recipe must all have. */
@@ -51,7 +51,10 @@ export const recipeSearchSchema = z.object({
 export type RecipeSearch = z.output<typeof recipeSearchSchema>;
 
 /** The Categories and Tags that exist, as `withKnownChoices` needs them. */
-type Choices = { categories: { id: string }[]; tags: { id: string }[] };
+type Choices = Readonly<Record<'categories' | 'tags', { id: string }[]>>;
+
+/** How many pages `total` matching Recipes fill; at least 1, which an empty list shows. */
+export const pageCount = (total: number) => Math.max(1, Math.ceil(total / RECIPES_PAGE_SIZE));
 
 /**
  * `search` without a Category or Tags deleted since its link was made, starting again on page 1; `search` itself when

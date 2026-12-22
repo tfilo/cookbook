@@ -57,7 +57,7 @@ export type RecipeUnit = { id: string; name: string; abbreviation: string; requi
 export type RecipeFilterOptions = { categories: NamedItem[]; tags: NamedItem[] };
 
 /** What the Recipe form offers to choose from. Units are sorted by their Unit group's name, then by their own. */
-export type RecipeFormOptions = { categories: NamedItem[]; tags: NamedItem[]; units: RecipeUnit[] };
+export type RecipeFormOptions = RecipeFilterOptions & { units: RecipeUnit[] };
 
 const nameOrder = { name: 'asc' } as const;
 const namedItemSelect = { id: true, name: true } as const;
@@ -224,12 +224,13 @@ function searchCondition({ q, category, tags }: RecipeSearch): Prisma.Sql {
     if (category !== '') {
         conditions.push(Prisma.sql`r."categoryId" = ${category}::uuid`);
     }
-    const tagIds = [...new Set(tags)];
-    if (tagIds.length > 0) {
+    // The schema removes repeated Tags, so the count equals their number exactly when the Recipe has them all. The
+    // table is Prisma's for the implicit Recipe–Tag relation: "A" is the Recipe, "B" the Tag.
+    if (tags.length > 0) {
         conditions.push(Prisma.sql`(
             SELECT count(*) FROM "_RecipeToTag" rt
-            WHERE rt."A" = r.id AND rt."B" IN (${Prisma.join(tagIds.map((id) => Prisma.sql`${id}::uuid`))})
-        ) = ${tagIds.length}`);
+            WHERE rt."A" = r.id AND rt."B" IN (${Prisma.join(tags.map((id) => Prisma.sql`${id}::uuid`))})
+        ) = ${tags.length}`);
     }
     return conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.join(conditions, ' AND ');
 }
@@ -294,9 +295,8 @@ export const recipesService = {
     /** Every Category, Tag and Unit the Recipe form offers, sorted the Slovak way. Only for those who add Recipes. */
     async formOptions(actor: SessionUser): Promise<RecipeFormOptions> {
         assertCanAdd(actor);
-        const [categories, tags, units] = await Promise.all([
-            db.category.findMany({ select: namedItemSelect, orderBy: nameOrder }),
-            db.tag.findMany({ select: namedItemSelect, orderBy: nameOrder }),
+        const [{ categories, tags }, units] = await Promise.all([
+            recipesService.filterOptions(),
             db.unit.findMany({
                 select: { id: true, name: true, abbreviation: true, requiresQuantity: true, unitGroup: { select: { name: true } } },
                 orderBy: [{ unitGroup: nameOrder }, nameOrder]

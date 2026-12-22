@@ -7,7 +7,7 @@ import { canAddRecipe } from '../../permissions/permissions';
 import { RecipeFilters } from '../../recipes/recipe-filters';
 import {
     DEFAULT_RECIPE_SEARCH,
-    RECIPES_PAGE_SIZE,
+    pageCount,
     recipeSearchSchema,
     withKnownChoices,
     type RecipeSearch
@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_authenticated/')({
     search: { middlewares: [stripSearchParams(DEFAULT_RECIPE_SEARCH)] },
     loaderDeps: ({ search }) => search,
     loader: async ({ deps }) => {
-        const [options, page] = await Promise.all([
+        const [options, results] = await Promise.all([
             runAction(() => recipeFilterOptionsFn()),
             runAction(() => searchRecipesFn({ data: deps }))
         ]);
@@ -36,7 +36,11 @@ export const Route = createFileRoute('/_authenticated/')({
                 throw redirect({ to: '/', search: known, replace: true });
             }
         }
-        return { options, page };
+        // A link to a page past the last, made before Recipes were deleted or by hand, shows the last page.
+        if (results.ok && deps.page > pageCount(results.value.total)) {
+            throw redirect({ to: '/', search: { ...deps, page: pageCount(results.value.total) }, replace: true });
+        }
+        return { options, results };
     },
     component: RecipesPage
 });
@@ -50,7 +54,7 @@ function RecipesPage() {
     const navigate = Route.useNavigate();
     const { user } = Route.useRouteContext();
     const search = Route.useSearch();
-    const { options, page } = Route.useLoaderData();
+    const { options, results } = Route.useLoaderData();
     const showPage = (next: RecipeSearch) => navigate({ search: next });
 
     return (
@@ -70,11 +74,11 @@ function RecipesPage() {
                     </Button>
                 </Flex>
             )}
-            {!page.ok ? (
-                <LoadError error={page.error} />
+            {!results.ok ? (
+                <LoadError error={results.error} />
             ) : !options.ok ? (
                 <LoadError error={options.error} />
-            ) : page.value.total === 0 && isEverything(search) ? (
+            ) : results.value.total === 0 && isEverything(search) ? (
                 <Notice data-testid='recipes-empty'>{t('recipes.empty')}</Notice>
             ) : (
                 <>
@@ -83,11 +87,11 @@ function RecipesPage() {
                         options={options.value}
                         onSearch={(values) => showPage({ ...values, page: 1 })}
                     />
-                    {page.value.recipes.length === 0 ? (
+                    {results.value.recipes.length === 0 ? (
                         <Notice data-testid='recipes-no-match'>{t('recipes.noMatch')}</Notice>
                     ) : (
                         <Grid data-testid='recipes-grid'>
-                            {page.value.recipes.map((recipe) => (
+                            {results.value.recipes.map((recipe) => (
                                 <RecipeCard
                                     key={recipe.id}
                                     recipe={recipe}
@@ -96,9 +100,9 @@ function RecipesPage() {
                             ))}
                         </Grid>
                     )}
-                    <Pages
+                    <Pagination
                         page={search.page}
-                        total={page.value.total}
+                        total={results.value.total}
                         onPage={(number) => showPage({ ...search, page: number })}
                     />
                 </>
@@ -121,10 +125,10 @@ function LoadError({ error }: Readonly<{ error: Parameters<typeof recipeErrorKey
 }
 
 /** The buttons to the previous and next page and which page this is, when the matches fill more than one page. */
-function Pages({ page, total, onPage }: Readonly<{ page: number; total: number; onPage: (page: number) => void }>) {
+function Pagination({ page, total, onPage }: Readonly<{ page: number; total: number; onPage: (page: number) => void }>) {
     const { t } = useTranslation();
-    const pages = Math.ceil(total / RECIPES_PAGE_SIZE);
-    if (pages <= 1 && page === 1) {
+    const pages = pageCount(total);
+    if (pages === 1) {
         return null;
     }
     return (
@@ -137,7 +141,7 @@ function Pages({ page, total, onPage }: Readonly<{ page: number; total: number; 
                 variant='outline'
                 icon={ChevronLeftIcon}
                 disabled={page === 1}
-                onClick={() => onPage(Math.max(1, Math.min(page - 1, pages)))}
+                onClick={() => onPage(page - 1)}
             >
                 {t('recipes.pages.previous')}
             </Button>
