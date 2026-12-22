@@ -94,10 +94,11 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await choose(page, 'recipes-category', 'Polievky');
     await expect(names).toHaveText([kapustnica, 'Cesnaková polievka']);
     await pick(page, 'recipes-sort', 'Názov');
-    await pick(page, 'recipes-order', 'Vzostupne');
+    // The direction button switches between newest and oldest first.
+    await page.getByTestId('recipes-order').click();
     await expect(names).toHaveText(['Cesnaková polievka', kapustnica]);
     await expect(page.getByTestId('recipes-order')).toHaveAttribute('title', 'Poradie: Vzostupne');
-    await pick(page, 'recipes-order', 'Zostupne');
+    await page.getByTestId('recipes-order').click();
     await expect(names).toHaveText([kapustnica, 'Cesnaková polievka']);
 
     // Only the Recipes with every chosen Tag.

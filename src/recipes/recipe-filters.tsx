@@ -1,18 +1,11 @@
 // The search box, sort and filters above the Recipes on Recepty. What they show always follows the address: a choice
 // navigates, and going back or forward puts the earlier choices back in the fields.
 import { ArrowsUpDownIcon, BarsArrowDownIcon, BarsArrowUpIcon, MagnifyingGlassIcon } from '@heroicons/react/16/solid';
-import { Column, Dropdown, Flex, Grid, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Dropdown, Flex, Grid, useAppForm } from '@tfilo/tope-ui';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { namedItemOptions } from '../named-lists/named-item-options';
-import {
-    RECIPE_SORTS,
-    SEARCH_TEXT_MAX_LENGTH,
-    SORT_ORDERS,
-    type RecipeSearch,
-    type RecipeSort,
-    type SortOrder
-} from './recipe-search.schema';
+import { RECIPE_SORTS, SEARCH_TEXT_MAX_LENGTH, type RecipeSearch, type RecipeSort, type SortOrder } from './recipe-search.schema';
 import type { RecipeFilterOptions } from './recipes.server';
 
 /** How long the search waits after the last key typed before it searches. */
@@ -29,8 +22,8 @@ type RecipeFiltersProps = Readonly<{
 }>;
 
 /**
- * The fields for `search`: on the first line the search text, with icon-only menus for the sort and its direction after
- * it; on the second the Category and the Tags. The text is searched for while typing, once the User pauses, and at once
+ * The fields for `search`: on the first line the search text, with an icon-only menu for the sort and a button that
+ * switches its direction after it; on the second the Category and the Tags. The text is searched for while typing, once the User pauses, and at once
  * on Enter or with the search button; every other choice applies at once.
  */
 export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps) {
@@ -118,21 +111,15 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
                         />
                     </div>
                     <div className='shrink-0'>
-                        <Dropdown
+                        {/* Only two directions, so one button switches between them; its icon shows the current one. */}
+                        <Button
                             data-testid='recipes-order'
-                            showChevron={false}
-                            buttonProps={{
-                                icon: order === 'asc' ? BarsArrowUpIcon : BarsArrowDownIcon,
-                                showChildren: false,
-                                variant: 'primary',
-                                title: t('recipes.search.orderBy', { order: orderLabel(order) })
-                            }}
-                            options={SORT_ORDERS.map((value) => ({
-                                label: orderLabel(value),
-                                active: value === order,
-                                onClick: () => chooseOrder(value)
-                            }))}
-                        />
+                            icon={order === 'asc' ? BarsArrowUpIcon : BarsArrowDownIcon}
+                            showChildren={false}
+                            onClick={() => chooseOrder(order === 'asc' ? 'desc' : 'asc')}
+                        >
+                            {t('recipes.search.orderBy', { order: orderLabel(order) })}
+                        </Button>
                     </div>
                 </div>
                 <Grid maxRows={2}>
