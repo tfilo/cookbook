@@ -13,6 +13,9 @@ import { RecipeError, RecipeErrorCode } from './recipes.errors';
 import { RECIPES_PAGE_SIZE, type RecipeSearch, type RecipeSort } from './recipe-search.schema';
 import type { RecipeFormValues, RecipeInput, RelatedRecipeSearch } from './recipes.schema';
 
+/** The parts of a Recipe that replaceParts writes: everything but its own fields. */
+type RecipeParts = Pick<RecipeInput, 'tagIds' | 'sources' | 'sections' | 'relatedIds' | 'pictureIds'>;
+
 /** A Recipe on Recepty: what its card shows. The short description is shown only here. */
 export type RecipeCard = {
     id: string;
@@ -243,39 +246,60 @@ async function assertIngredientUnits(tx: Prisma.TransactionClient, sections: Rec
     );
 }
 
-/** The Sections to create with a Recipe, each with its Ingredients, keeping the order given. */
-function createSections(sections: RecipeInput['sections']) {
-    return {
-        create: sections.map(({ ingredients, ...section }, position) => ({
-            ...section,
-            position,
-            ingredients: { create: ingredients.map((ingredient, position) => ({ ...ingredient, position })) }
-        }))
-    };
-}
-
 /**
- * Refuses Related recipes that name the same Recipe twice (RELATED_RECIPE_DUPLICATE) or, when `id` is the Recipe being
- * changed, the Recipe itself (RELATED_RECIPE_SELF). That each one exists is left to the foreign key. The form's schema
- * refuses duplicates already; this check gives a direct call a refusal rather than the database's key error.
+ * Refuses Related recipes that name the same Recipe twice (RELATED_RECIPE_DUPLICATE) or the Recipe `id` itself
+ * (RELATED_RECIPE_SELF). That each one exists is left to the foreign key. The form's schema refuses duplicates already;
+ * this check gives a direct call a refusal rather than the database's key error.
  */
-function assertRelated(relatedIds: RecipeInput['relatedIds'], id?: string) {
+function assertRelated(relatedIds: RecipeInput['relatedIds'], id: string) {
     if (new Set(relatedIds).size !== relatedIds.length) {
         throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_DUPLICATE);
     }
-    if (id !== undefined && relatedIds.includes(id)) {
+    if (relatedIds.includes(id)) {
         throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_SELF);
     }
 }
 
-/** The Sources to create with a Recipe, keeping the order given. */
-function createSources(sources: RecipeInput['sources']) {
-    return { create: sources.map((text, position) => ({ text, position })) };
+/** A Recipe's own fields, written to its row: everything but its parts. */
+function ownFields({ name, description, servings, categoryId }: RecipeInput) {
+    return { name, description, servings, categoryId };
 }
 
-/** The references to create from a Recipe to its Related recipes, keeping the order given. */
-function createRelated(relatedIds: RecipeInput['relatedIds']) {
-    return { create: relatedIds.map((relatedId, position) => ({ relatedId, position })) };
+/**
+ * Gives the Recipe `id` exactly the Tags, Sources, Sections with their Ingredients, Related recipes and Pictures of
+ * `input`, in the order given, inside the caller's transaction, which holds the Recipe's row. Refused for the reasons
+ * assertRelated, assertIngredientUnits and attachPictures give. Returns the ids of the Pictures it removed, for deleting
+ * their files once the transaction is committed.
+ */
+async function replaceParts(
+    tx: Prisma.TransactionClient,
+    actor: SessionUser,
+    id: string,
+    { tagIds, sources, sections, relatedIds, pictureIds }: RecipeParts
+): Promise<string[]> {
+    assertRelated(relatedIds, id);
+    await assertIngredientUnits(tx, sections);
+    // Sections take their Ingredients with them (Cascade).
+    await tx.recipeRelation.deleteMany({ where: { recipeId: id } });
+    await tx.source.deleteMany({ where: { recipeId: id } });
+    await tx.section.deleteMany({ where: { recipeId: id } });
+    await tx.recipe.update({
+        where: { id },
+        data: {
+            tags: { set: tagIds.map((tagId) => ({ id: tagId })) },
+            sources: { create: sources.map((text, position) => ({ text, position })) },
+            sections: {
+                create: sections.map(({ ingredients, ...section }, position) => ({
+                    ...section,
+                    position,
+                    ingredients: { create: ingredients.map((ingredient, position) => ({ ...ingredient, position })) }
+                }))
+            },
+            related: { create: relatedIds.map((relatedId, position) => ({ relatedId, position })) }
+        },
+        select: { id: true }
+    });
+    return attachPictures(tx, actor, id, pictureIds);
 }
 
 /** The column each sort uses. The name's column has the Slovak collation, so it sorts the Slovak way. */
@@ -415,33 +439,18 @@ export const recipesService = {
      * requires, when it names the same Related recipe twice, and when a Picture it names is not a pending upload of the
      * acting User (PICTURE_NOT_FOUND).
      */
-    async create(
-        actor: SessionUser,
-        { tagIds, sources, sections, pictureIds, relatedIds, ...fields }: RecipeInput,
-        now: string
-    ): Promise<{ id: string }> {
+    async create(actor: SessionUser, input: RecipeInput, now: string): Promise<{ id: string }> {
         assertCanAdd(actor);
-        assertRelated(relatedIds);
+        const fields = ownFields(input);
         const time = toDbDateTime(now);
         return refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
-                await assertIngredientUnits(tx, sections);
                 const recipe = await tx.recipe.create({
-                    data: {
-                        ...fields,
-                        tags: { connect: tagIds.map((id) => ({ id })) },
-                        sources: createSources(sources),
-                        sections: createSections(sections),
-                        related: createRelated(relatedIds),
-                        authorId: actor.id,
-                        createdAt: time,
-                        editorId: actor.id,
-                        updatedAt: time
-                    },
+                    data: { ...fields, authorId: actor.id, createdAt: time, editorId: actor.id, updatedAt: time },
                     select: { id: true }
                 });
                 // A new Recipe has no Pictures of its own, so none is removed.
-                await attachPictures(tx, actor, recipe.id, pictureIds);
+                await replaceParts(tx, actor, recipe.id, input);
                 return recipe;
             })
         );
@@ -487,40 +496,21 @@ export const recipesService = {
      * same reasons as a new Recipe, the Recipe's own Pictures being allowed too, and when it names itself as a Related
      * recipe (RELATED_RECIPE_SELF). The Pictures it no longer names are deleted, with their files.
      */
-    async update(
-        actor: SessionUser,
-        id: string,
-        { tagIds, sources, sections, pictureIds, relatedIds, ...fields }: RecipeInput,
-        now: string
-    ): Promise<{ id: string }> {
-        const { saved, removedPictures } = await refuseMissingChoices(() =>
+    async update(actor: SessionUser, id: string, input: RecipeInput, now: string): Promise<{ id: string }> {
+        const fields = ownFields(input);
+        const removedPictures = await refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
                 await lockRecipeIfAllowed(tx, id, canChangeRecipe, actor);
-                assertRelated(relatedIds, id);
-                await assertIngredientUnits(tx, sections);
-                await tx.recipeRelation.deleteMany({ where: { recipeId: id } });
-                // Sections take their Ingredients with them (Cascade).
-                await tx.source.deleteMany({ where: { recipeId: id } });
-                await tx.section.deleteMany({ where: { recipeId: id } });
-                const removed = await attachPictures(tx, actor, id, pictureIds);
-                const recipe = await tx.recipe.update({
+                await tx.recipe.update({
                     where: { id },
-                    data: {
-                        ...fields,
-                        tags: { set: tagIds.map((tagId) => ({ id: tagId })) },
-                        sources: createSources(sources),
-                        sections: createSections(sections),
-                        related: createRelated(relatedIds),
-                        editorId: actor.id,
-                        updatedAt: toDbDateTime(now)
-                    },
+                    data: { ...fields, editorId: actor.id, updatedAt: toDbDateTime(now) },
                     select: { id: true }
                 });
-                return { saved: recipe, removedPictures: removed };
+                return replaceParts(tx, actor, id, input);
             })
         );
         await deletePictureFiles(removedPictures);
-        return saved;
+        return { id };
     },
 
     /**
