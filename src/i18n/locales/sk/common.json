@@ -86,7 +86,23 @@
             "removeIngredient": "Odstrániť surovinu {{number}}",
             "moveIngredient": "Presunúť surovinu {{number}}",
             "moveIngredientInstructions": "Surovinu presuniete ťahaním alebo šípkami hore a dole.",
-            "ingredientMoved": "Surovina je teraz na mieste {{position}} z {{count}}."
+            "ingredientMoved": "Surovina je teraz na mieste {{position}} z {{count}}.",
+            "pictures": "Obrázky",
+            "addPictures": "Pridať obrázky",
+            "picturesHint": "JPEG, PNG, WebP alebo HEIC, každý najviac 10 MB. Prvý obrázok je obal receptu.",
+            "picture": "Obrázok {{number}}",
+            "cover": "Obal",
+            "uploading_one": "Nahráva sa {{count}} obrázok…",
+            "uploading_few": "Nahrávajú sa {{count}} obrázky…",
+            "uploading_many": "Nahráva sa {{count}} obrázka…",
+            "uploading_other": "Nahráva sa {{count}} obrázkov…",
+            "removePicture": "Odstrániť obrázok {{number}}",
+            "movePicture": "Presunúť obrázok {{number}}",
+            "movePictureInstructions": "Obrázok presuniete ťahaním alebo šípkami hore a dole.",
+            "pictureMoved": "Obrázok je teraz na mieste {{position}} z {{count}}.",
+            "pictureNotUploaded": "Obrázok {{name}} sa nepodarilo pridať: {{reason}}",
+            "tooManyPictures": "Recept môže mať najviac {{max}} obrázkov. Obrázok {{name}} nebol pridaný.",
+            "waitForPictures": "Počkajte, kým sa obrázky nahrajú."
         },
         "detail": {
             "ingredients": "Suroviny",
@@ -94,7 +110,9 @@
             "sources": "Zdroje",
             "author": "Pridal",
             "editor": "Upravil",
-            "byAt": "{{username}}, {{dateTime}}"
+            "byAt": "{{username}}, {{dateTime}}",
+            "pictures": "Obrázky",
+            "picture": "Obrázok {{number}} receptu {{name}}"
         },
         "card": {
             "edit": "Upraviť recept"
@@ -111,6 +129,10 @@
             "TAG_NOT_FOUND": "Niektorá z vybraných značiek medzitým zanikla. Skontrolujte značky.",
             "UNIT_NOT_FOUND": "Vybraná jednotka medzitým zanikla. Vyberte inú.",
             "QUANTITY_REQUIRED": "Táto jednotka vyžaduje množstvo.",
+            "PICTURE_TOO_LARGE": "Obrázok môže mať najviac 10 MB.",
+            "PICTURE_TOO_MANY_PIXELS": "Obrázok môže mať najviac 64 megapixelov.",
+            "PICTURE_UNSUPPORTED": "Toto nie je obrázok vo formáte JPEG, PNG, WebP ani HEIC, alebo je poškodený.",
+            "PICTURE_NOT_FOUND": "Niektorý z obrázkov sa medzitým stratil. Odstráňte ho a pridajte znova.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
     },
@@ -336,6 +358,12 @@
         },
         "sections": {
             "tooMany": "Recept môže mať najviac {{max}} sekcií."
+        },
+        "picture": {
+            "invalid": "Neplatný obrázok."
+        },
+        "pictures": {
+            "tooMany": "Recept môže mať najviac {{max}} obrázkov."
         }
     },
     "auth": {

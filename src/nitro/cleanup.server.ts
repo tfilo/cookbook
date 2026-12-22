@@ -2,6 +2,7 @@ import { definePlugin } from 'nitro';
 import { deleteLongExpiredVerificationLinks } from '../auth/link-token.server';
 import { deleteLongExpiredPasswordLinks } from '../auth/password-reset.server';
 import { deleteExpiredSessions } from '../auth/session.server';
+import { deleteAbandonedPictureUploads } from '../recipes/pictures.server';
 import { wallClockNow } from '../wall-clock';
 
 /** How often the cleanup runs, besides once when the server starts. */
@@ -11,7 +12,8 @@ const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CLEANUPS: [description: string, deleteRows: (now: string) => Promise<number>][] = [
     ['expired sessions', deleteExpiredSessions],
     ['long-expired email verification links', deleteLongExpiredVerificationLinks],
-    ['long-expired password links', deleteLongExpiredPasswordLinks]
+    ['long-expired password links', deleteLongExpiredPasswordLinks],
+    ['abandoned picture uploads', deleteAbandonedPictureUploads]
 ];
 
 /** Runs each of CLEANUPS on its own: a failure is logged without skipping the rest, and the next run tries again. */

@@ -40,7 +40,7 @@ async function listed() {
 
 /** A Recipe with only what is required. */
 function minimal(categoryId: string, name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [] };
+    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds: [] };
 }
 
 /** A Section with only Ingredients, each as [name, Unit id, quantity]. */
@@ -62,7 +62,8 @@ describe('create and get', () => {
                 categoryId: soups.id,
                 tagIds: [mushrooms.id, meatless.id],
                 sources: ['https://example.com/hribova', 'babka Mária'],
-                sections: []
+                sections: [],
+                pictureIds: []
             },
             NOW
         );
@@ -71,6 +72,7 @@ describe('create and get', () => {
             id,
             name: 'Hríbová polievka',
             sections: [],
+            pictures: [],
             sources: ['https://example.com/hribova', 'babka Mária'],
             authorId: author.id,
             author: 'peter',
@@ -236,8 +238,8 @@ describe('search with no search text or filter', () => {
         const cake = await recipesService.create(admin, minimal(desserts.id, 'Bábovka'), LATER);
 
         expect(await listed()).toEqual([
-            { id: cake.id, name: 'Bábovka', description: null, authorId: admin.id },
-            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', authorId: creator.id }
+            { id: cake.id, name: 'Bábovka', description: null, coverId: null, authorId: admin.id },
+            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', coverId: null, authorId: creator.id }
         ]);
     });
 
@@ -346,7 +348,8 @@ describe('update', () => {
                 categoryId: soups.id,
                 tagIds: [mushrooms.id],
                 sources: ['babka', 'kniha'],
-                sections: [section('Polievka', [['hríby', gram.id, '250']]), section('Zápražka', [['múka', gram.id, '1']])]
+                sections: [section('Polievka', [['hríby', gram.id, '250']]), section('Zápražka', [['múka', gram.id, '1']])],
+                pictureIds: []
             },
             NOW
         );
@@ -361,7 +364,8 @@ describe('update', () => {
                 categoryId: desserts.id,
                 tagIds: [meatless.id],
                 sources: ['https://example.com'],
-                sections: [section('Všetko', [['soľ', pinch.id, null]])]
+                sections: [section('Všetko', [['soľ', pinch.id, null]])],
+                pictureIds: []
             },
             LATER
         );
@@ -370,6 +374,7 @@ describe('update', () => {
             id,
             name: 'Hubová polievka',
             sections: [{ name: 'Všetko', method: null, ingredients: [{ name: 'soľ', quantity: null, unit: 'št.' }] }],
+            pictures: [],
             sources: ['https://example.com'],
             authorId: author.id,
             author: 'peter',
@@ -436,7 +441,8 @@ describe.each(ACTORS)('%s', (_, role, isAuthor, allowed) => {
                 categoryId: soups.id,
                 tagIds: [],
                 sources: ['babka'],
-                sections: []
+                sections: [],
+                pictureIds: []
             });
         } else {
             await expect(opened).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });

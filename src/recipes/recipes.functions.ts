@@ -1,5 +1,6 @@
 // Server functions for Recepty and the Recipe pages. Their bodies run only on the server.
 import { createServerFn } from '@tanstack/react-start';
+import { parsePictureUpload } from './pictures.schema';
 import { recipeActions } from './recipe-actions.server';
 import { recipeSearchSchema } from './recipe-search.schema';
 import { recipeFormSchema, recipeIdSchema, recipeUpdateSchema } from './recipes.schema';
@@ -34,3 +35,8 @@ export const updateRecipeFn = createServerFn({ method: 'POST' })
 export const deleteRecipeFn = createServerFn({ method: 'POST' })
     .validator(recipeIdSchema)
     .handler(({ data }) => recipeActions.remove(data));
+
+/** Uploads one picture, sent as FormData, as a pending upload; saving the Recipe that names its id attaches it. */
+export const uploadPictureFn = createServerFn({ method: 'POST' })
+    .validator(parsePictureUpload)
+    .handler(({ data }) => recipeActions.uploadPicture(data));

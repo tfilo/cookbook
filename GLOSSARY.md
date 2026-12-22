@@ -71,6 +71,9 @@ Another **Recipe** that this one refers to, such as a side dish, and shows in fu
 **Picture** (obrázok):
 A photo of a **Recipe**. **Pictures** are ordered, and the first is the cover.
 
+**Pending upload**:
+A **Picture** uploaded in the **Recipe** form but not yet saved with a **Recipe**. Only the **User** who uploaded it can see it or attach it; one not attached within 24 hours is deleted. Not to be confused with a **Pending** **User**.
+
 **Servings** (počet porcií):
 How many portions the **Ingredient** quantities make.
 

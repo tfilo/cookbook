@@ -4,6 +4,7 @@ import { toResult, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
 import { requireSessionUser } from '../auth/session-cookie.server';
 import { wallClockNow } from '../wall-clock';
+import { picturesService } from './pictures.server';
 import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
 import type { RecipeSearch } from './recipe-search.schema';
 import type { RecipeInput } from './recipes.schema';
@@ -29,5 +30,6 @@ export const recipeActions = {
     create: (input: RecipeInput) => run((actor) => recipesService.create(actor, input, wallClockNow())),
     forEdit: ({ id }: { id: string }) => run((actor) => recipesService.forEdit(actor, id)),
     update: ({ id, ...input }: RecipeInput & { id: string }) => run((actor) => recipesService.update(actor, id, input, wallClockNow())),
-    remove: ({ id }: { id: string }) => run((actor) => recipesService.remove(actor, id))
+    remove: ({ id }: { id: string }) => run((actor) => recipesService.remove(actor, id)),
+    uploadPicture: ({ picture }: { picture: File }) => run((actor) => picturesService.upload(actor, picture, wallClockNow()))
 };

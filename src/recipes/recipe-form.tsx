@@ -1,13 +1,14 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Modal, Page, Section, useAppForm } from '@tfilo/tope-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { showOutcome, showToast } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
 import { SortableHandle } from '../components/sortable/sortable-handle';
 import { SortableList } from '../components/sortable/sortable-list';
 import { IngredientHeader, IngredientRow } from './ingredient-row';
+import { RecipePictures } from './recipe-pictures';
 import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
@@ -48,7 +49,8 @@ const EMPTY: RecipeFormValues = {
     categoryId: '',
     tagIds: [],
     sources: [],
-    sections: [EMPTY_SECTION]
+    sections: [EMPTY_SECTION],
+    pictureIds: []
 };
 
 /** The Units as Select options, grouped by Unit group; `units` are sorted by Unit group already. */
@@ -87,6 +89,8 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
     /** Back and Cancel return to Recepty as the User left it. */
     const leave = useBackToRecipes();
     const [deleting, setDeleting] = useState(false);
+    /** How many pictures are still being uploaded: the Recipe is not saved until they are added. */
+    const uploadingPictures = useRef(0);
 
     /** Deletes the Recipe being changed, as it was saved, and returns to Recepty. */
     const remove = async (edited: EditedRecipe) => {
@@ -113,6 +117,10 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
             onChange: recipeFormSchemaFor(options.units)
         },
         onSubmit: async ({ value, formApi }) => {
+            if (uploadingPictures.current > 0) {
+                showToast('warning', t('recipes.fields.waitForPictures'), { testId: 'recipe-form-uploading' });
+                return;
+            }
             const result = await runAction(() =>
                 recipe ? updateRecipeFn({ data: { ...value, id: recipe.id } }) : createRecipeFn({ data: value })
             );
@@ -400,6 +408,25 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                         </>
                     )}
                 </form.AppField>
+                <Section title={t('recipes.fields.pictures')}>
+                    <form.AppField
+                        name='pictureIds'
+                        mode='array'
+                    >
+                        {(pictures) => (
+                            <RecipePictures
+                                pictureIds={pictures.state.value}
+                                currentCount={() => form.getFieldValue('pictureIds').length}
+                                onAdd={(pictureId) => pictures.pushValue(pictureId)}
+                                onMove={(from, to) => pictures.moveValue(from, to)}
+                                onRemove={(index) => pictures.removeValue(index)}
+                                onUploading={(count) => {
+                                    uploadingPictures.current = count;
+                                }}
+                            />
+                        )}
+                    </form.AppField>
+                </Section>
                 <Section title={t('recipes.fields.sources')}>
                     <form.AppField
                         name='sources'
