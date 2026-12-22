@@ -10,6 +10,7 @@ import { IngredientHeader, IngredientRow } from './ingredient-row';
 import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
+import { lastRecipesSearch } from './recipes-return';
 import { createRecipeFn, updateRecipeFn } from './recipes.functions';
 import {
     DESCRIPTION_MAX_LENGTH,
@@ -83,9 +84,11 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
     const router = useRouter();
     /** Where the page's title and button labels are in the translations. */
     const pageKeys = recipe ? 'recipes.editPage' : 'recipes.createPage';
-    /** Back and Cancel return to the Recipe being changed, or to Recepty. */
+    /** Back and Cancel return to the Recipe being changed, or to Recepty as the User left it. */
     const leave = () =>
-        recipe ? router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } }) : router.navigate({ to: '/' });
+        recipe
+            ? router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } })
+            : router.navigate({ to: '/', search: lastRecipesSearch() });
 
     const unitOptions = toUnitOptions(options.units);
     /** A chosen Unit shows only its abbreviation, which fits the narrow field. */
@@ -111,7 +114,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                 );
                 // A Recipe someone deleted meanwhile cannot be saved again: leave the form for Recepty.
                 if (result.error === RecipeErrorCode.NOT_FOUND) {
-                    await router.navigate({ to: '/' });
+                    await router.navigate({ to: '/', search: lastRecipesSearch() });
                 }
                 return;
             }

@@ -13,6 +13,7 @@ import { deleteRecipeFn, getRecipeFn } from '../../../recipes/recipes.functions'
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { ingredientLine } from '../../../recipes/ingredient-line';
+import { lastRecipesSearch } from '../../../recipes/recipes-return';
 import { sourceLink } from '../../../recipes/source-link';
 import { runAction } from '../../../run-action';
 
@@ -28,7 +29,8 @@ function RecipePage() {
     const router = useRouter();
     const recipe = Route.useLoaderData();
     const { user } = Route.useRouteContext();
-    const back = () => router.navigate({ to: '/' });
+    // Back returns to Recepty as the User left it.
+    const back = () => router.navigate({ to: '/', search: lastRecipesSearch() });
 
     if (!recipe.ok) {
         return (
@@ -71,12 +73,12 @@ function RecipeView({ recipe, user, onBack }: Readonly<{ recipe: RecipeDetail; u
             showOutcome('recipe', { kind: 'error', message: t(recipeErrorKey(result.error)) });
             // A Recipe someone deleted meanwhile is gone: there is nothing left on this page.
             if (result.error === RecipeErrorCode.NOT_FOUND) {
-                await router.navigate({ to: '/' });
+                await router.navigate({ to: '/', search: lastRecipesSearch() });
             }
             return;
         }
         showOutcome('recipe', { kind: 'success', message: t('recipes.deleted', { name: recipe.name }) });
-        await router.navigate({ to: '/' });
+        await router.navigate({ to: '/', search: lastRecipesSearch() });
     };
 
     return (

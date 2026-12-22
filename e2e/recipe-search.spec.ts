@@ -138,4 +138,21 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await page.goto('/?page=9');
     await expect(page.getByTestId('recipes-page')).toHaveText('Strana 2 z 2');
     await expect(names).toHaveText(['Koláč 02', 'Koláč 01']);
+
+    // Back from a Recipe's page returns to the list as it was: its search, sort, direction and page.
+    // "ol" is in every Koláč and in Cesnaková polievka: 17 Recipes, on two pages.
+    await page.getByTestId('recipes-search').fill('ol');
+    await page.getByTestId('recipes-search').press('Enter');
+    await pick(page, 'recipes-sort', 'Názov');
+    await page.getByTestId('recipes-order').click();
+    await page.getByTestId('recipes-next').click();
+    await expect(names).toHaveText(['Koláč 16']);
+    await names.first().click();
+    await expect(page.getByTestId('recipe_title')).toHaveText('Koláč 16');
+    await page.getByTestId('recipe_back').click();
+    await expect(names).toHaveText(['Koláč 16']);
+    await expect(page.getByTestId('recipes-page')).toHaveText('Strana 2 z 2');
+    await expect(page.getByTestId('recipes-search')).toHaveValue('ol');
+    await expect(page.getByTestId('recipes-sort')).toHaveAttribute('title', 'Zoradiť podľa: Názov');
+    await expect(page.getByTestId('recipes-order')).toHaveAttribute('title', 'Poradie: Vzostupne');
 });

@@ -2,6 +2,7 @@
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, stripSearchParams, useRouter } from '@tanstack/react-router';
 import { Button, Card, Flex, Grid, Notice, Page } from '@tfilo/tope-ui';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canAddRecipe } from '../../permissions/permissions';
 import { RecipeFilters } from '../../recipes/recipe-filters';
@@ -13,6 +14,7 @@ import {
     type RecipeSearch
 } from '../../recipes/recipe-search.schema';
 import { recipeErrorKey } from '../../recipes/recipes.errors';
+import { rememberRecipesSearch } from '../../recipes/recipes-return';
 import { recipeFilterOptionsFn, searchRecipesFn } from '../../recipes/recipes.functions';
 import type { RecipeCard as RecipeCardData } from '../../recipes/recipes.server';
 import { runAction } from '../../run-action';
@@ -56,6 +58,8 @@ function RecipesPage() {
     const search = Route.useSearch();
     const { options, results } = Route.useLoaderData();
     const showPage = (next: RecipeSearch) => navigate({ search: next });
+    // Leaving a Recipe's page, or deleting it, returns to this list.
+    useEffect(() => rememberRecipesSearch(search), [search]);
 
     return (
         <Page
