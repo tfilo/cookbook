@@ -10,7 +10,7 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeDetail } from '../../../recipes/recipes.server';
 import { formatQuantity, ingredientLine } from '../../../recipes/ingredient-line';
-import { isScalable, parseScaleEntry, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
+import { isScalable, isScaleEntry, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
 import { PictureLightbox } from '../../../recipes/picture-lightbox';
 import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
@@ -64,10 +64,10 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
     // The small Picture clicked to open the lightbox gets focus back when it closes.
     const openedFrom = useRef<HTMLButtonElement | null>(null);
     // The portions cooked, or the multiplier, as typed. It only changes what is shown; nothing is saved.
-    const scaleForm = useAppForm({ defaultValues: { entered: String(recipe.servings ?? 1) } });
-    const entered = useSelector(scaleForm.store, (state) => parseScaleEntry(state.values.entered));
+    const scaleForm = useAppForm({ defaultValues: { entered: (recipe.servings ?? 1) as number | null } });
+    const entered = useSelector(scaleForm.store, (state) => state.values.entered);
     // While what is typed is not valid, the quantities are shown as saved.
-    const scale: Scale | undefined = entered === null ? undefined : { servings: recipe.servings, entered };
+    const scale: Scale | undefined = isScaleEntry(entered) ? { servings: recipe.servings, entered } : undefined;
 
     return (
         <Page
@@ -83,19 +83,23 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                             name='entered'
                             validators={{
                                 onChange: ({ value }) =>
-                                    parseScaleEntry(value) === null
-                                        ? t('validation.scale.invalid', {
+                                    isScaleEntry(value)
+                                        ? undefined
+                                        : t('validation.scale.invalid', {
                                               min: formatQuantity(String(SCALE_MIN)),
                                               max: formatQuantity(String(SCALE_MAX))
                                           })
-                                        : undefined
                             }}
                         >
                             {(field) => (
                                 <field.Input
                                     data-testid='recipe-scale'
                                     label={t(recipe.servings === null ? 'recipes.detail.multiplier' : 'recipes.detail.portions')}
-                                    inputMode='decimal'
+                                    type='number'
+                                    // The arrows add or take away one portion; decimals, such as 1,5, can still be typed.
+                                    // No `min`: the browser would count steps from it (0,1, 1,1, 2,1…). The validator checks it.
+                                    step={1}
+                                    max={SCALE_MAX}
                                 />
                             )}
                         </scaleForm.AppField>

@@ -7,20 +7,18 @@ export type Scale = { servings: number | null; entered: number };
 export const SCALE_MIN = 0.1;
 export const SCALE_MAX = 100;
 
-/** Digits with at most two decimals after a dot: no sign, exponent or thousands separator. */
-const SCALE_ENTRY = /^\d+(\.\d{1,2})?$/;
-
 /**
- * The portions or the multiplier as the User typed them, with a decimal comma or a dot, such as "1,5"; null unless it
- * is a number from SCALE_MIN to SCALE_MAX with at most two decimals.
+ * Whether the portions or the multiplier, as the number input gives it (null when empty or not a number), is one the
+ * quantities can be scaled by: a number from SCALE_MIN to SCALE_MAX with at most two decimals.
  */
-export function parseScaleEntry(text: string): number | null {
-    const normalized = text.trim().replace(',', '.');
-    if (!SCALE_ENTRY.test(normalized)) {
-        return null;
-    }
-    const entered = Number(normalized);
-    return entered >= SCALE_MIN && entered <= SCALE_MAX ? entered : null;
+export function isScaleEntry(entered: number | null): entered is number {
+    return (
+        entered !== null &&
+        entered >= SCALE_MIN &&
+        entered <= SCALE_MAX &&
+        // Hundredths stay whole: 1,25 is 125, while 1,125 is 112,5. The tolerance absorbs binary floating-point error.
+        Math.abs(entered * 100 - Math.round(entered * 100)) < 1e-6
+    );
 }
 
 /** A positive decimal with at most two decimals, such as "0.5", in hundredths: 50. */

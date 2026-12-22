@@ -247,7 +247,10 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     const portions = evaPage.getByTestId('recipe-scale');
     await expect(evaPage.getByTestId('recipe-scale_label')).toHaveText('Počet porcií');
     await expect(portions).toHaveValue('4');
-    await portions.fill('6');
+    // The up arrow adds one portion at a time.
+    await portions.press('ArrowUp');
+    await portions.press('ArrowUp');
+    await expect(portions).toHaveValue('6');
     await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['30 g maslo', '2,25 g múka']);
     await expect(evaPage.getByTestId('recipe-section-1-ingredients').locator('li')).toHaveText(['št. soľ', '375 g hríby']);
     // The small Pictures, after the Methods and before the Sources, in their order.

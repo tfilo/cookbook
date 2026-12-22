@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isScalable, parseScaleEntry, scaleQuantity } from './recipe-scale';
+import { isScaleEntry, isScalable, scaleQuantity } from './recipe-scale';
 
 describe('scaleQuantity', () => {
     it('recalculates a quantity for the portions cooked, from the Servings it makes', () => {
@@ -30,40 +30,24 @@ describe('scaleQuantity', () => {
     });
 });
 
-describe('parseScaleEntry', () => {
-    it.each([
-        ['4', 4],
-        ['1,5', 1.5],
-        ['1.5', 1.5],
-        [' 2 ', 2],
-        ['0,1', 0.1],
-        ['0,25', 0.25],
-        ['100', 100],
-        ['100,00', 100],
-        ['007', 7]
-    ])('accepts %j as %j', (text, expected) => {
-        expect(parseScaleEntry(text)).toBe(expected);
+describe('isScaleEntry', () => {
+    it.each([4, 1.5, 0.1, 0.25, 100])('accepts %j', (entered) => {
+        expect(isScaleEntry(entered)).toBe(true);
     });
 
     it.each([
-        ['nothing', ''],
-        ['only spaces', '   '],
-        ['zero', '0'],
-        ['below the smallest', '0,09'],
-        ['above the largest', '100,01'],
-        ['far above the largest', '1000'],
-        ['negative', '-2'],
-        ['three decimals', '1,125'],
-        ['a decimal separator without digits after it', '2,'],
-        ['a decimal separator without digits before it', ',5'],
-        ['two decimal separators', '1,2,5'],
-        ['a comma and a dot', '1.2,5'],
-        ['an exponent', '1e1'],
-        ['a multiplication sign', '2×'],
-        ['words', 'dva'],
-        ['Infinity', 'Infinity']
-    ])('rejects %s (%j)', (_, text) => {
-        expect(parseScaleEntry(text)).toBeNull();
+        // The number input gives null when it is empty or holds what is not a number.
+        ['nothing', null],
+        ['zero', 0],
+        ['below the smallest', 0.09],
+        ['above the largest', 100.01],
+        ['far above the largest', 1000],
+        ['negative', -2],
+        ['three decimals', 1.125],
+        ['not a number', Number.NaN],
+        ['Infinity', Number.POSITIVE_INFINITY]
+    ])('rejects %s (%j)', (_, entered) => {
+        expect(isScaleEntry(entered)).toBe(false);
     });
 });
 
