@@ -258,8 +258,10 @@ function RecipeSections({
 function RelatedRecipe({ recipe, scale, testId }: Readonly<{ recipe: RecipeContent; scale: Scale | undefined; testId: string }>) {
     return (
         <div data-testid={testId}>
-            {/* Bordered, unlike the page's other Sections, so it reads as a Recipe of its own within this one. */}
-            <Section title={recipe.name}>
+            <Section
+                title={recipe.name}
+                hasBorder={false}
+            >
                 <RecipeSections
                     sections={recipe.sections}
                     scale={scale}
