@@ -73,7 +73,7 @@ async function formPictures(page: Page): Promise<(string | null)[]> {
 /** From Recepty, opens the add page and fills in the name `name` and the Category Polievky. */
 async function startSoup(page: Page, name: string) {
     await page.getByTestId('header_menu_item_0').click();
-    await page.getByTestId('recipes-create').click();
+    await page.getByTestId('recipes_action_0').click();
     await page.getByTestId('recipe-name').fill(name);
     await choose(page, 'recipe-category', 'Polievky');
 }
@@ -181,7 +181,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     const evaPage = await evaContext.newPage();
     await submitLogin(evaPage, 'eva');
     await expect(evaPage.getByTestId('recipes_title')).toBeVisible();
-    await expect(evaPage.getByTestId('recipes-create')).toHaveCount(0);
+    await expect(evaPage.getByTestId('recipes_action_0')).toHaveCount(0);
     const card = evaPage.getByTestId(/^recipes-card-[0-9a-f-]+$/);
     await expect(card).toHaveCount(1);
     await expect(card).toHaveText('Hríbová polievka' + 'Z čerstvých hríbov.');

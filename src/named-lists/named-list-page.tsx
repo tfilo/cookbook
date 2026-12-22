@@ -35,27 +35,62 @@ type NamedListProps = Readonly<{
     functions: NamedListFunctions;
 }>;
 
-/** The Admin's page of the named list `list`: its title and the list. */
+/** The Admin's page of the named list `list`: its title with the add button, and the list. */
 export function NamedListPage(props: NamedListProps) {
+    const { list, items } = props;
     const { t } = useTranslation();
+    const state = useNamedList(props);
 
     return (
         <Page
-            data-testid={props.list}
-            title={t(`${props.list}.title`)}
+            data-testid={list}
+            title={t(`${list}.title`)}
+            actions={
+                items.ok ? [{ label: t(`${list}.create`), icon: PlusIcon, disabled: state.busy, onClick: state.startCreating }] : undefined
+            }
         >
-            <NamedList {...props} />
+            <NamedListContent
+                {...props}
+                state={state}
+            />
         </Page>
     );
 }
 
 /**
- * The named list `list`, sorted the Slovak way, with adding, renaming and deleting its items: the contents of its page,
- * or of a part of a page that shows more than one list, such as the Unit groups on Jednotky.
+ * The named list `list` with its add button above it, for a part of a page that shows more than one list, such as the
+ * Unit groups on Jednotky.
  */
-export function NamedList({ list, items, functions }: NamedListProps) {
+export function NamedList(props: NamedListProps) {
+    const { list, items } = props;
     const { t } = useTranslation();
-    const router = useRouter();
+    const state = useNamedList(props);
+
+    return (
+        <>
+            {items.ok && (
+                <Flex justify='end'>
+                    <Button
+                        data-testid={`${list}-create`}
+                        icon={PlusIcon}
+                        disabled={state.busy}
+                        onClick={state.startCreating}
+                    >
+                        {t(`${list}.create`)}
+                    </Button>
+                </Flex>
+            )}
+            <NamedListContent
+                {...props}
+                state={state}
+            />
+        </>
+    );
+}
+
+/** What the add button shares with the list: the item being added or renamed, the delete question, and whether an action runs. */
+function useNamedList({ list, functions }: NamedListProps) {
+    const { t } = useTranslation();
     const errorKey = namedListErrorKey(list);
     const [editing, setEditing] = useState<NamedItemEditing | null>(null);
     const confirmation = useDeleteConfirmation({
@@ -64,7 +99,17 @@ export function NamedList({ list, items, functions }: NamedListProps) {
         deletedMessage: ({ item }) => t(`${list}.deleted`, { name: item.name }),
         errorMessage: (error: NamedListErrorCode | 'UNEXPECTED') => t(errorKey(error))
     });
-    const { busy, setBusy, askToDelete: openDeleteQuestion } = confirmation;
+
+    return { editing, setEditing, startCreating: () => setEditing({ kind: 'create' }), confirmation, busy: confirmation.busy };
+}
+
+/** The items of the named list `list`, sorted the Slovak way, with renaming and deleting them, and the modals. */
+function NamedListContent({ list, items, functions, state }: NamedListProps & Readonly<{ state: ReturnType<typeof useNamedList> }>) {
+    const { t } = useTranslation();
+    const router = useRouter();
+    const errorKey = namedListErrorKey(list);
+    const { editing, setEditing, confirmation, busy } = state;
+    const { setBusy, askToDelete: openDeleteQuestion } = confirmation;
 
     /** Asks before deleting an item, saying how many Recipes use it when the list counts them. */
     const askToDelete = async (item: NamedItem) => {
@@ -106,32 +151,20 @@ export function NamedList({ list, items, functions }: NamedListProps) {
     return (
         <>
             {items.ok ? (
-                <>
-                    <Flex justify='end'>
-                        <Button
-                            data-testid={`${list}-create`}
-                            icon={PlusIcon}
-                            disabled={busy}
-                            onClick={() => setEditing({ kind: 'create' })}
-                        >
-                            {t(`${list}.create`)}
-                        </Button>
-                    </Flex>
-                    {items.value.length > 0 ? (
-                        <Table
-                            data-testid={`${list}-table`}
-                            columns={columns}
-                            data={items.value}
-                            onRowClick={(item) => {
-                                if (!busy) {
-                                    setEditing({ kind: 'change', item });
-                                }
-                            }}
-                        />
-                    ) : (
-                        <Notice data-testid={`${list}-empty`}>{t(`${list}.empty`)}</Notice>
-                    )}
-                </>
+                items.value.length > 0 ? (
+                    <Table
+                        data-testid={`${list}-table`}
+                        columns={columns}
+                        data={items.value}
+                        onRowClick={(item) => {
+                            if (!busy) {
+                                setEditing({ kind: 'change', item });
+                            }
+                        }}
+                    />
+                ) : (
+                    <Notice data-testid={`${list}-empty`}>{t(`${list}.empty`)}</Notice>
+                )
             ) : (
                 <Notice
                     variant='danger'
