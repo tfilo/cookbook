@@ -114,6 +114,12 @@
             "pictures": "Obrázky",
             "picture": "Obrázok {{number}} receptu {{name}}"
         },
+        "lightbox": {
+            "title": "Obrázky receptu {{name}}",
+            "previous": "Predchádzajúci obrázok",
+            "next": "Ďalší obrázok",
+            "close": "Zavrieť"
+        },
         "card": {
             "edit": "Upraviť recept"
         },

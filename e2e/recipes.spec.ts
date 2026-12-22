@@ -56,6 +56,20 @@ async function addIngredient(page: Page, section: number, name: string, unit: st
     await page.getByTestId(`${prefix}-quantity`).fill(quantity);
 }
 
+/** Swipes a finger across the middle of the screen, `direction` being where it moves, as a phone's touch screen sends it. */
+async function swipe(page: Page, direction: 'left' | 'right') {
+    const cdp = await page.context().newCDPSession(page);
+    const { width, height } = page.viewportSize()!;
+    const y = height / 2;
+    const [from, to] = direction === 'left' ? [width * 0.7, width * 0.3] : [width * 0.3, width * 0.7];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+    for (let step = 1; step <= 5; step++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * step) / 5, y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+}
+
 /**
  * Drags the handle with the test id `from` with the mouse onto the handle `to`, and drops it there. Both must fit on the
  * screen together: the mouse only reaches what is in view.
@@ -229,15 +243,63 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(evaPage.getByTestId('recipe-section-1-method')).toHaveCount(0);
     await expect(evaPage.getByTestId('recipe-section-2-ingredients')).toHaveCount(0);
     expect(await evaPage.getByTestId('recipe-section-2-method').innerText()).toBe(METHOD);
-    // The small Pictures, after the Methods and before the Sources, in their order, each opening the large one.
-    const pictures = evaPage.getByTestId('recipe-pictures').locator('a');
+    // The small Pictures, after the Methods and before the Sources, in their order.
+    const pictures = evaPage.getByTestId('recipe-pictures').locator('button');
     await expect(pictures).toHaveCount(2);
-    await expect(pictures.nth(0)).toHaveAttribute('href', `/pictures/${heic}/large`);
-    await expect(pictures.nth(1)).toHaveAttribute('href', `/pictures/${soup}/large`);
     await expect(pictures.locator('img').nth(0)).toHaveAttribute('src', `/pictures/${heic}/small`);
+    await expect(pictures.locator('img').nth(1)).toHaveAttribute('src', `/pictures/${soup}/small`);
     for (const image of await pictures.locator('img').all()) {
         await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
     }
+
+    // Clicking a Picture opens it full screen, large, loading only its large file and the next one's.
+    const largeLoaded: string[] = [];
+    evaPage.on('request', (request) => {
+        const match = /\/pictures\/([0-9a-f-]+)\/large$/.exec(request.url());
+        if (match) {
+            largeLoaded.push(match[1]);
+        }
+    });
+    const lightbox = evaPage.getByTestId('picture-lightbox');
+    const lightboxImage = evaPage.getByTestId('picture-lightbox-image');
+    const previous = evaPage.getByTestId('picture-lightbox-previous');
+    const next = evaPage.getByTestId('picture-lightbox-next');
+    await evaPage.getByTestId('recipe-picture-1').click();
+    await expect(lightbox).toBeVisible();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await expect(lightboxImage).toHaveAccessibleName('Obrázok 2 receptu Hríbová polievka');
+    // Focus is in the lightbox. The next one ahead of the last is the first.
+    await expect(previous).toBeFocused();
+    await expect.poll(() => largeLoaded).toEqual([soup, heic]);
+    // Escape closes it, and focus goes back to the Picture clicked.
+    await evaPage.keyboard.press('Escape');
+    await expect(lightbox).toBeHidden();
+    await expect(evaPage.getByTestId('recipe-picture-1')).toBeFocused();
+
+    // The buttons, the arrow keys (also after a click on the Picture) and swiping move between the Pictures, going
+    // round from the last to the first and back.
+    await evaPage.getByTestId('recipe-picture-0').click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await next.click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await next.click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await previous.click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await lightboxImage.click();
+    await evaPage.keyboard.press('ArrowRight');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await evaPage.keyboard.press('ArrowLeft');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await swipe(evaPage, 'left');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await swipe(evaPage, 'right');
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    // Both large files were loaded once; moving between them loaded nothing more.
+    expect(largeLoaded).toEqual([soup, heic]);
+    await evaPage.getByTestId('picture-lightbox-close').click();
+    await expect(lightbox).toBeHidden();
+    await expect(evaPage.getByTestId('recipe-picture-0')).toBeFocused();
     // Only logged-in Users get the files.
     const large = await evaPage.request.get(`/pictures/${heic}/large`);
     expect(large.status()).toBe(200);
