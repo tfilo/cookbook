@@ -107,7 +107,7 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
                             buttonProps={{
                                 icon: ArrowsUpDownIcon,
                                 showChildren: false,
-                                variant: 'outline',
+                                variant: 'primary',
                                 title: t('recipes.search.sortBy', { sort: sortLabel(sort) })
                             }}
                             options={RECIPE_SORTS.map((value) => ({
@@ -124,7 +124,7 @@ export function RecipeFilters({ search, options, onSearch }: RecipeFiltersProps)
                             buttonProps={{
                                 icon: order === 'asc' ? BarsArrowUpIcon : BarsArrowDownIcon,
                                 showChildren: false,
-                                variant: 'outline',
+                                variant: 'primary',
                                 title: t('recipes.search.orderBy', { order: orderLabel(order) })
                             }}
                             options={SORT_ORDERS.map((value) => ({

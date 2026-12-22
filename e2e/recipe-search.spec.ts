@@ -69,9 +69,15 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await expect(page).toHaveURL(/page=2/);
 
     // The search runs while typing, in the name and short description, ignoring letter case and accents.
-    await page.getByTestId('recipes-search').pressSequentially('KAPUSTA', { delay: 50 });
+    // The box keeps its focus when it searches, so typing goes on after a pause.
+    const searchBox = page.getByTestId('recipes-search');
+    await searchBox.pressSequentially('KAP', { delay: 50 });
+    await expect(page).toHaveURL(/q=KAP$/);
+    await expect(searchBox).toBeFocused();
+    await page.keyboard.type('USTA', { delay: 50 });
     await expect(names).toHaveText([kapustnica]);
     await expect(page).toHaveURL(/q=KAPUSTA/);
+    await expect(searchBox).toBeFocused();
     await expect(page).not.toHaveURL(/page=/);
     await expect(page.getByTestId('recipes-pages')).toHaveCount(0);
 
