@@ -33,10 +33,10 @@ export const registrationStartSchema = z.object({ email: emailSchema });
 export const linkTokenSchema = z.object({ token: z.string().min(1).max(200) });
 
 /** A new password that follows the password rules, typed twice. */
-const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string() };
+export const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string({ error: translated('validation.required') }) };
 
 /** Adds the check that the password was typed the same way twice. */
-const withMatchingPasswords = <T extends z.ZodType<{ password: string; passwordConfirmation: string }>>(schema: T) =>
+export const withMatchingPasswords = <T extends z.ZodType<{ password: string; passwordConfirmation: string }>>(schema: T) =>
     schema.refine((value) => value.password === value.passwordConfirmation, {
         error: translated('validation.password.mismatch'),
         path: ['passwordConfirmation']
@@ -58,14 +58,17 @@ export const passwordResetRequestSchema = z.object({ identifier: identifierSchem
 /** Setting a new password from a reset link. */
 export const passwordResetSchema = withMatchingPasswords(linkTokenSchema.extend(newPasswordShape));
 
-/** Login with a username or an email. The password is not checked against the rules, only against the stored hash. */
-export const loginSchema = z.object({
-    identifier: identifierSchema,
-    password: z
-        .string()
-        .min(1, { error: translated('validation.required') })
-        .max(128)
-});
+/**
+ * A password typed to prove who the User is, at login or before changing the password or the email. It is not checked
+ * against the password rules, only against the stored hash.
+ */
+export const currentPasswordSchema = z
+    .string({ error: translated('validation.required') })
+    .min(1, { error: translated('validation.required') })
+    .max(128, { error: translated('validation.password.tooLong') });
+
+/** Login with a username or an email. */
+export const loginSchema = z.object({ identifier: identifierSchema, password: currentPasswordSchema });
 
 export type RegistrationStartInput = z.infer<typeof registrationStartSchema>;
 export type RegistrationCompleteInput = z.infer<typeof registrationCompleteSchema>;

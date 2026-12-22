@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -11,8 +11,9 @@ import { authErrorKey } from '../../auth/auth-error-key';
 import { placeRefusal } from '../../form-refusal';
 import { runAction } from '../../run-action';
 import { showToast } from '../../components/toast';
-import { MessagePage } from '../../components/message-page';
+import { InvalidLinkPage } from '../../components/invalid-link-page';
 import { UserState } from '../../generated/prisma/enums';
+import { redirectIfLoggedIn } from '../../auth/redirect-if-logged-in';
 
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
@@ -22,11 +23,7 @@ const fieldOfError = {
 // Step 2 of Registration, opened from the emailed link: the visitor picks a username and password.
 export const Route = createFileRoute('/register/verify')({
     validateSearch: z.object({ token: z.string().catch('') }),
-    beforeLoad: ({ context }) => {
-        if (context.user) {
-            throw redirect({ to: '/' });
-        }
-    },
+    beforeLoad: redirectIfLoggedIn,
     loaderDeps: ({ search }) => ({ token: search.token }),
     // Checks the link without using it up; it is used only when the User is created.
     loader: ({ deps }) =>
@@ -83,18 +80,12 @@ function VerifyPage() {
 
     if (!tokenCheck.ok) {
         return (
-            <MessagePage
+            <InvalidLinkPage
                 data-testid='verify'
                 title={t('auth.verify.title')}
+                message={t(authErrorKey(tokenCheck.error))}
                 action={<LoginButton label={t('auth.register.backToLogin')} />}
-            >
-                <Notice
-                    variant='danger'
-                    data-testid='verify-error'
-                >
-                    {t(authErrorKey(tokenCheck.error))}
-                </Notice>
-            </MessagePage>
+            />
         );
     }
 

@@ -1,34 +1,27 @@
 import type { SessionUser } from '../auth/auth.types';
 import {
     VERIFICATION_LINK_HOURS,
-    assertLinkTokenUsable,
     cancelPendingEmailChange,
     createLinkToken,
-    type LinkTokenRefusal
+    findUsableToken,
+    type LinkTokenRefusals
 } from '../auth/link-token.server';
 import { setNewPassword } from '../auth/new-password.server';
 import { hashPassword, verifyPassword } from '../auth/password.server';
-import { hashToken } from '../auth/token.server';
 import { lockUserRow } from '../auth/user-lock.server';
 import { db } from '../db.server';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, UserState, type Prisma } from '../generated/prisma/client';
-import type { Mailer } from '../mail/mailer.types';
+import type { MailDeps } from '../mail/mailer.types';
 import { ProfileError, ProfileErrorCode } from './profile.errors';
 import { lockAndFindTakenIdentity } from '../users/user-identity.server';
 import type { EmailChangeInput, PasswordChangeInput, UsernameChangeInput } from './profile.schema';
 
-export type ProfileDeps = {
-    mailer: Mailer;
-    /** Public base URL for links in emails, without a trailing slash. */
-    appUrl: string;
-};
-
-const EMAIL_TOKEN_ERRORS: Record<LinkTokenRefusal, ProfileErrorCode> = {
-    invalid: ProfileErrorCode.EMAIL_TOKEN_INVALID,
-    used: ProfileErrorCode.EMAIL_TOKEN_USED,
-    expired: ProfileErrorCode.EMAIL_TOKEN_EXPIRED
+const EMAIL_TOKEN_REFUSALS: LinkTokenRefusals = {
+    invalid: () => new ProfileError(ProfileErrorCode.EMAIL_TOKEN_INVALID),
+    used: () => new ProfileError(ProfileErrorCode.EMAIL_TOKEN_USED),
+    expired: () => new ProfileError(ProfileErrorCode.EMAIL_TOKEN_EXPIRED)
 };
 
 /**
@@ -93,7 +86,7 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
  * Another User's email, in any letter case, is refused: the User is logged in, so telling them reveals nothing a
  * visitor could not learn.
  */
-export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
+export async function requestEmailChange(deps: MailDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
     // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
     const currentHash = await assertCurrentPassword(actor, input.currentPassword);
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
@@ -147,13 +140,18 @@ export async function requestEmailChange(deps: ProfileDeps, actor: SessionUser, 
  * a link sent before the User was disabled no longer works.
  */
 async function findUsableEmailToken(client: Prisma.TransactionClient, token: string, now: string) {
-    const stored = await client.emailVerificationToken.findUnique({
-        where: { tokenHash: hashToken(token) },
-        include: { user: { select: { state: true } } }
-    });
-    const ofActiveUser =
-        stored?.purpose === EmailVerificationPurpose.EMAIL_CHANGE && stored.user?.state === UserState.ACTIVE ? stored : null;
-    const usable = assertLinkTokenUsable(ofActiveUser, now, (reason) => new ProfileError(EMAIL_TOKEN_ERRORS[reason]));
+    const usable = await findUsableToken(
+        async (tokenHash) => {
+            const stored = await client.emailVerificationToken.findUnique({
+                where: { tokenHash },
+                include: { user: { select: { state: true } } }
+            });
+            return stored?.purpose === EmailVerificationPurpose.EMAIL_CHANGE && stored.user?.state === UserState.ACTIVE ? stored : null;
+        },
+        token,
+        now,
+        EMAIL_TOKEN_REFUSALS
+    );
     return { ...usable, userId: usable.userId! };
 }
 

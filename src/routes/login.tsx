@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -10,15 +10,12 @@ import { usePasswordVisibility } from '../auth/use-password-visibility';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { showToast } from '../components/toast';
+import { redirectIfLoggedIn } from '../auth/redirect-if-logged-in';
 
 export const Route = createFileRoute('/login')({
     // `redirect` is the page the User wanted before being sent here.
     validateSearch: z.object({ redirect: z.string().optional().catch(undefined) }),
-    beforeLoad: ({ context }) => {
-        if (context.user) {
-            throw redirect({ to: '/' });
-        }
-    },
+    beforeLoad: redirectIfLoggedIn,
     loader: async () => ({ registrationEnabled: await getRegistrationEnabled() }),
     component: LoginPage
 });

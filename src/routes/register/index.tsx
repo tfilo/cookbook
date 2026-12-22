@@ -7,13 +7,12 @@ import { registrationStartSchema } from '../../auth/auth.schema';
 import { authErrorKey } from '../../auth/auth-error-key';
 import { runAction } from '../../run-action';
 import { showToast } from '../../components/toast';
+import { redirectIfLoggedIn } from '../../auth/redirect-if-logged-in';
 
 // Step 1 of Registration: the visitor enters an email and gets a verification link.
 export const Route = createFileRoute('/register/')({
     beforeLoad: async ({ context }) => {
-        if (context.user) {
-            throw redirect({ to: '/' });
-        }
+        redirectIfLoggedIn({ context });
         // With Registration off the page does not exist; its server functions refuse requests as well.
         if (!(await getRegistrationEnabled())) {
             throw redirect({ to: '/login' });

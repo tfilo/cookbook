@@ -20,11 +20,14 @@ export function deleteSessionCookie() {
     deleteCookie(SESSION_COOKIE, sessionCookieOptions);
 }
 
+/** The request's session: its Active User and the session cookie's token. */
+export type RequestSession = { user: SessionUser; token: string };
+
 /**
- * The Active User of the request's session cookie, or null. Each call extends the session to 30 days,
- * in the database and in the cookie; a cookie that no longer opens a session is deleted.
+ * The request's session, or null. Each call extends the session to 30 days, in the database and in the cookie; a
+ * cookie that no longer opens a session is deleted.
  */
-export async function readSessionUser(): Promise<SessionUser | null> {
+export async function readSession(): Promise<RequestSession | null> {
     const token = getSessionCookie();
     if (!token) {
         return null;
@@ -35,14 +38,10 @@ export async function readSessionUser(): Promise<SessionUser | null> {
         return null;
     }
     setSessionCookie(token);
-    return session.user;
+    return { user: session.user, token };
 }
 
-/** The Active User of the request's session. Without one the request is refused with the error `refusal` makes. */
-export async function requireSessionUser(refusal: () => Error): Promise<SessionUser> {
-    const user = await readSessionUser();
-    if (!user) {
-        throw refusal();
-    }
-    return user;
+/** The Active User of the request's session cookie, or null, extending the session like `readSession`. */
+export async function readSessionUser(): Promise<SessionUser | null> {
+    return (await readSession())?.user ?? null;
 }

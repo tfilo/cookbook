@@ -2,14 +2,13 @@ import { db } from '../db.server';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
 import { UserState, type Prisma } from '../generated/prisma/client';
-import type { Mailer } from '../mail/mailer.types';
+import type { MailDeps } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
-import { assertLinkTokenUsable, createLinkToken, longExpiredLinkWhere, type LinkTokenRefusal } from './link-token.server';
+import { createLinkToken, findUsableToken, longExpiredLinkWhere, type LinkTokenRefusals } from './link-token.server';
 import { setNewPassword } from './new-password.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
-import { hashToken } from './token.server';
 import { lockUserRow } from './user-lock.server';
 
 /**
@@ -24,16 +23,10 @@ const PASSWORD_LINK_HOURS = {
 
 export type PasswordLinkTemplate = keyof typeof PASSWORD_LINK_HOURS;
 
-const RESET_TOKEN_ERRORS: Record<LinkTokenRefusal, AuthErrorCode> = {
-    invalid: AuthErrorCode.RESET_TOKEN_INVALID,
-    used: AuthErrorCode.RESET_TOKEN_USED,
-    expired: AuthErrorCode.RESET_TOKEN_EXPIRED
-};
-
-export type PasswordResetDeps = {
-    mailer: Mailer;
-    /** Public base URL for links in emails, without a trailing slash. */
-    appUrl: string;
+const RESET_TOKEN_REFUSALS: LinkTokenRefusals = {
+    invalid: () => new AuthError(AuthErrorCode.RESET_TOKEN_INVALID),
+    used: () => new AuthError(AuthErrorCode.RESET_TOKEN_USED),
+    expired: () => new AuthError(AuthErrorCode.RESET_TOKEN_EXPIRED)
 };
 
 type ResetLinkUser = { id: string; username: string; email: string };
@@ -42,12 +35,7 @@ type ResetLinkUser = { id: string; username: string; email: string };
  * Emails a User a single-use link to set a password with the given template, and waits until it is sent.
  * Both templates link to the same reset page and differ only in their wording and in how long the link works.
  */
-export async function sendPasswordLink(
-    deps: PasswordResetDeps,
-    user: ResetLinkUser,
-    template: PasswordLinkTemplate,
-    now: string
-): Promise<void> {
+export async function sendPasswordLink(deps: MailDeps, user: ResetLinkUser, template: PasswordLinkTemplate, now: string): Promise<void> {
     const validHours = PASSWORD_LINK_HOURS[template];
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/reset-password');
     await db.passwordResetToken.create({
@@ -68,7 +56,7 @@ export async function sendPasswordLink(
  * answering. The link is created and emailed afterwards, without waiting for it, so neither the database write nor the
  * much slower sending lets the response time reveal who is a User. A failure is logged.
  */
-export async function requestPasswordReset(deps: PasswordResetDeps, input: PasswordResetRequestInput, now: string): Promise<void> {
+export async function requestPasswordReset(deps: MailDeps, input: PasswordResetRequestInput, now: string): Promise<void> {
     // username and email are citext, so both matches ignore letter case.
     const user = await db.user.findFirst({
         where: { OR: [{ username: input.identifier }, { email: input.identifier }], state: UserState.ACTIVE },
@@ -87,11 +75,13 @@ export async function requestPasswordReset(deps: PasswordResetDeps, input: Passw
  * a link sent before the User was disabled no longer works.
  */
 async function findUsableResetToken(client: Prisma.TransactionClient, token: string, now: string) {
-    const stored = await client.passwordResetToken.findUnique({
-        where: { tokenHash: hashToken(token) },
-        include: { user: { select: { username: true, state: true } } }
-    });
-    const usable = assertLinkTokenUsable(stored, now, (reason) => new AuthError(RESET_TOKEN_ERRORS[reason]));
+    const usable = await findUsableToken(
+        (tokenHash) =>
+            client.passwordResetToken.findUnique({ where: { tokenHash }, include: { user: { select: { username: true, state: true } } } }),
+        token,
+        now,
+        RESET_TOKEN_REFUSALS
+    );
     // Whoever holds the link can read the User's email, so telling them the User's state reveals nothing new.
     assertUserActive(usable.user.state);
     return usable;

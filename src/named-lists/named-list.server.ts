@@ -1,13 +1,15 @@
 // The services behind a named list (Kategórie, Značky, the Unit groups on Jednotky): an Admin lists, adds, renames and deletes its items.
 import type { SessionUser } from '../auth/auth.types';
-import { Prisma } from '../generated/prisma/client';
+import { manageGuards } from '../manage-guards';
+import { refusePrisma } from '../prisma-refusal.server';
 import { NamedListError, NamedListErrorCode } from './named-list.errors';
 import type { NameFormInput, RenameNamedItemInput } from './named-list.schema';
 
 /** One row of a named list. */
 export type NamedItem = { id: string; name: string };
 
-const namedItemSelect = { id: true, name: true } as const;
+/** The columns a NamedItem is read from. */
+export const namedItemSelect = { id: true, name: true } as const;
 
 /**
  * The Prisma table of a named list, such as `db.tag`: the operations its service uses. Its `name` column is citext
@@ -21,47 +23,18 @@ export type NamedListTable = {
     deleteMany(args: { where: { id: string } }): Promise<{ count: number }>;
 };
 
-/** Turns the unique index's refusal of a name another item has, whatever its letter case, into NAME_TAKEN. */
-async function refuseTakenName<T>(write: () => Promise<T>): Promise<T> {
-    try {
-        return await write();
-    } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-            throw new NamedListError(NamedListErrorCode.NAME_TAKEN);
-        }
-        throw error;
-    }
-}
+/** The unique index's refusal of a name another item has, whatever its letter case: NAME_TAKEN. */
+const nameTaken = { P2002: () => new NamedListError(NamedListErrorCode.NAME_TAKEN) };
 
-/** Turns a foreign key's refusal to delete an item that something still refers to into IN_USE. */
-async function refuseItemInUse<T>(remove: () => Promise<T>): Promise<T> {
-    try {
-        return await remove();
-    } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
-            throw new NamedListError(NamedListErrorCode.IN_USE);
-        }
-        throw error;
-    }
-}
+/** A foreign key's refusal to delete an item that something still refers to: IN_USE. */
+const itemInUse = { P2003: () => new NamedListError(NamedListErrorCode.IN_USE) };
 
 /**
  * The services of the named list kept in `table`. Each refuses the acting User, whom the caller resolved from an
  * Active session, unless `canManage` allows them.
  */
 export function namedListService(table: NamedListTable, canManage: (actor: SessionUser) => boolean) {
-    function assertCanManage(actor: SessionUser) {
-        if (!canManage(actor)) {
-            throw new NamedListError(NamedListErrorCode.FORBIDDEN);
-        }
-    }
-
-    /** Refuses with NOT_FOUND when a write touched no row: the item was deleted meanwhile. */
-    function assertFound({ count }: { count: number }) {
-        if (count === 0) {
-            throw new NamedListError(NamedListErrorCode.NOT_FOUND);
-        }
-    }
+    const { assertCanManage, assertFound } = manageGuards(canManage, (code) => new NamedListError(NamedListErrorCode[code]));
 
     return {
         /** Every item, sorted by name the Slovak way: the column's collation does it. */
@@ -73,13 +46,19 @@ export function namedListService(table: NamedListTable, canManage: (actor: Sessi
         /** Adds an item. Its name must differ from every other item's, whatever the letter case. */
         async create(actor: SessionUser, input: NameFormInput): Promise<NamedItem> {
             assertCanManage(actor);
-            return refuseTakenName(() => table.create({ data: { name: input.name }, select: namedItemSelect }));
+            return table
+                .create({ data: { name: input.name }, select: namedItemSelect })
+                .catch((error: unknown) => refusePrisma(error, nameTaken));
         },
 
         /** Gives an item a new name, unique like a new one's. Refused when the item was deleted meanwhile. */
         async rename(actor: SessionUser, input: RenameNamedItemInput): Promise<void> {
             assertCanManage(actor);
-            assertFound(await refuseTakenName(() => table.updateMany({ where: { id: input.id }, data: { name: input.name } })));
+            assertFound(
+                await table
+                    .updateMany({ where: { id: input.id }, data: { name: input.name } })
+                    .catch((error: unknown) => refusePrisma(error, nameTaken))
+            );
         },
 
         /**
@@ -88,7 +67,7 @@ export function namedListService(table: NamedListTable, canManage: (actor: Sessi
          */
         async remove(actor: SessionUser, id: string): Promise<void> {
             assertCanManage(actor);
-            assertFound(await refuseItemInUse(() => table.deleteMany({ where: { id } })));
+            assertFound(await table.deleteMany({ where: { id } }).catch((error: unknown) => refusePrisma(error, itemInUse)));
         }
     };
 }

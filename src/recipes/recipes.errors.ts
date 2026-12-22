@@ -3,6 +3,8 @@ import { errorKeyFor } from '../error-key';
 
 /** Why an operation on a Recipe was refused. Each code has a Slovak message under `recipes.errors` in the translations. */
 export const RecipeErrorCode = {
+    /** The request has no session of an Active User. */
+    UNAUTHENTICATED: 'UNAUTHENTICATED',
     /** The acting User may not do this, such as a Viewer adding a Recipe. */
     FORBIDDEN: 'FORBIDDEN',
     /** The Recipe does not exist, or was deleted meanwhile. */

@@ -7,6 +7,8 @@ import type { NamedListKey } from './named-list-key';
  * `<list>.errors` in the translations, such as `tags.errors.NAME_TAKEN`.
  */
 export const NamedListErrorCode = {
+    /** The request has no session of an Active User. */
+    UNAUTHENTICATED: 'UNAUTHENTICATED',
     /** The acting User may not manage this list. */
     FORBIDDEN: 'FORBIDDEN',
     /** The item was deleted meanwhile, for example by another Admin. */

@@ -2,28 +2,23 @@ import { db } from '../db.server';
 import { addHours } from '../calendar-date';
 import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState, type Prisma } from '../generated/prisma/client';
-import type { Mailer } from '../mail/mailer.types';
+import type { MailDeps } from '../mail/mailer.types';
 import type { RegistrationCompleteInput, RegistrationStartInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { VERIFICATION_LINK_HOURS, assertLinkTokenUsable, createLinkToken, type LinkTokenRefusal } from './link-token.server';
+import { VERIFICATION_LINK_HOURS, createLinkToken, findUsableToken, type LinkTokenRefusals } from './link-token.server';
 import { hashPassword } from './password.server';
 import { sessionUserSelect } from './session.server';
 import { lockAndFindTakenIdentity } from '../users/user-identity.server';
-import { hashToken } from './token.server';
 
-const REGISTRATION_TOKEN_ERRORS: Record<LinkTokenRefusal, AuthErrorCode> = {
-    invalid: AuthErrorCode.TOKEN_INVALID,
-    used: AuthErrorCode.TOKEN_USED,
-    expired: AuthErrorCode.TOKEN_EXPIRED
+const REGISTRATION_TOKEN_REFUSALS: LinkTokenRefusals = {
+    invalid: () => new AuthError(AuthErrorCode.TOKEN_INVALID),
+    used: () => new AuthError(AuthErrorCode.TOKEN_USED),
+    expired: () => new AuthError(AuthErrorCode.TOKEN_EXPIRED)
 };
 
-export type RegistrationDeps = {
-    mailer: Mailer;
-    registrationEnabled: boolean;
-    /** Public base URL for links in emails, without a trailing slash. */
-    appUrl: string;
-};
+/** What Registration needs besides the mailer and the base URL of its links: whether it is enabled. */
+export type RegistrationDeps = MailDeps & { registrationEnabled: boolean };
 
 /** The User that Registration created. */
 export type RegisteredUser = SessionUser & { state: UserState };
@@ -66,11 +61,14 @@ export async function startRegistration(deps: RegistrationDeps, input: Registrat
 
 /** Throws unless the token is a Registration token that is unused and not yet expired. */
 async function findUsableRegistrationToken(client: Prisma.TransactionClient, token: string, now: string) {
-    const stored = await client.emailVerificationToken.findUnique({ where: { tokenHash: hashToken(token) } });
-    return assertLinkTokenUsable(
-        stored?.purpose === EmailVerificationPurpose.REGISTRATION ? stored : null,
+    return findUsableToken(
+        async (tokenHash) => {
+            const stored = await client.emailVerificationToken.findUnique({ where: { tokenHash } });
+            return stored?.purpose === EmailVerificationPurpose.REGISTRATION ? stored : null;
+        },
+        token,
         now,
-        (reason) => new AuthError(REGISTRATION_TOKEN_ERRORS[reason])
+        REGISTRATION_TOKEN_REFUSALS
     );
 }
 

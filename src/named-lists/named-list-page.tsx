@@ -1,9 +1,11 @@
 import { PlusIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, createColumns, Flex, Modal, Notice, Page, Table } from '@tfilo/tope-ui';
+import { Button, createColumns, Flex, Notice, Page, Table } from '@tfilo/tope-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteButton } from '../components/delete-button';
+import { DeleteModal } from '../components/delete-modal';
+import { useDeleteConfirmation } from '../components/use-delete-confirmation';
 import { showOutcome } from '../components/toast';
 import { runAction, type ActionOutcome } from '../run-action';
 import { NamedItemModal, type NamedItemEditing, type NamedItemSaving } from './named-item-modal';
@@ -55,30 +57,18 @@ export function NamedList({ list, items, functions }: NamedListProps) {
     const router = useRouter();
     const errorKey = namedListErrorKey(list);
     const [editing, setEditing] = useState<NamedItemEditing | null>(null);
-    const [deleting, setDeleting] = useState<Deleting | null>(null);
-    const [busy, setBusy] = useState(false);
-
-    /** Deletes an item, then reloads the list in every case: a refusal usually means another Admin acted first. */
-    const remove = async (item: NamedItem) => {
-        setBusy(true);
-        try {
-            const outcome = await runAction(() => functions.remove(item.id));
-            showOutcome(
-                list,
-                outcome.ok
-                    ? { kind: 'success', message: t(`${list}.deleted`, { name: item.name }) }
-                    : { kind: 'error', message: t(errorKey(outcome.error)) }
-            );
-            await router.invalidate();
-        } finally {
-            setBusy(false);
-        }
-    };
+    const confirmation = useDeleteConfirmation({
+        page: list,
+        remove: ({ item }: Deleting) => functions.remove(item.id),
+        deletedMessage: ({ item }) => t(`${list}.deleted`, { name: item.name }),
+        errorMessage: (error: NamedListErrorCode | 'UNEXPECTED') => t(errorKey(error))
+    });
+    const { busy, setBusy, askToDelete: openDeleteQuestion } = confirmation;
 
     /** Asks before deleting an item, saying how many Recipes use it when the list counts them. */
     const askToDelete = async (item: NamedItem) => {
         if (!functions.countRecipes) {
-            setDeleting({ item, uses: 0 });
+            openDeleteQuestion({ item, uses: 0 });
             return;
         }
         const countRecipes = functions.countRecipes;
@@ -86,7 +76,7 @@ export function NamedList({ list, items, functions }: NamedListProps) {
         try {
             const outcome = await runAction(() => countRecipes(item.id));
             if (outcome.ok) {
-                setDeleting({ item, uses: outcome.value });
+                openDeleteQuestion({ item, uses: outcome.value });
             } else {
                 showOutcome(list, { kind: 'error', message: t(errorKey(outcome.error)) });
             }
@@ -133,7 +123,7 @@ export function NamedList({ list, items, functions }: NamedListProps) {
                             data={items.value}
                             onRowClick={(item) => {
                                 if (!busy) {
-                                    setEditing({ kind: 'rename', item });
+                                    setEditing({ kind: 'change', item });
                                 }
                             }}
                         />
@@ -162,24 +152,16 @@ export function NamedList({ list, items, functions }: NamedListProps) {
                     }}
                 />
             )}
-            <Modal
+            <DeleteModal
                 data-testid={`${list}-delete-modal`}
-                openModal={deleting !== null}
-                variant='danger'
+                confirmation={confirmation}
                 title={t(`${list}.deleteModal.title`)}
-                body={
-                    deleting && deleting.uses > 0
-                        ? t(`${list}.deleteModal.bodyInUse`, { name: deleting.item.name, count: deleting.uses })
-                        : t(`${list}.deleteModal.body`, { name: deleting?.item.name ?? '' })
+                body={({ item, uses }) =>
+                    uses > 0
+                        ? t(`${list}.deleteModal.bodyInUse`, { name: item.name, count: uses })
+                        : t(`${list}.deleteModal.body`, { name: item.name })
                 }
                 confirmLabel={t(`${list}.deleteModal.confirm`)}
-                onClose={async (confirm) => {
-                    const item = deleting?.item;
-                    setDeleting(null);
-                    if (confirm && item) {
-                        await remove(item);
-                    }
-                }}
             />
         </>
     );

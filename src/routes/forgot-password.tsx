@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button, Column, Flex, Grid, Notice, Page, Section, useAppForm } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { requestPasswordResetFn } from '../auth/auth.functions';
@@ -7,15 +7,12 @@ import { passwordResetRequestSchema } from '../auth/auth.schema';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
 import { showToast } from '../components/toast';
+import { redirectIfLoggedIn } from '../auth/redirect-if-logged-in';
 
 // "Zabudnuté heslo": the User enters a username or email and gets a link to set a new password.
 // Works whether or not Registration is enabled.
 export const Route = createFileRoute('/forgot-password')({
-    beforeLoad: ({ context }) => {
-        if (context.user) {
-            throw redirect({ to: '/' });
-        }
-    },
+    beforeLoad: redirectIfLoggedIn,
     component: ForgotPasswordPage
 });
 
