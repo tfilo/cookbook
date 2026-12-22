@@ -67,7 +67,6 @@
             "category": "Kategória",
             "chooseCategory": "Vyberte kategóriu",
             "tags": "Značky",
-            "method": "Postup",
             "sources": "Zdroje",
             "source": "Zdroj {{number}}",
             "addSource": "Pridať zdroj",
@@ -92,7 +91,6 @@
         "detail": {
             "unnamedSection": "Sekcia receptu",
             "ingredients": "Suroviny",
-            "sectionMethod": "Postup",
             "method": "Postup",
             "sources": "Zdroje",
             "author": "Pridal",

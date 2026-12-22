@@ -42,7 +42,7 @@ _Avoid_: Blocked, banned
 ## Recipes
 
 **Recipe** (recept):
-Instructions for preparing a dish, owned by its **Author**. It has a name, **Sections**, its own **Method** and one **Category**, and may have **Tags**, **Sources**, **Pictures** and **Related recipes**.
+Instructions for preparing a dish, owned by its **Author**. It has a name, **Sections** and one **Category**, and may have **Tags**, **Sources**, **Pictures** and **Related recipes**.
 
 **Author** (Pridal):
 The **User** who added a **Recipe**, whatever their **Role**.
@@ -59,7 +59,7 @@ _Avoid_: Group, step
 One line of a **Section**: a name, a **Unit** and, when the **Unit** requires it, a quantity.
 
 **Method** (postup):
-Free text saying how to prepare something. A **Section's** **Method** covers its **Ingredients**; the **Recipe's** own **Method** covers the whole dish, such as combining and serving.
+Free text in a **Section** saying how to prepare its **Ingredients**. A **Recipe** has no **Method** of its own: steps for the whole dish, such as combining and serving, go in a **Section** without **Ingredients**.
 _Avoid_: Steps, instructions
 
 **Source** (zdroj):

@@ -40,7 +40,6 @@ export type RecipeDetail = {
     name: string;
     /** In the order they were given. */
     sections: SectionDetail[];
-    method: string | null;
     /** In the order they were given. */
     sources: string[];
     /** Who may change it is decided by its Author. */
@@ -72,7 +71,6 @@ const editSelect = {
     servings: true,
     categoryId: true,
     tags: { select: { id: true }, orderBy: nameOrder },
-    method: true,
     sources: { select: { text: true }, orderBy: positionOrder },
     sections: {
         select: {
@@ -96,7 +94,6 @@ const detailSelect = {
         },
         orderBy: positionOrder
     },
-    method: true,
     sources: { select: { text: true }, orderBy: positionOrder },
     authorId: true,
     author: { select: { username: true } },
@@ -344,7 +341,7 @@ export const recipesService = {
         if (!recipe) {
             throw new RecipeError(RecipeErrorCode.NOT_FOUND);
         }
-        const { authorId, tags, sources, sections, description, servings, method, ...fields } = recipe;
+        const { authorId, tags, sources, sections, description, servings, ...fields } = recipe;
         if (!canChangeRecipe(actor, { authorId })) {
             throw new RecipeError(RecipeErrorCode.FORBIDDEN);
         }
@@ -353,7 +350,6 @@ export const recipesService = {
             description: description ?? '',
             servings: servings === null ? '' : String(servings),
             tagIds: tags.map((tag) => tag.id),
-            method: method ?? '',
             sources: sources.map((source) => source.text),
             sections: sections.map((section) => ({
                 name: section.name ?? '',

@@ -48,7 +48,7 @@ function RecipePage() {
     );
 }
 
-/** The Recipe's name, its Sections, its own Method, its Sources and, last, who added it and who last changed it, and when. */
+/** The Recipe's name, its Sections, its Sources and, last, who added it and who last changed it, and when. */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
 
@@ -76,7 +76,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     )}
                     {section.method !== null && (
                         <>
-                            <SubHeading>{t('recipes.detail.sectionMethod')}</SubHeading>
+                            <SubHeading>{t('recipes.detail.method')}</SubHeading>
                             {/* Kept exactly as typed: line breaks and empty lines included. */}
                             <p
                                 data-testid={`recipe-section-${index}-method`}
@@ -88,20 +88,6 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     )}
                 </Section>
             ))}
-            {recipe.method !== null && (
-                <Section
-                    title={t('recipes.detail.method')}
-                    hasBorder={false}
-                >
-                    {/* Kept exactly as typed: line breaks and empty lines included. */}
-                    <p
-                        data-testid='recipe-method'
-                        className='wrap-anywhere whitespace-pre-wrap'
-                    >
-                        {recipe.method}
-                    </p>
-                </Section>
-            )}
             {recipe.sources.length > 0 && (
                 <Section
                     title={t('recipes.detail.sources')}

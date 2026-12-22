@@ -40,7 +40,7 @@ async function listed() {
 
 /** A Recipe with only what is required. */
 function minimal(categoryId: string, name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], method: null, sources: [], sections: [] };
+    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [] };
 }
 
 /** A Section with only Ingredients, each as [name, Unit id, quantity]. */
@@ -52,7 +52,6 @@ describe('create and get', () => {
     it.each([Role.CREATOR, Role.ADMIN])('a %s adds a Recipe, with them as Author and Editor', async (role) => {
         const { soups, mushrooms, meatless } = await setUp();
         const author = await createTestUser('peter', NOW, { role });
-        const method = 'Hríby nakrájame.\n\n  Varíme 20 minút.\n';
 
         const { id } = await recipesService.create(
             author,
@@ -62,7 +61,6 @@ describe('create and get', () => {
                 servings: 4,
                 categoryId: soups.id,
                 tagIds: [mushrooms.id, meatless.id],
-                method,
                 sources: ['https://example.com/hribova', 'babka Mária'],
                 sections: []
             },
@@ -73,7 +71,6 @@ describe('create and get', () => {
             id,
             name: 'Hríbová polievka',
             sections: [],
-            method,
             sources: ['https://example.com/hribova', 'babka Mária'],
             authorId: author.id,
             author: 'peter',
@@ -88,7 +85,7 @@ describe('create and get', () => {
 
         const { id } = await recipesService.create(admin, minimal(soups.id), NOW);
 
-        expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', sections: [], method: null, sources: [] });
+        expect(await recipesService.get(id)).toMatchObject({ name: 'Guláš', sections: [], sources: [] });
     });
 
     it('keeps the Sections and their Ingredients in the order given, with exact quantities', async () => {
@@ -348,7 +345,6 @@ describe('update', () => {
                 servings: 4,
                 categoryId: soups.id,
                 tagIds: [mushrooms.id],
-                method: 'Varíme.',
                 sources: ['babka', 'kniha'],
                 sections: [section('Polievka', [['hríby', gram.id, '250']]), section('Zápražka', [['múka', gram.id, '1']])]
             },
@@ -364,7 +360,6 @@ describe('update', () => {
                 servings: null,
                 categoryId: desserts.id,
                 tagIds: [meatless.id],
-                method: null,
                 sources: ['https://example.com'],
                 sections: [section('Všetko', [['soľ', pinch.id, null]])]
             },
@@ -375,7 +370,6 @@ describe('update', () => {
             id,
             name: 'Hubová polievka',
             sections: [{ name: 'Všetko', method: null, ingredients: [{ name: 'soľ', quantity: null, unit: 'št.' }] }],
-            method: null,
             sources: ['https://example.com'],
             authorId: author.id,
             author: 'peter',
@@ -441,7 +435,6 @@ describe.each(ACTORS)('%s', (_, role, isAuthor, allowed) => {
                 servings: '',
                 categoryId: soups.id,
                 tagIds: [],
-                method: '',
                 sources: ['babka'],
                 sections: []
             });
