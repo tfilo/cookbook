@@ -567,6 +567,9 @@
         },
         "emailChangeRequested": {
             "subject": "Žiadosť o zmenu e-mailovej adresy"
+        },
+        "newRecipes": {
+            "subject": "Nové recepty"
         }
     },
     "profile": {
@@ -594,6 +597,12 @@
             "usernameHint": "3 až 32 znakov: malé písmená a-z, číslice a znaky . _ -",
             "submit": "Zmeniť meno",
             "done": "Používateľské meno bolo zmenené na {{username}}."
+        },
+        "notifications": {
+            "title": "Upozornenia",
+            "newRecipes": "Dostávať emaily o nových receptoch",
+            "on": "Emaily o nových receptoch budete dostávať.",
+            "off": "Emaily o nových receptoch už nebudete dostávať."
         },
         "verifyEmail": {
             "title": "Zmena e-mailu",

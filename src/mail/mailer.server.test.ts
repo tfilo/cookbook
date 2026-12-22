@@ -168,3 +168,26 @@ describe('renderEmail for an email change', () => {
         expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
     });
 });
+
+describe('renderEmail for the New recipes notification', () => {
+    it('renders the Slovak email, listing each Recipe name as a link to it, in the given order', () => {
+        const rendered = renderEmail({
+            to: 'jana@example.com',
+            template: 'new-recipes',
+            variables: {
+                recipes: [
+                    { name: 'Guláš', link: 'https://cookbook.example.com/recipes/1' },
+                    { name: 'Palacinky <s džemom>', link: 'https://cookbook.example.com/recipes/2' }
+                ]
+            }
+        });
+
+        expect(rendered.subject).toBe('Nové recepty');
+        expect(rendered.html).toContain('Za posledných 24 hodín boli pridané tieto recepty:');
+        expect([...rendered.html.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((match) => [match[1], match[2]])).toEqual([
+            ['https://cookbook.example.com/recipes/1', 'Guláš'],
+            ['https://cookbook.example.com/recipes/2', 'Palacinky &lt;s džemom&gt;']
+        ]);
+        expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
+});

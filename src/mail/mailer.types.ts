@@ -16,6 +16,8 @@ export type EmailTemplates = {
     'password-reset': { username: string; link: string; validHours: number };
     /** To the person: an Admin created a User for them, with a link to set their first password, valid for `validHours`. */
     'user-created': { username: string; link: string; validHours: number };
+    /** To a User: the New recipes notification, the Recipes other Users added in the past day, each with a link to it. */
+    'new-recipes': { recipes: { name: string; link: string }[] };
 };
 
 /** One email for one recipient, rendered from a template. */

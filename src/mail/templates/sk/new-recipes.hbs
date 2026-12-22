@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <title>Nové recepty</title>
+    </head>
+    <body style="font-family: Arial, sans-serif; color: #222; line-height: 1.5">
+        <h1 style="font-size: 20px; color: #0852ba">Kuchárska kniha</h1>
+        <p>Za posledných 24 hodín boli pridané tieto recepty:</p>
+        <ul>
+            {{#each recipes}}
+                <li><a href="{{link}}" style="color: #0852ba">{{name}}</a></li>
+            {{/each}}
+        </ul>
+    </body>
+</html>

@@ -43,3 +43,22 @@ test('a User changes their username, email and password on the Profile page', as
     await page.getByTestId('login-submit').click();
     await expect(page.getByTestId('recipes_title')).toHaveText('Recepty');
 });
+
+test('a User turns the New recipes notification off and on again on the Profile page', async ({ page, baseURL }) => {
+    await registerUser(page, baseURL!, { email: EMAIL, username: 'jana' });
+    await expect(latestToast(page, 'verify-created')).toBeVisible();
+    await submitLogin(page, 'jana');
+    await page.getByTestId('header_profile').click();
+    const notification = page.getByTestId('profile-newRecipesNotification');
+    await expect(notification).toBeChecked();
+
+    await page.getByTestId('profile-newRecipesNotification_switch').click();
+    await expect(latestToast(page, 'profile-notifications-done')).toHaveText('Emaily o nových receptoch už nebudete dostávať.');
+    await page.reload();
+    await expect(notification).not.toBeChecked();
+
+    await page.getByTestId('profile-newRecipesNotification_switch').click();
+    await expect(latestToast(page, 'profile-notifications-done')).toHaveText('Emaily o nových receptoch budete dostávať.');
+    await page.reload();
+    await expect(notification).toBeChecked();
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addHours } from './calendar-date';
+import { addDays, addHours, secondsBetween } from './calendar-date';
 
 describe('addDays', () => {
     it('adds and subtracts days across a leap day and the end of a year', () => {
@@ -30,9 +30,26 @@ describe('addHours', () => {
     });
 });
 
+describe('secondsBetween', () => {
+    it('counts seconds forwards and backwards across midnight, a leap day and the end of a year', () => {
+        expect(secondsBetween('2026-12-22T17:59:59', '2026-12-22T18:00:00')).toBe(1);
+        expect(secondsBetween('2026-12-31T23:00:00', '2027-01-01T01:00:00')).toBe(7200);
+        expect(secondsBetween('2028-02-28T18:00:00', '2028-03-01T18:00:00')).toBe(2 * 86_400);
+        expect(secondsBetween('2026-12-22T18:00:00', '2026-12-22T17:00:00')).toBe(-3600);
+        expect(secondsBetween('2026-12-22T18:00:00', '2026-12-22T18:00:00')).toBe(0);
+    });
+
+    // ADR-0001: wall-clock time ignores daylight saving, so a day is always 86 400 seconds.
+    it('ignores daylight saving changes', () => {
+        expect(secondsBetween('2026-03-28T18:00:00', '2026-03-29T18:00:00')).toBe(86_400);
+    });
+});
+
 describe.each([
     ['addDays', (value: string) => addDays(value, 1)],
-    ['addHours', (value: string) => addHours(value, 1)]
+    ['addHours', (value: string) => addHours(value, 1)],
+    ['secondsBetween from', (value: string) => secondsBetween(value, '2026-01-01T10:00:00')],
+    ['secondsBetween to', (value: string) => secondsBetween('2026-01-01T10:00:00', value)]
 ])('%s', (_, add) => {
     it.each([
         '2026-02-30T10:00:00',
