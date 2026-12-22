@@ -123,6 +123,9 @@ async function startMushroomSoup(page: Page) {
 }
 
 test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ browser, page, baseURL }) => {
+    // The longest journey: three Users, a whole Recipe with three uploaded photos, and the lightbox. It runs close to the
+    // default 30 seconds locally and past them on slower CI runners.
+    test.slow();
     // The first User becomes the Admin, who prepares a Category and Tags, and approves a Creator and a Viewer.
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
