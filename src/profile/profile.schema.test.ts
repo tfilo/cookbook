@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailChangeSchema, passwordChangeSchema, usernameChangeSchema } from './profile.schema';
+import { emailChangeSchema, passwordChangeSchema, usernameChangeSchema, notificationsSchema } from './profile.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
@@ -111,5 +111,15 @@ describe('usernameChangeSchema', () => {
         ['a missing username', undefined, REQUIRED]
     ])('rejects %s with a clear message', (_, username, message) => {
         expect(usernameChangeSchema.safeParse({ username }).error?.issues).toMatchObject([{ path: ['username'], message }]);
+    });
+});
+
+describe('notificationsSchema', () => {
+    it.each([true, false])('accepts %s', (value) => {
+        expect(notificationsSchema.parse({ newRecipesNotification: value })).toEqual({ newRecipesNotification: value });
+    });
+
+    it.each([undefined, null, 'true', 1])('rejects %j', (value) => {
+        expect(notificationsSchema.safeParse({ newRecipesNotification: value }).success).toBe(false);
     });
 });

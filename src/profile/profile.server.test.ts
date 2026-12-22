@@ -13,7 +13,15 @@ import { resetPassword, sendPasswordLink } from '../auth/password-reset.server';
 import { login, resolveSession } from '../auth/session.server';
 import { disableUser } from '../users/users.server';
 import { ProfileErrorCode } from './profile.errors';
-import { changePassword, changeUsername, checkEmailChangeToken, confirmEmailChange, requestEmailChange } from './profile.server';
+import {
+    changeNotifications,
+    changePassword,
+    changeUsername,
+    checkEmailChangeToken,
+    confirmEmailChange,
+    getNotifications,
+    requestEmailChange
+} from './profile.server';
 
 const NOW = '2026-12-08T10:00:00';
 const LATER = '2026-12-08T11:00:00';
@@ -257,6 +265,32 @@ describe('changeUsername', () => {
         await db.user.delete({ where: { id: user.id } });
 
         await expect(changeUsername(user, { username: 'jana2' }, LATER)).rejects.toMatchObject({ code: ProfileErrorCode.UNAUTHENTICATED });
+    });
+});
+
+describe('notifications', () => {
+    it('has the New recipes notification on for a new User, and turns it off and on again', async () => {
+        const user = await createTestUser('jana', NOW);
+        expect(await getNotifications(user)).toEqual({ newRecipesNotification: true });
+
+        await changeNotifications(user, { newRecipesNotification: false }, LATER);
+        expect(await getNotifications(user)).toEqual({ newRecipesNotification: false });
+
+        await changeNotifications(user, { newRecipesNotification: true }, LATER);
+        expect(await getNotifications(user)).toEqual({ newRecipesNotification: true });
+    });
+
+    it.each([
+        ['deleted', (id: string) => db.user.delete({ where: { id } })],
+        ['disabled', (id: string) => db.user.update({ where: { id }, data: { state: UserState.DISABLED } })]
+    ])('refuses a User who was %s since the session was read', async (_, change) => {
+        const user = await createTestUser('jana', NOW);
+        await change(user.id);
+
+        await expect(getNotifications(user)).rejects.toMatchObject({ code: ProfileErrorCode.UNAUTHENTICATED });
+        await expect(changeNotifications(user, { newRecipesNotification: false }, LATER)).rejects.toMatchObject({
+            code: ProfileErrorCode.UNAUTHENTICATED
+        });
     });
 });
 

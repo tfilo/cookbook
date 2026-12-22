@@ -8,8 +8,16 @@ import type { SessionUser } from '../auth/auth.types';
 import { wallClockNow } from '../wall-clock';
 import { getMailDeps } from '../mail/mailer.server';
 import { ProfileError, ProfileErrorCode, isProfileError } from './profile.errors';
-import { emailChangeSchema, passwordChangeSchema, usernameChangeSchema } from './profile.schema';
-import { changePassword, changeUsername, checkEmailChangeToken, confirmEmailChange, requestEmailChange } from './profile.server';
+import { emailChangeSchema, notificationsSchema, passwordChangeSchema, usernameChangeSchema } from './profile.schema';
+import {
+    changeNotifications,
+    changePassword,
+    changeUsername,
+    checkEmailChangeToken,
+    confirmEmailChange,
+    getNotifications,
+    requestEmailChange
+} from './profile.server';
 
 /** The outcome of a change on the Profile page: its value, or why it was refused. */
 export type ProfileResult<T> = ActionResult<T, ProfileErrorCode>;
@@ -29,6 +37,12 @@ export const requestEmailChangeFn = createServerFn({ method: 'POST' })
 export const changeUsernameFn = createServerFn({ method: 'POST' })
     .validator(usernameChangeSchema)
     .handler(({ data }) => run((actor) => changeUsername(actor, data, wallClockNow())));
+
+export const getNotificationsFn = createServerFn({ method: 'GET' }).handler(() => run((actor) => getNotifications(actor)));
+
+export const changeNotificationsFn = createServerFn({ method: 'POST' })
+    .validator(notificationsSchema)
+    .handler(({ data }) => run((actor) => changeNotifications(actor, data, wallClockNow())));
 
 export const checkEmailChangeTokenFn = createServerFn({ method: 'GET' })
     .validator(linkTokenSchema)

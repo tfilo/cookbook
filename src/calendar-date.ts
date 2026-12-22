@@ -92,3 +92,16 @@ export function addHours(value: string, hours: number): string {
     const hour = ((total % 24) + 24) % 24;
     return addDays(joinDateTime(year, month, day, `${String(hour).padStart(2, '0')}${time.slice(2)}`), Math.floor(total / 24));
 }
+
+function secondsOfDay(time: string): number {
+    const [hours, minutes, seconds] = time.split(':').map(Number);
+    return hours * 3600 + minutes * 60 + seconds;
+}
+
+/** How many seconds `to` is after `from`, negative when it is before. Daylight saving is ignored (ADR-0001). */
+export function secondsBetween(from: string, to: string): number {
+    const a = splitDateTime(from);
+    const b = splitDateTime(to);
+    const days = dayNumber(b.year, b.month, b.day) - dayNumber(a.year, a.month, a.day);
+    return days * 86_400 + secondsOfDay(b.time) - secondsOfDay(a.time);
+}

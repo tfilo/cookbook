@@ -92,3 +92,9 @@ What an **Ingredient** is measured in, such as gram. It has a name, an abbreviat
 **Unit group** (kategória jednotiek):
 A set of **Units** of one kind, such as Hmotnosť or Dĺžka. It only organises them; amounts are never converted.
 _Avoid_: Unit category
+
+## Notifications
+
+**New recipes notification** (upozornenie na nové recepty):
+A daily email to an **Active** **User** listing the **Recipes** other **Users** added in the past day. A **User** can turn it off in their profile.
+_Avoid_: Digest, newsletter

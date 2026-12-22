@@ -28,6 +28,7 @@ describe('parseEnv', () => {
                 from: 'Kuchárska kniha <noreply@example.com>'
             },
             uploadDir: '/data/uploads',
+            newRecipesNotificationTime: '18:00',
             passwordHashing: {
                 pepper: 'a-pepper-of-at-least-32-characters',
                 memory: 65_536,
@@ -74,6 +75,25 @@ describe('parseEnv', () => {
         it('accepts 32 characters', () => {
             expect(parseEnv({ ...validSource, PASSWORD_PEPPER: 'x'.repeat(32) }).passwordHashing.pepper).toBe('x'.repeat(32));
         });
+    });
+
+    describe('New recipes notification time', () => {
+        it.each([undefined, ''])('defaults to 18:00 when %j', (value) => {
+            expect(parseEnv({ ...validSource, NEW_RECIPES_NOTIFICATION_TIME: value }).newRecipesNotificationTime).toBe('18:00');
+        });
+
+        it.each(['00:00', '07:05', '23:59'])('accepts %s', (value) => {
+            expect(parseEnv({ ...validSource, NEW_RECIPES_NOTIFICATION_TIME: value }).newRecipesNotificationTime).toBe(value);
+        });
+
+        it.each(['24:00', '25:00', '12:60', '7:00', '07:0', '07:00:00', '0700', '07-00', ' 07:00', 'noon'])(
+            'rejects %j with an error naming the variable and the format',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, NEW_RECIPES_NOTIFICATION_TIME: value })).toThrow(
+                    /HH:mm[\s\S]*NEW_RECIPES_NOTIFICATION_TIME/
+                );
+            }
+        );
     });
 
     describe('Argon2 parameters', () => {

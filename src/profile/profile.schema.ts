@@ -15,6 +15,10 @@ export const emailChangeSchema = z.object({ email: emailSchema, currentPassword:
 /** The new username. */
 export const usernameChangeSchema = z.object({ username: usernameSchema });
 
+/** Whether the User gets the daily New recipes notification. */
+export const notificationsSchema = z.object({ newRecipesNotification: z.boolean() });
+
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 export type EmailChangeInput = z.infer<typeof emailChangeSchema>;
 export type UsernameChangeInput = z.infer<typeof usernameChangeSchema>;
+export type NotificationsInput = z.infer<typeof notificationsSchema>;
