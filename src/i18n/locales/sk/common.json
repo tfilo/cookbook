@@ -381,6 +381,15 @@
         "pictures": {
             "tooMany": "Recept môže mať najviac {{max}} obrázkov."
         },
+        "search": {
+            "tooLong": "Hľadaný text môže mať najviac {{max}} znakov."
+        },
+        "page": {
+            "invalid": "Neplatná strana."
+        },
+        "pageSize": {
+            "invalid": "Počet na stranu musí byť celé číslo od 1 do {{max}}."
+        },
         "relatedRecipe": {
             "invalid": "Neplatný recept."
         },

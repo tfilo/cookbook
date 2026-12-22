@@ -125,6 +125,7 @@ const contentSelect = {
 const detailSelect = {
     ...contentSelect,
     authorId: true,
+    // Each reference to a Related recipe, with that Recipe.
     related: { select: { related: { select: contentSelect } }, orderBy: positionOrder }
 } as const;
 
@@ -255,7 +256,8 @@ function createSections(sections: RecipeInput['sections']) {
 
 /**
  * Refuses Related recipes that name the same Recipe twice (RELATED_RECIPE_DUPLICATE) or, when `id` is the Recipe being
- * changed, the Recipe itself (RELATED_RECIPE_SELF). That each one exists is left to the foreign key.
+ * changed, the Recipe itself (RELATED_RECIPE_SELF). That each one exists is left to the foreign key. The form's schema
+ * refuses duplicates already; this check gives a direct call a refusal rather than the database's key error.
  */
 function assertRelated(relatedIds: RecipeInput['relatedIds'], id?: string) {
     if (new Set(relatedIds).size !== relatedIds.length) {
@@ -366,7 +368,10 @@ export const recipesService = {
         return { options: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize };
     },
 
-    /** The name of a Recipe the Recipe form shows as a Related recipe, or null when it no longer exists. Only for those who add Recipes. */
+    /**
+     * The name of a Recipe the Recipe form shows as a Related recipe, or null when it no longer exists. Only for those
+     * who add Recipes.
+     */
     async relatedName(actor: SessionUser, id: string): Promise<NamedItem | null> {
         assertCanAdd(actor);
         return db.recipe.findUnique({ where: { id }, select: namedItemSelect });
@@ -514,8 +519,8 @@ export const recipesService = {
     },
 
     /**
-     * Deletes a Recipe with its Sections, Sources, Pictures and every reference to it or from it, and then the Pictures' files. Refused when it was deleted
-     * meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN).
+     * Deletes a Recipe with its Sections, Sources, Pictures and every reference to it or from it, and then the Pictures'
+     * files. Refused when it was deleted meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN).
      */
     async remove(actor: SessionUser, id: string): Promise<void> {
         const pictureIds = await db.$transaction(async (tx) => {

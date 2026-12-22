@@ -6,7 +6,10 @@ import { keyStep, largeFilesToLoad, stepTo, swipeStep, type Step } from './pictu
 
 type PictureLightboxProps = {
     pictureIds: readonly string[];
-    recipeName: string;
+    /** The dialog's accessible name. */
+    title: string;
+    /** Each Picture's accessible name, in the order of `pictureIds`. */
+    pictureNames: readonly string[];
     /** The Picture shown, or null while the lightbox is closed. */
     index: number | null;
     onIndexChange: (index: number) => void;
@@ -22,8 +25,7 @@ type PictureLightboxProps = {
  *
  * A native dialog rather than tope-ui's Modal, which has a title, a confirm button and a width limit.
  */
-export function PictureLightbox({ pictureIds, recipeName, index, onIndexChange, onClose }: Readonly<PictureLightboxProps>) {
-    const { t } = useTranslation();
+export function PictureLightbox({ pictureIds, title, pictureNames, index, onIndexChange, onClose }: Readonly<PictureLightboxProps>) {
     const dialog = useRef<HTMLDialogElement>(null);
     const open = index !== null;
 
@@ -40,7 +42,7 @@ export function PictureLightbox({ pictureIds, recipeName, index, onIndexChange, 
         <dialog
             ref={dialog}
             data-testid='picture-lightbox'
-            aria-label={t('recipes.lightbox.title', { name: recipeName })}
+            aria-label={title}
             // The only way the page hears of closing, after the dialog has closed and the page is no longer inert.
             onClose={onClose}
             className='m-none h-dvh max-h-dvh w-dvw max-w-dvw bg-black p-none select-none backdrop:bg-black'
@@ -48,7 +50,7 @@ export function PictureLightbox({ pictureIds, recipeName, index, onIndexChange, 
             {index !== null && (
                 <LightboxContent
                     pictureIds={pictureIds}
-                    recipeName={recipeName}
+                    pictureNames={pictureNames}
                     index={index}
                     onIndexChange={onIndexChange}
                     onCloseClick={() => dialog.current?.close()}
@@ -58,10 +60,10 @@ export function PictureLightbox({ pictureIds, recipeName, index, onIndexChange, 
     );
 }
 
-type LightboxContentProps = Omit<PictureLightboxProps, 'index' | 'onClose'> & { index: number; onCloseClick: () => void };
+type LightboxContentProps = Omit<PictureLightboxProps, 'title' | 'index' | 'onClose'> & { index: number; onCloseClick: () => void };
 
 /** The open lightbox's Picture and buttons, and the keys and swipes that move between Pictures. */
-function LightboxContent({ pictureIds, recipeName, index, onIndexChange, onCloseClick }: Readonly<LightboxContentProps>) {
+function LightboxContent({ pictureIds, pictureNames, index, onIndexChange, onCloseClick }: Readonly<LightboxContentProps>) {
     const { t } = useTranslation();
     // Where the one finger on the screen went down; null once a second finger joins (a pinch, not a swipe).
     const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -121,7 +123,7 @@ function LightboxContent({ pictureIds, recipeName, index, onIndexChange, onClose
                 key={shown}
                 data-testid='picture-lightbox-image'
                 src={shown}
-                alt={t('recipes.detail.picture', { number: index + 1, name: recipeName })}
+                alt={pictureNames[index]}
                 draggable={false}
                 className='size-full object-contain'
             />

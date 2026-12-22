@@ -88,6 +88,10 @@ describe('relatedScale', () => {
         expect(scaleQuantity('500', scale!)).toBe('1000');
     });
 
+    it('scales a Related recipe by the multiplier entered when neither Recipe has Servings', () => {
+        expect(scaleQuantity('500', relatedScale({ servings: null, entered: 1.5 }, null)!)).toBe('750');
+    });
+
     it('leaves the quantities as saved while what is entered is not valid', () => {
         expect(relatedScale(undefined, 4)).toBeUndefined();
     });

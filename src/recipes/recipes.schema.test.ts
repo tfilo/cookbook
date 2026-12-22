@@ -30,6 +30,9 @@ const OTHER_RELATED_ID = '0193a5e2-7c1d-7000-8000-000000000009';
 const RELATED_INVALID = 'Neplatný recept.';
 const RELATED_DUPLICATE = 'Každý súvisiaci recept môže byť vybraný iba raz.';
 const TOO_MANY_RELATED = 'Recept môže mať najviac 10 súvisiacich receptov.';
+const PAGE_INVALID = 'Neplatná strana.';
+const PAGE_SIZE_INVALID = 'Počet na stranu musí byť celé číslo od 1 do 50.';
+const ID_INVALID = 'Neplatný identifikátor.';
 
 /** `count` different Recipe ids. */
 const recipeIds = (count: number) =>
@@ -424,16 +427,21 @@ describe('relatedRecipeSearchSchema', () => {
     });
 
     it.each([
-        ['a search text of 101 characters', { q: 'a'.repeat(101) }],
-        ['a negative page', { page: -1 }],
-        ['a page with decimals', { page: 1.5 }],
-        ['a page in words', { page: 'one' }],
-        ['a page size of 0', { pageSize: 0 }],
-        ['a page size of 51', { pageSize: 51 }],
-        ['a Recipe to leave out that is not an id', { excludeId: 'gulas' }],
-        ['no search text', { q: undefined }],
-        ['no page', { page: undefined }]
-    ])('rejects %s', (_, change) => {
-        expect(relatedRecipeSearchSchema.safeParse({ q: '', page: 0, pageSize: 10, ...change }).success).toBe(false);
+        ['a search text of 101 characters', { q: 'a'.repeat(101) }, ['q'], 'Hľadaný text môže mať najviac 100 znakov.'],
+        ['no search text', { q: undefined }, ['q'], REQUIRED],
+        ['a negative page', { page: -1 }, ['page'], PAGE_INVALID],
+        ['a page past the last', { page: 10_001 }, ['page'], PAGE_INVALID],
+        ['a page with decimals', { page: 1.5 }, ['page'], PAGE_INVALID],
+        ['a page in words', { page: 'one' }, ['page'], PAGE_INVALID],
+        ['no page', { page: undefined }, ['page'], PAGE_INVALID],
+        ['a page size of 0', { pageSize: 0 }, ['pageSize'], PAGE_SIZE_INVALID],
+        ['a page size of 51', { pageSize: 51 }, ['pageSize'], PAGE_SIZE_INVALID],
+        ['a page size with decimals', { pageSize: 1.5 }, ['pageSize'], PAGE_SIZE_INVALID],
+        ['a Recipe to leave out that is not an id', { excludeId: 'gulas' }, ['excludeId'], ID_INVALID],
+        ['an empty Recipe to leave out', { excludeId: '' }, ['excludeId'], ID_INVALID]
+    ])('rejects %s with a clear message', (_, change, path, message) => {
+        expect(relatedRecipeSearchSchema.safeParse({ q: '', page: 0, pageSize: 10, ...change }).error?.issues).toMatchObject([
+            { path, message }
+        ]);
     });
 });

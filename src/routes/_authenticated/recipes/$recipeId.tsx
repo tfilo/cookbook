@@ -10,8 +10,8 @@ import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
 import type { RecipeContent, RecipeDetail, SectionDetail } from '../../../recipes/recipes.server';
 import { formatQuantity, ingredientLine } from '../../../recipes/ingredient-line';
-import { pageGallery, pageSources } from '../../../recipes/recipe-page';
-import { isScalable, isScaleEntry, relatedScale, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
+import { isPageScalable, pageGallery, pageSources } from '../../../recipes/recipe-page';
+import { isScaleEntry, relatedScale, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
 import { PictureLightbox } from '../../../recipes/picture-lightbox';
 import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
@@ -72,6 +72,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
     // While what is typed is not valid, the quantities are shown as saved.
     const scale: Scale | undefined = isScaleEntry(entered) ? { servings: recipe.servings, entered } : undefined;
     const pictures = pageGallery(recipe);
+    // Each Picture is named after the Recipe it is of, a Related recipe's too.
+    const pictureNames = pictures.map(({ recipeName, number }) => t('recipes.detail.picture', { number, name: recipeName }));
     const sources = pageSources(recipe);
 
     return (
@@ -81,7 +83,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
             onBack={onBack}
         >
             {/* Only a page with a quantity to recalculate offers scaling. */}
-            {[recipe, ...recipe.related].some((shown) => isScalable(shown.sections)) && (
+            {isPageScalable(recipe) && (
                 // The one field whose label is beside it, not above (CODING_STANDARDS.md): a narrow input for a short number.
                 <div className='flex items-baseline gap-md'>
                     <label
@@ -142,7 +144,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                         data-testid='recipe-pictures'
                         className='grid grid-cols-2 gap-xl tablet:grid-cols-4'
                     >
-                        {pictures.map((pictureId, index) => (
+                        {pictures.map(({ id: pictureId }, index) => (
                             // Each small Picture opens the lightbox at it.
                             <button
                                 key={pictureId}
@@ -156,15 +158,16 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                             >
                                 <img
                                     src={pictureUrl(pictureId, 'small')}
-                                    alt={t('recipes.detail.picture', { number: index + 1, name: recipe.name })}
+                                    alt={pictureNames[index]}
                                     className='aspect-4/3 w-full rounded-md object-cover'
                                 />
                             </button>
                         ))}
                     </div>
                     <PictureLightbox
-                        pictureIds={pictures}
-                        recipeName={recipe.name}
+                        pictureIds={pictures.map((picture) => picture.id)}
+                        title={t('recipes.lightbox.title', { name: recipe.name })}
+                        pictureNames={pictureNames}
                         index={shownPicture}
                         onIndexChange={setShownPicture}
                         onClose={() => {
@@ -255,6 +258,7 @@ function RecipeSections({
 function RelatedRecipe({ recipe, scale, testId }: Readonly<{ recipe: RecipeContent; scale: Scale | undefined; testId: string }>) {
     return (
         <div data-testid={testId}>
+            {/* Bordered, unlike the page's other Sections, so it reads as a Recipe of its own within this one. */}
             <Section title={recipe.name}>
                 <RecipeSections
                     sections={recipe.sections}

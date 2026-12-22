@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { pageGallery, pageSources } from './recipe-page';
+import { isPageScalable, pageGallery, pageSources } from './recipe-page';
 import type { RecipeContent } from './recipes.server';
 
-/** A Recipe's content with the Pictures and Sources given. */
+/** A Recipe's content with the Pictures and Sources given, and no Sections. */
 function content(name: string, pictures: string[], sources: string[]): RecipeContent {
     return {
         id: name,
@@ -19,12 +19,18 @@ function content(name: string, pictures: string[], sources: string[]): RecipeCon
 }
 
 describe('pageGallery', () => {
-    it('gives the main Recipe’s Pictures first, then each Related recipe’s in order', () => {
+    it('gives the main Recipe’s Pictures first, then each Related recipe’s in order, each numbered within its Recipe', () => {
         const recipe = {
             ...content('Rezeň', ['r1', 'r2'], []),
             related: [content('Zemiaky', ['z1'], []), content('Šalát', ['s1', 's2'], [])]
         };
-        expect(pageGallery(recipe)).toEqual(['r1', 'r2', 'z1', 's1', 's2']);
+        expect(pageGallery(recipe)).toEqual([
+            { id: 'r1', recipeName: 'Rezeň', number: 1 },
+            { id: 'r2', recipeName: 'Rezeň', number: 2 },
+            { id: 'z1', recipeName: 'Zemiaky', number: 1 },
+            { id: 's1', recipeName: 'Šalát', number: 1 },
+            { id: 's2', recipeName: 'Šalát', number: 2 }
+        ]);
     });
 
     it('is empty when no Recipe on the page has a Picture', () => {
@@ -46,5 +52,20 @@ describe('pageSources', () => {
             'Kniha',
             'kniha'
         ]);
+    });
+});
+
+describe('isPageScalable', () => {
+    const potatoes: RecipeContent = {
+        ...content('Zemiaky', [], []),
+        sections: [{ name: null, ingredients: [{ name: 'zemiaky', quantity: '500', unit: 'g' }], method: null }]
+    };
+
+    it('is true when only a Related recipe has a quantity', () => {
+        expect(isPageScalable({ ...content('Rezeň', [], []), related: [potatoes] })).toBe(true);
+    });
+
+    it('is false when no Recipe on the page has a quantity', () => {
+        expect(isPageScalable({ ...content('Rezeň', [], []), related: [content('Šalát', [], [])] })).toBe(false);
     });
 });
