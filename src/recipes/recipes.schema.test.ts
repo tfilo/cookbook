@@ -140,6 +140,16 @@ describe('recipeFormSchema', () => {
     });
 
     it.each([
+        ['', null],
+        [' \t ', null],
+        ['  Cesto ', 'Cesto']
+    ])('saves the Section name %j as %j', (name, saved) => {
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, sections: [section({ name })] }).sections).toEqual([
+            { name: saved, ingredients: [{ name: 'múka', unitId: UNIT_ID, quantity: '250' }], method: null }
+        ]);
+    });
+
+    it.each([
         ['0,01', '0.01'],
         ['0.01', '0.01'],
         ['0,5', '0.5'],
@@ -188,8 +198,6 @@ describe('recipeFormSchema', () => {
         ['a Source of only spaces', { sources: ['   '] }, ['sources', 0], REQUIRED],
         ['a Source of 501 characters', { sources: ['a'.repeat(501)] }, ['sources', 0], SOURCE_TOO_LONG],
         ['21 Sections', { sections: Array.from({ length: 21 }, () => section()) }, ['sections'], TOO_MANY_SECTIONS],
-        ['a Section without a name', { sections: [section({ name: '' })] }, ['sections', 0, 'name'], REQUIRED],
-        ['a Section named with only spaces', { sections: [section({ name: '  ' })] }, ['sections', 0, 'name'], REQUIRED],
         ['a Section name of 101 characters', { sections: [section({ name: 'a'.repeat(101) })] }, ['sections', 0, 'name'], NAME_TOO_LONG],
         ['a Section with only a name', { sections: [section({ ingredients: [] })] }, ['sections', 0, 'method'], SECTION_EMPTY],
         [

@@ -44,7 +44,7 @@ function minimal(categoryId: string, name = 'Guláš'): RecipeInput {
 }
 
 /** A Section with only Ingredients, each as [name, Unit id, quantity]. */
-function section(name: string, ingredients: [string, string, string | null][]): RecipeInput['sections'][number] {
+function section(name: string | null, ingredients: [string, string, string | null][]): RecipeInput['sections'][number] {
     return { name, method: null, ingredients: ingredients.map(([name, unitId, quantity]) => ({ name, unitId, quantity })) };
 }
 
@@ -134,6 +134,16 @@ describe('create and get', () => {
             },
             { name: 'Podávanie', method: 'Podávame s chlebom.', ingredients: [] }
         ]);
+    });
+
+    it('saves Sections without a name, and opens them in the form with an empty name', async () => {
+        const { admin, soups, gram, pinch } = await setUp();
+        const sections = [section(null, [['múka', gram.id, '1']]), section(null, [['soľ', pinch.id, null]])];
+
+        const { id } = await recipesService.create(admin, { ...minimal(soups.id), sections }, NOW);
+
+        expect((await recipesService.get(id)).sections.map((saved) => saved.name)).toEqual([null, null]);
+        expect((await recipesService.forEdit(admin, id)).sections.map((opened) => opened.name)).toEqual(['', '']);
     });
 
     it('refuses an Ingredient without the quantity its Unit requires, saying which one, and adds nothing', async () => {

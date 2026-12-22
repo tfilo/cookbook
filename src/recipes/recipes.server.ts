@@ -31,8 +31,8 @@ export type IngredientDetail = {
     unit: string;
 };
 
-/** A Section as the Recipe page shows it. */
-export type SectionDetail = { name: string; ingredients: IngredientDetail[]; method: string | null };
+/** A Section as the Recipe page shows it. Its name is null when none was given. */
+export type SectionDetail = { name: string | null; ingredients: IngredientDetail[]; method: string | null };
 
 /** A Recipe as its page shows it. */
 export type RecipeDetail = {
@@ -356,7 +356,7 @@ export const recipesService = {
             method: method ?? '',
             sources: sources.map((source) => source.text),
             sections: sections.map((section) => ({
-                name: section.name,
+                name: section.name ?? '',
                 method: section.method ?? '',
                 ingredients: section.ingredients.map(({ name, unitId, quantity }) => ({
                     name,

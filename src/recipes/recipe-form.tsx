@@ -263,7 +263,6 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                                             label={t('recipes.fields.sectionName')}
                                                             autoComplete='off'
                                                             maxLength={SECTION_NAME_MAX_LENGTH}
-                                                            required
                                                         />
                                                     )}
                                                 </form.AppField>

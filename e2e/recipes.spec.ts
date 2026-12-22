@@ -105,8 +105,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await peterPage.getByTestId('recipe-description').fill('Z čerstvých hríbov.');
     await peterPage.getByTestId('recipe-servings').fill('4');
 
-    // The form starts with one Section.
-    await peterPage.getByTestId('recipe-section-0-name').fill('Polievka');
+    // The form starts with one Section, left without a name.
     await addIngredient(peterPage, 0, 'hríby', 'Gram (g)', '250');
     await addIngredient(peterPage, 0, 'soľ', 'Štipka (št.)', '');
     // Soľ is dragged by its handle above hríby.
@@ -130,8 +129,11 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await peterPage.getByRole('button', { name: 'Posunúť sekciu 2 vyššie' }).click();
     await expect(peterPage.getByTestId('recipe-section-0-name')).toHaveValue('Zápražka');
     await expect(peterPage.getByTestId('recipe-section-0-ingredient-1-quantity')).toHaveValue('1.5');
-    await expect(peterPage.getByTestId('recipe-section-1-name')).toHaveValue('Polievka');
+    await expect(peterPage.getByTestId('recipe-section-1-name')).toHaveValue('');
     await expect(peterPage.getByTestId('recipe-section-1-ingredient-0-name')).toHaveValue('soľ');
+    // A third Section, also without a name, with only a Method.
+    await peterPage.getByTestId('recipe-add-section').click();
+    await peterPage.getByTestId('recipe-section-2-method').fill('Podávame horúce.');
 
     await peterPage.getByTestId('recipe-method').fill(METHOD);
     await peterPage.getByTestId('recipe-add-source').click();
@@ -160,13 +162,23 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await card.click();
 
     // The page shows the name, the Sections in their order with their Ingredients, the Method as typed, the Sources and,
-    // last, Pridal and Upravil; not the short description.
+    // last, Pridal and Upravil; not the short description. A Section without a name is titled Sekcia receptu, and within
+    // a Section, Suroviny and Postup head only what it has.
     await expect(evaPage.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
-    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Polievka', 'Postup', 'Zdroje']);
+    await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText([
+        'Zápražka',
+        'Sekcia receptu',
+        'Sekcia receptu',
+        'Postup',
+        'Zdroje'
+    ]);
+    await expect(evaPage.getByRole('heading', { level: 3 })).toHaveText(['Suroviny', 'Postup', 'Suroviny', 'Postup']);
     await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['20 g maslo', '1,5 g múka']);
     await expect(evaPage.getByTestId('recipe-section-0-method')).toHaveText('Múku opražíme na masle.');
     await expect(evaPage.getByTestId('recipe-section-1-ingredients').locator('li')).toHaveText(['št. soľ', '250 g hríby']);
     await expect(evaPage.getByTestId('recipe-section-1-method')).toHaveCount(0);
+    await expect(evaPage.getByTestId('recipe-section-2-ingredients')).toHaveCount(0);
+    await expect(evaPage.getByTestId('recipe-section-2-method')).toHaveText('Podávame horúce.');
     expect(await evaPage.getByTestId('recipe-method').innerText()).toBe(METHOD);
     const link = evaPage.getByTestId('recipe-source-0');
     await expect(link).toHaveAttribute('href', 'https://example.com/hribova-polievka');
