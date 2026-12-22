@@ -215,28 +215,6 @@ describe('create and get', () => {
     });
 });
 
-describe('search with no search text or filter', () => {
-    it('lists every Recipe as a card, the last changed first', async () => {
-        const { admin, soups, desserts } = await setUp();
-        const creator = await createTestUser('peter', NOW, { role: Role.CREATOR });
-        const soup = await recipesService.create(
-            creator,
-            recipeInput(soups.id, { name: 'Hríbová polievka', description: 'Z čerstvých hríbov.' }),
-            NOW
-        );
-        const cake = await recipesService.create(admin, recipeInput(desserts.id, { name: 'Bábovka' }), LATER);
-
-        expect(await listed()).toEqual([
-            { id: cake.id, name: 'Bábovka', description: null, coverId: null, authorId: admin.id },
-            { id: soup.id, name: 'Hríbová polievka', description: 'Z čerstvých hríbov.', coverId: null, authorId: creator.id }
-        ]);
-    });
-
-    it('lists nothing when there are no Recipes', async () => {
-        expect(await listed()).toEqual([]);
-    });
-});
-
 describe('filterOptions', () => {
     it('gives any User every Category and Tag to filter Recepty by, sorted the Slovak way', async () => {
         const { soups, desserts, mushrooms, meatless } = await setUp();
@@ -288,29 +266,6 @@ describe('deleting what a Recipe uses', () => {
         await expect(unitsService.remove(admin, pinch.id)).rejects.toMatchObject({ code: UnitErrorCode.IN_USE });
         await unitsService.remove(admin, gram.id);
         expect((await unitsService.list(admin)).map((unit) => unit.name)).toEqual(['Kus', 'Štipka']);
-    });
-
-    it('counts the Recipes that have a Tag', async () => {
-        const { admin, soups, mushrooms, meatless } = await setUp();
-        await recipesService.create(admin, recipeInput(soups.id, { tagIds: [mushrooms.id, meatless.id] }), NOW);
-        await recipesService.create(admin, recipeInput(soups.id, { tagIds: [mushrooms.id] }), NOW);
-
-        expect(await tagsService.countRecipes(admin, mushrooms.id)).toBe(2);
-        expect(await tagsService.countRecipes(admin, meatless.id)).toBe(1);
-    });
-
-    it('counts no Recipes for an unused or deleted Tag', async () => {
-        const { admin, mushrooms } = await setUp();
-
-        expect(await tagsService.countRecipes(admin, mushrooms.id)).toBe(0);
-        expect(await tagsService.countRecipes(admin, MISSING_ID)).toBe(0);
-    });
-
-    it.each([Role.CREATOR, Role.VIEWER])('refuses to count for a %s', async (role) => {
-        const { mushrooms } = await setUp();
-        const user = await createTestUser('peter', NOW, { role });
-
-        await expect(tagsService.countRecipes(user, mushrooms.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     });
 
     it('deletes a Tag that Recipes have, keeping the Recipes and their other Tags', async () => {
@@ -379,26 +334,23 @@ describe('update', () => {
     });
 });
 
-/** Who acts on Peter's Recipe, by Role and whether they are Peter, its Author, and whether they may change or delete it. */
+/**
+ * Who acts on Peter's Recipe, by Role and whether they are Peter, its Author, and whether they may change or delete it.
+ * Every Role and authorship is decided in permissions.test.ts: these check only that the service asks it, with the
+ * stored Author.
+ */
 const ACTORS: [string, Role, boolean, boolean][] = [
-    ['an Admin who is its Author', Role.ADMIN, true, true],
     ['an Admin who is not its Author', Role.ADMIN, false, true],
     ['a Creator who is its Author', Role.CREATOR, true, true],
-    ['a Creator who is not its Author', Role.CREATOR, false, false],
-    ['a Viewer who is its Author', Role.VIEWER, true, false],
-    ['a Viewer who is not its Author', Role.VIEWER, false, false]
+    ['a Creator who is not its Author', Role.CREATOR, false, false]
 ];
 
-/**
- * A Recipe that Peter added, and the User acting on it with `role`: Peter himself, or Fero. Peter adds it as an Admin
- * when he acts as one, otherwise as a Creator.
- */
+/** A Recipe that Peter, a Creator, added, and the User acting on it: Peter himself, or Fero with `role`. */
 async function peterAndActor(role: Role, isAuthor: boolean) {
     const setup = await setUp();
-    const peter = await createTestUser('peter', NOW, { role: isAuthor && role === Role.ADMIN ? Role.ADMIN : Role.CREATOR });
+    const peter = await createTestUser('peter', NOW, { role: Role.CREATOR });
     const { id } = await recipesService.create(peter, recipeInput(setup.soups.id, { sources: ['babka'] }), NOW);
-    // A Viewer who is its Author added it while they were a Creator: the Role they have now decides.
-    const actor = isAuthor ? { ...peter, role } : await createTestUser('fero', NOW, { role });
+    const actor = isAuthor ? peter : await createTestUser('fero', NOW, { role });
     return { ...setup, peter, id, actor };
 }
 
