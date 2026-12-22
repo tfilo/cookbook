@@ -4,6 +4,8 @@ import { Button, Column, Flex, Grid, Page, Section, useAppForm } from '@tfilo/to
 import { useTranslation } from 'react-i18next';
 import { showToast } from '../components/toast';
 import { placeRefusal } from '../form-refusal';
+import { SortableHandle } from '../components/sortable/sortable-handle';
+import { SortableList } from '../components/sortable/sortable-list';
 import { IngredientHeader, IngredientRow } from './ingredient-row';
 import type { NamedItem } from '../named-lists/named-list.server';
 import { runAction } from '../run-action';
@@ -261,64 +263,85 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                                     {ingredients.state.value.length > 0 && (
                                                         <IngredientHeader label={t('recipes.fields.ingredient')} />
                                                     )}
-                                                    {ingredients.state.value.map((_, ingredientIndex) => {
-                                                        const prefix = `recipe-section-${index}-ingredient-${ingredientIndex}`;
-                                                        const path = `sections[${index}].ingredients[${ingredientIndex}]` as const;
-                                                        return (
-                                                            // An Ingredient has no identity of its own while it is edited: its position is its key.
-                                                            <IngredientRow
-                                                                key={ingredientIndex}
-                                                                data-testid={`${prefix}-remove`}
-                                                                removeLabel={t('recipes.fields.removeIngredient', {
-                                                                    number: ingredientIndex + 1
-                                                                })}
-                                                                onRemove={() => ingredients.removeValue(ingredientIndex)}
-                                                                name={
-                                                                    <form.AppField name={`${path}.name`}>
-                                                                        {(field) => (
-                                                                            <field.Input
-                                                                                data-testid={`${prefix}-name`}
-                                                                                aria-label={t('recipes.fields.ingredientName')}
-                                                                                placeholder={t('recipes.fields.ingredientName')}
-                                                                                autoComplete='off'
-                                                                                maxLength={INGREDIENT_NAME_MAX_LENGTH}
-                                                                            />
-                                                                        )}
-                                                                    </form.AppField>
-                                                                }
-                                                                quantity={
-                                                                    <form.AppField name={`${path}.quantity`}>
-                                                                        {(field) => (
-                                                                            <field.Input
-                                                                                data-testid={`${prefix}-quantity`}
-                                                                                aria-label={t('recipes.fields.quantity')}
-                                                                                placeholder={t('recipes.fields.quantity')}
-                                                                                autoComplete='off'
-                                                                                inputMode='decimal'
-                                                                            />
-                                                                        )}
-                                                                    </form.AppField>
-                                                                }
-                                                                unit={
-                                                                    <form.AppField name={`${path}.unitId`}>
-                                                                        {(field) => (
-                                                                            <field.Select
-                                                                                data-testid={`${prefix}-unit`}
-                                                                                aria-label={t('recipes.fields.unit')}
-                                                                                title={t('recipes.fields.unit')}
-                                                                                compact
-                                                                                placeholder={t('recipes.fields.unit')}
-                                                                                getSelectedLabel={(option) =>
-                                                                                    abbreviations.get(option.value) ?? option.label
-                                                                                }
-                                                                                options={unitOptions}
-                                                                            />
-                                                                        )}
-                                                                    </form.AppField>
-                                                                }
-                                                            />
-                                                        );
-                                                    })}
+                                                    <SortableList
+                                                        count={ingredients.state.value.length}
+                                                        onMove={(from, to) => ingredients.moveValue(from, to)}
+                                                        announcement={(_, to) =>
+                                                            t('recipes.fields.ingredientMoved', {
+                                                                position: to + 1,
+                                                                count: ingredients.state.value.length
+                                                            })
+                                                        }
+                                                        instructions={t('recipes.fields.moveIngredientInstructions')}
+                                                        data-testid={`recipe-section-${index}-ingredient-moved`}
+                                                    >
+                                                        {(ingredientIndex, sortable) => {
+                                                            const prefix = `recipe-section-${index}-ingredient-${ingredientIndex}`;
+                                                            const path = `sections[${index}].ingredients[${ingredientIndex}]` as const;
+                                                            return (
+                                                                <IngredientRow
+                                                                    item={sortable.item}
+                                                                    handle={
+                                                                        <SortableHandle
+                                                                            handle={sortable.handle}
+                                                                            data-testid={`${prefix}-handle`}
+                                                                            label={t('recipes.fields.moveIngredient', {
+                                                                                number: ingredientIndex + 1
+                                                                            })}
+                                                                        />
+                                                                    }
+                                                                    data-testid={`${prefix}-remove`}
+                                                                    removeLabel={t('recipes.fields.removeIngredient', {
+                                                                        number: ingredientIndex + 1
+                                                                    })}
+                                                                    onRemove={() => ingredients.removeValue(ingredientIndex)}
+                                                                    name={
+                                                                        <form.AppField name={`${path}.name`}>
+                                                                            {(field) => (
+                                                                                <field.Input
+                                                                                    data-testid={`${prefix}-name`}
+                                                                                    aria-label={t('recipes.fields.ingredientName')}
+                                                                                    placeholder={t('recipes.fields.ingredientName')}
+                                                                                    autoComplete='off'
+                                                                                    maxLength={INGREDIENT_NAME_MAX_LENGTH}
+                                                                                />
+                                                                            )}
+                                                                        </form.AppField>
+                                                                    }
+                                                                    quantity={
+                                                                        <form.AppField name={`${path}.quantity`}>
+                                                                            {(field) => (
+                                                                                <field.Input
+                                                                                    data-testid={`${prefix}-quantity`}
+                                                                                    aria-label={t('recipes.fields.quantity')}
+                                                                                    placeholder={t('recipes.fields.quantity')}
+                                                                                    autoComplete='off'
+                                                                                    inputMode='decimal'
+                                                                                />
+                                                                            )}
+                                                                        </form.AppField>
+                                                                    }
+                                                                    unit={
+                                                                        <form.AppField name={`${path}.unitId`}>
+                                                                            {(field) => (
+                                                                                <field.Select
+                                                                                    data-testid={`${prefix}-unit`}
+                                                                                    aria-label={t('recipes.fields.unit')}
+                                                                                    title={t('recipes.fields.unit')}
+                                                                                    compact
+                                                                                    placeholder={t('recipes.fields.unit')}
+                                                                                    getSelectedLabel={(option) =>
+                                                                                        abbreviations.get(option.value) ?? option.label
+                                                                                    }
+                                                                                    options={unitOptions}
+                                                                                />
+                                                                            )}
+                                                                        </form.AppField>
+                                                                    }
+                                                                />
+                                                            );
+                                                        }}
+                                                    </SortableList>
                                                     <Flex>
                                                         <Button
                                                             data-testid={`recipe-section-${index}-add-ingredient`}

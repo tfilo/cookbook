@@ -33,3 +33,8 @@
 .Toastify__toast.Toastify__toast--error {
     background: var(--color-danger-light);
 }
+
+/* While an item of a sortable list is dragged (use-sortable.tsx), the cursor stays grabbing wherever it goes. */
+html[data-sorting] * {
+    cursor: grabbing !important;
+}

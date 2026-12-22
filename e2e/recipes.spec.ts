@@ -53,6 +53,20 @@ async function addIngredient(page: Page, section: number, name: string, unit: st
     await page.getByTestId(`${prefix}-quantity`).fill(quantity);
 }
 
+/** Drags an Ingredient's handle with the mouse onto the handle of another Ingredient, and drops it there. */
+async function dragIngredient(page: Page, section: number, from: number, to: number) {
+    const centre = async (ingredient: number) => {
+        const box = await page.getByTestId(`recipe-section-${section}-ingredient-${ingredient}-handle`).boundingBox();
+        return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+    };
+    const start = await centre(from);
+    const end = await centre(to);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    await page.mouse.up();
+}
+
 /** On Recepty, opens the add page and fills in the name, Category and Tags of a mushroom soup. */
 async function startMushroomSoup(page: Page) {
     await page.getByTestId('header_menu_item_0').click();
@@ -95,17 +109,29 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await peterPage.getByTestId('recipe-section-0-name').fill('Polievka');
     await addIngredient(peterPage, 0, 'hríby', 'Gram (g)', '250');
     await addIngredient(peterPage, 0, 'soľ', 'Štipka (št.)', '');
+    // Soľ is dragged by its handle above hríby.
+    await dragIngredient(peterPage, 0, 1, 0);
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-name')).toHaveValue('soľ');
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-1-name')).toHaveValue('hríby');
 
     // A second Section, moved above the first with its button.
     await peterPage.getByTestId('recipe-add-section').click();
     await peterPage.getByTestId('recipe-section-1-name').fill('Zápražka');
     await addIngredient(peterPage, 1, 'múka', 'Gram (g)', '1.5');
+    await addIngredient(peterPage, 1, 'maslo', 'Gram (g)', '20');
+    // Maslo is moved above múka with the up arrow on its handle, which says where it is now and keeps focus.
+    await peterPage.getByTestId('recipe-section-1-ingredient-1-handle').focus();
+    await peterPage.keyboard.press('ArrowUp');
+    await expect(peterPage.getByTestId('recipe-section-1-ingredient-0-name')).toHaveValue('maslo');
+    await expect(peterPage.getByTestId('recipe-section-1-ingredient-1-name')).toHaveValue('múka');
+    await expect(peterPage.getByTestId('recipe-section-1-ingredient-moved')).toHaveText('Surovina je teraz na mieste 1 z 2.');
+    await expect(peterPage.getByTestId('recipe-section-1-ingredient-0-handle')).toBeFocused();
     await peterPage.getByTestId('recipe-section-1-method').fill('Múku opražíme na masle.');
     await peterPage.getByRole('button', { name: 'Posunúť sekciu 2 vyššie' }).click();
     await expect(peterPage.getByTestId('recipe-section-0-name')).toHaveValue('Zápražka');
-    await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity')).toHaveValue('1.5');
+    await expect(peterPage.getByTestId('recipe-section-0-ingredient-1-quantity')).toHaveValue('1.5');
     await expect(peterPage.getByTestId('recipe-section-1-name')).toHaveValue('Polievka');
-    await expect(peterPage.getByTestId('recipe-section-1-ingredient-1-name')).toHaveValue('soľ');
+    await expect(peterPage.getByTestId('recipe-section-1-ingredient-0-name')).toHaveValue('soľ');
 
     await peterPage.getByTestId('recipe-method').fill(METHOD);
     await peterPage.getByTestId('recipe-add-source').click();
@@ -135,9 +161,9 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     // last, Pridal and Upravil; not the short description.
     await expect(evaPage.getByTestId('recipe_title')).toHaveText('Hríbová polievka');
     await expect(evaPage.getByRole('heading', { level: 2 })).toHaveText(['Zápražka', 'Polievka', 'Postup', 'Zdroje']);
-    await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['1,5 g múka']);
+    await expect(evaPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['20 g maslo', '1,5 g múka']);
     await expect(evaPage.getByTestId('recipe-section-0-method')).toHaveText('Múku opražíme na masle.');
-    await expect(evaPage.getByTestId('recipe-section-1-ingredients').locator('li')).toHaveText(['250 g hríby', 'št. soľ']);
+    await expect(evaPage.getByTestId('recipe-section-1-ingredients').locator('li')).toHaveText(['št. soľ', '250 g hríby']);
     await expect(evaPage.getByTestId('recipe-section-1-method')).toHaveCount(0);
     expect(await evaPage.getByTestId('recipe-method').innerText()).toBe(METHOD);
     const link = evaPage.getByTestId('recipe-source-0');
