@@ -47,7 +47,6 @@ const EMPTY: RecipeFormValues = {
     servings: '',
     categoryId: '',
     tagIds: [],
-    method: '',
     sources: [],
     sections: [EMPTY_SECTION]
 };
@@ -263,7 +262,6 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                                             label={t('recipes.fields.sectionName')}
                                                             autoComplete='off'
                                                             maxLength={SECTION_NAME_MAX_LENGTH}
-                                                            required
                                                         />
                                                     )}
                                                 </form.AppField>
@@ -402,20 +400,6 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                         </>
                     )}
                 </form.AppField>
-                <Grid maxRows={1}>
-                    <Column>
-                        <form.AppField name='method'>
-                            {(field) => (
-                                <field.TextArea
-                                    data-testid='recipe-method'
-                                    label={t('recipes.fields.method')}
-                                    rows={10}
-                                    maxLength={METHOD_MAX_LENGTH}
-                                />
-                            )}
-                        </form.AppField>
-                    </Column>
-                </Grid>
                 <Section title={t('recipes.fields.sources')}>
                     <form.AppField
                         name='sources'

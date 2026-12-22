@@ -45,7 +45,6 @@ const MINIMAL_RECIPE: Omit<RecipeInput, 'name' | 'categoryId'> = {
     description: null,
     servings: null,
     tagIds: [],
-    method: null,
     sources: [],
     sections: []
 };

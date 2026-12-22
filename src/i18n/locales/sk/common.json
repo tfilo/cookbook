@@ -67,7 +67,6 @@
             "category": "Kategória",
             "chooseCategory": "Vyberte kategóriu",
             "tags": "Značky",
-            "method": "Postup",
             "sources": "Zdroje",
             "source": "Zdroj {{number}}",
             "addSource": "Pridať zdroj",
@@ -90,6 +89,7 @@
             "ingredientMoved": "Surovina je teraz na mieste {{position}} z {{count}}."
         },
         "detail": {
+            "ingredients": "Suroviny",
             "method": "Postup",
             "sources": "Zdroje",
             "author": "Pridal",

@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createFileRoute } from '@tanstack/react-router';
-import { Column, Grid, List, Notice, Page, Section } from '@tfilo/tope-ui';
+import { Flex, List, Notice, Page, Section } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../date-time-format';
 import { recipeErrorKey } from '../../../recipes/recipes.errors';
@@ -48,7 +48,7 @@ function RecipePage() {
     );
 }
 
-/** The Recipe's name, its Sections, its own Method, its Sources and, last, who added it and who last changed it, and when. */
+/** The Recipe's name, its Sections, its Sources and, last, who added it and who last changed it, and when. */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
 
@@ -62,38 +62,38 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                 // Sections are shown in their saved order, which does not change on this page.
                 <Section
                     key={index}
-                    title={section.name}
+                    // A Section without a name has no title.
+                    title={section.name ?? undefined}
+                    hasBorder={false}
                 >
                     {section.ingredients.length > 0 && (
-                        <List
-                            data-testid={`recipe-section-${index}-ingredients`}
-                            items={section.ingredients.map(ingredientLine)}
-                        />
+                        <>
+                            <SubHeading>{t('recipes.detail.ingredients')}</SubHeading>
+                            <List
+                                data-testid={`recipe-section-${index}-ingredients`}
+                                items={section.ingredients.map(ingredientLine)}
+                            />
+                        </>
                     )}
                     {section.method !== null && (
-                        // Kept exactly as typed: line breaks and empty lines included.
-                        <p
-                            data-testid={`recipe-section-${index}-method`}
-                            className='wrap-anywhere whitespace-pre-wrap'
-                        >
-                            {section.method}
-                        </p>
+                        <>
+                            <SubHeading>{t('recipes.detail.method')}</SubHeading>
+                            {/* Kept exactly as typed: line breaks and empty lines included. */}
+                            <p
+                                data-testid={`recipe-section-${index}-method`}
+                                className='wrap-anywhere whitespace-pre-wrap'
+                            >
+                                {section.method}
+                            </p>
+                        </>
                     )}
                 </Section>
             ))}
-            {recipe.method !== null && (
-                <Section title={t('recipes.detail.method')}>
-                    {/* Kept exactly as typed: line breaks and empty lines included. */}
-                    <p
-                        data-testid='recipe-method'
-                        className='wrap-anywhere whitespace-pre-wrap'
-                    >
-                        {recipe.method}
-                    </p>
-                </Section>
-            )}
             {recipe.sources.length > 0 && (
-                <Section title={t('recipes.detail.sources')}>
+                <Section
+                    title={t('recipes.detail.sources')}
+                    hasBorder={false}
+                >
                     <List
                         data-testid='recipe-sources'
                         items={recipe.sources.map((source, index) => (
@@ -107,22 +107,27 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     />
                 </Section>
             )}
-            <Grid maxRows={2}>
-                <Column>
-                    <p data-testid='recipe-author'>
-                        <span className='text-secondary'>{t('recipes.detail.author')}: </span>
-                        {t('recipes.detail.byAt', { username: recipe.author, dateTime: formatDateTime(recipe.createdAt) })}
-                    </p>
-                </Column>
-                <Column>
-                    <p data-testid='recipe-editor'>
-                        <span className='text-secondary'>{t('recipes.detail.editor')}: </span>
-                        {t('recipes.detail.byAt', { username: recipe.editor, dateTime: formatDateTime(recipe.updatedAt) })}
-                    </p>
-                </Column>
-            </Grid>
+            <Flex
+                direction='row'
+                gap='md'
+                justify='between'
+            >
+                <p data-testid='recipe-author'>
+                    <span className='text-secondary'>{t('recipes.detail.author')}: </span>
+                    {t('recipes.detail.byAt', { username: recipe.author, dateTime: formatDateTime(recipe.createdAt) })}
+                </p>
+                <p data-testid='recipe-editor'>
+                    <span className='text-secondary'>{t('recipes.detail.editor')}: </span>
+                    {t('recipes.detail.byAt', { username: recipe.editor, dateTime: formatDateTime(recipe.updatedAt) })}
+                </p>
+            </Flex>
         </Page>
     );
+}
+
+/** A heading inside a Section (h3), bold and the size of normal text. */
+function SubHeading({ children }: Readonly<{ children: string }>) {
+    return <h3 className='font-bold'>{children}</h3>;
 }
 
 /** A Source: a link opening in a new tab when it is a web address (sourceLink), otherwise plain text. */

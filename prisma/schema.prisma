@@ -156,8 +156,6 @@ model Recipe {
   description String?
   // How many portions the Ingredient quantities make, 1 to 100. Null when not given.
   servings    Int?
-  // The Recipe's own Method, exactly as typed. Null when none was given or it was only whitespace.
-  method      String?
   categoryId  String    @db.Uuid
   category    Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   tags        Tag[]
@@ -193,7 +191,8 @@ model Section {
   recipeId    String       @db.Uuid
   recipe      Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   position    Int
-  name        String
+  // Null when none was given or it was only whitespace: the Recipe page then shows it without a title.
+  name        String?
   // The Section's Method, exactly as typed. Null when none was given or it was only whitespace.
   method      String?
   ingredients Ingredient[]

@@ -34,7 +34,6 @@ const EMPTY_FORM = {
     servings: '',
     categoryId: CATEGORY_ID,
     tagIds: [],
-    method: '',
     sources: [],
     sections: []
 };
@@ -46,7 +45,6 @@ const MINIMAL = {
     servings: null,
     categoryId: CATEGORY_ID,
     tagIds: [],
-    method: null,
     sources: [],
     sections: []
 };
@@ -66,7 +64,6 @@ describe('recipeFormSchema', () => {
                 servings: ' 4 ',
                 categoryId: CATEGORY_ID,
                 tagIds: [TAG_ID, OTHER_TAG_ID],
-                method,
                 sources: ['  https://example.com/gulas ', 'babka Mária'],
                 sections: [
                     { name: ' Mäso ', ingredients: [{ name: ' hovädzie ', unitId: UNIT_ID, quantity: ' 0,5 ' }], method },
@@ -79,7 +76,6 @@ describe('recipeFormSchema', () => {
             servings: 4,
             categoryId: CATEGORY_ID,
             tagIds: [TAG_ID, OTHER_TAG_ID],
-            method,
             sources: ['https://example.com/gulas', 'babka Mária'],
             sections: [
                 { name: 'Mäso', ingredients: [{ name: 'hovädzie', unitId: UNIT_ID, quantity: '0.5' }], method },
@@ -92,16 +88,15 @@ describe('recipeFormSchema', () => {
         expect(recipeFormSchema.parse({ ...EMPTY_FORM, tagIds: [TAG_ID, OTHER_TAG_ID, TAG_ID] }).tagIds).toEqual([TAG_ID, OTHER_TAG_ID]);
     });
 
-    it.each([[' \n\t \n'], ['\n\n']])('stores a Method of only whitespace %j as none', (method) => {
-        expect(recipeFormSchema.parse({ ...EMPTY_FORM, method }).method).toBeNull();
+    it.each([[' \n\t \n'], ['\n\n']])('stores a Section Method of only whitespace %j as none', (method) => {
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, sections: [section({ method })] }).sections[0]!.method).toBeNull();
     });
 
-    it('accepts the longest values: name 100, description 160, Method 10 000, 20 Sources of 500 characters', () => {
+    it('accepts the longest values: name 100, description 160, 20 Sources of 500 characters', () => {
         const longest = {
             ...EMPTY_FORM,
             name: ` ${'Š'.repeat(100)} `,
             description: ` ${'č'.repeat(160)} `,
-            method: 'a'.repeat(10_000),
             sources: Array.from({ length: 20 }, () => ` ${'ž'.repeat(500)} `)
         };
 
@@ -109,7 +104,6 @@ describe('recipeFormSchema', () => {
             ...MINIMAL,
             name: 'Š'.repeat(100),
             description: 'č'.repeat(160),
-            method: 'a'.repeat(10_000),
             sources: Array.from({ length: 20 }, () => 'ž'.repeat(500))
         });
     });
@@ -136,6 +130,16 @@ describe('recipeFormSchema', () => {
         expect(recipeFormSchema.parse({ ...EMPTY_FORM, sections: [section(), section({ ingredients: [], method })] }).sections).toEqual([
             { name: 'Cesto', ingredients: [{ name: 'múka', unitId: UNIT_ID, quantity: '250' }], method: null },
             { name: 'Cesto', ingredients: [], method }
+        ]);
+    });
+
+    it.each([
+        ['', null],
+        [' \t ', null],
+        ['  Cesto ', 'Cesto']
+    ])('saves the Section name %j as %j', (name, saved) => {
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, sections: [section({ name })] }).sections).toEqual([
+            { name: saved, ingredients: [{ name: 'múka', unitId: UNIT_ID, quantity: '250' }], method: null }
         ]);
     });
 
@@ -182,16 +186,14 @@ describe('recipeFormSchema', () => {
         ['a Category id with a missing digit', { categoryId: CATEGORY_ID.slice(0, -1) }, ['categoryId'], NO_CATEGORY],
         ['a Category given by its name', { categoryId: 'Polievky' }, ['categoryId'], NO_CATEGORY],
         ['a Tag id that is not an id', { tagIds: [TAG_ID, 'Huby'] }, ['tagIds', 1], TAG_INVALID],
-        ['a Method of 10 001 characters', { method: 'a'.repeat(10_001) }, ['method'], METHOD_TOO_LONG],
         ['21 Sources', { sources: Array.from({ length: 21 }, () => 'babka Mária') }, ['sources'], TOO_MANY_SOURCES],
         ['an empty Source', { sources: ['babka Mária', ''] }, ['sources', 1], REQUIRED],
         ['a Source of only spaces', { sources: ['   '] }, ['sources', 0], REQUIRED],
         ['a Source of 501 characters', { sources: ['a'.repeat(501)] }, ['sources', 0], SOURCE_TOO_LONG],
         ['21 Sections', { sections: Array.from({ length: 21 }, () => section()) }, ['sections'], TOO_MANY_SECTIONS],
-        ['a Section without a name', { sections: [section({ name: '' })] }, ['sections', 0, 'name'], REQUIRED],
-        ['a Section named with only spaces', { sections: [section({ name: '  ' })] }, ['sections', 0, 'name'], REQUIRED],
         ['a Section name of 101 characters', { sections: [section({ name: 'a'.repeat(101) })] }, ['sections', 0, 'name'], NAME_TOO_LONG],
         ['a Section with only a name', { sections: [section({ ingredients: [] })] }, ['sections', 0, 'method'], SECTION_EMPTY],
+        ['a Section with nothing', { sections: [section({ name: '', ingredients: [] })] }, ['sections', 0, 'method'], SECTION_EMPTY],
         [
             'a Section with a name and a Method of only whitespace',
             { sections: [section({ ingredients: [], method: ' \n\t\n' })] },

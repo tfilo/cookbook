@@ -11,7 +11,7 @@ export const DESCRIPTION_MAX_LENGTH = 160;
 /** The fewest and the most Servings a Recipe can have. */
 export const SERVINGS_MIN = 1;
 export const SERVINGS_MAX = 100;
-/** The longest Method, counted as typed. */
+/** The longest Method of a Section, counted as typed. */
 export const METHOD_MAX_LENGTH = 10_000;
 /** The most Sources a Recipe can have, and the longest one. */
 export const SOURCES_MAX = 20;
@@ -84,10 +84,10 @@ const ingredientSchema = z.object({
     quantity: quantitySchema
 });
 
-/** A Section: a name and at least one Ingredient or a Method that is not only whitespace. */
+/** A Section: an optional name and at least one Ingredient or a Method that is not only whitespace. */
 const sectionSchema = z
     .object({
-        name: requiredText(SECTION_NAME_MAX_LENGTH, 'validation.name.tooLong'),
+        name: optionalText(SECTION_NAME_MAX_LENGTH, 'validation.name.tooLong'),
         ingredients: z
             .array(ingredientSchema, { error: required })
             .max(INGREDIENTS_MAX, { error: translated('validation.ingredients.tooMany', { max: INGREDIENTS_MAX }) }),
@@ -106,7 +106,6 @@ export const recipeFormSchema = z.object({
     servings: servingsSchema,
     categoryId: z.uuid({ error: translated('validation.category.required') }),
     tagIds: z.array(z.uuid({ error: translated('validation.tag.invalid') }), { error: required }).transform((ids) => [...new Set(ids)]),
-    method: methodSchema,
     sources: z
         .array(requiredText(SOURCE_MAX_LENGTH, 'validation.source.tooLong'), { error: required })
         .max(SOURCES_MAX, { error: translated('validation.sources.tooMany', { max: SOURCES_MAX }) }),
