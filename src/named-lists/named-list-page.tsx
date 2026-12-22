@@ -63,12 +63,12 @@ export function NamedList({ list, items, functions }: NamedListProps) {
         deletedMessage: ({ item }) => t(`${list}.deleted`, { name: item.name }),
         errorMessage: (error: NamedListErrorCode | 'UNEXPECTED') => t(errorKey(error))
     });
-    const { busy, setBusy, askToDelete: confirmDelete } = confirmation;
+    const { busy, setBusy, askToDelete: openDeleteQuestion } = confirmation;
 
     /** Asks before deleting an item, saying how many Recipes use it when the list counts them. */
     const askToDelete = async (item: NamedItem) => {
         if (!functions.countRecipes) {
-            confirmDelete({ item, uses: 0 });
+            openDeleteQuestion({ item, uses: 0 });
             return;
         }
         const countRecipes = functions.countRecipes;
@@ -76,7 +76,7 @@ export function NamedList({ list, items, functions }: NamedListProps) {
         try {
             const outcome = await runAction(() => countRecipes(item.id));
             if (outcome.ok) {
-                confirmDelete({ item, uses: outcome.value });
+                openDeleteQuestion({ item, uses: outcome.value });
             } else {
                 showOutcome(list, { kind: 'error', message: t(errorKey(outcome.error)) });
             }

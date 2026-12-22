@@ -33,7 +33,7 @@ export const registrationStartSchema = z.object({ email: emailSchema });
 export const linkTokenSchema = z.object({ token: z.string().min(1).max(200) });
 
 /** A new password that follows the password rules, typed twice. */
-export const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string() };
+export const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string({ error: translated('validation.required') }) };
 
 /** Adds the check that the password was typed the same way twice. */
 export const withMatchingPasswords = <T extends z.ZodType<{ password: string; passwordConfirmation: string }>>(schema: T) =>

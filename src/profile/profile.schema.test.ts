@@ -56,6 +56,7 @@ describe('passwordChangeSchema', () => {
             'password',
             'Heslo musí obsahovať aspoň jednu číslicu.'
         ],
+        ['a missing confirmation', { passwordConfirmation: undefined }, 'passwordConfirmation', REQUIRED],
         ['a confirmation that differs', { passwordConfirmation: 'Zyxwvutsrq99' }, 'passwordConfirmation', 'Heslá sa nezhodujú.']
     ])('rejects %s with a clear message', (_, change, path, message) => {
         expect(passwordChangeSchema.safeParse({ ...valid, ...change }).error?.issues).toMatchObject([{ path: [path], message }]);

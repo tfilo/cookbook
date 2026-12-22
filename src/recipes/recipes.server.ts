@@ -129,9 +129,9 @@ const detailSelect = {
     related: { select: { related: { select: contentSelect } }, orderBy: positionOrder }
 } as const;
 
-/** An Ingredient's quantity as text, exact, with a decimal dot, such as "0.5"; `none` when it has none. */
-function quantityText<T>(quantity: Prisma.Decimal | null, none: T): string | T {
-    return quantity === null ? none : quantity.toString();
+/** An Ingredient's quantity as text, exact, with a decimal dot, such as "0.5"; null when it has none. */
+function quantityText(quantity: Prisma.Decimal | null): string | null {
+    return quantity === null ? null : quantity.toString();
 }
 
 /** A Recipe's content as the database gives it, in the shape the Recipe page shows. */
@@ -151,7 +151,7 @@ function toContent({
             ...section,
             ingredients: section.ingredients.map(({ name, quantity, unit }) => ({
                 name,
-                quantity: quantityText(quantity, null),
+                quantity: quantityText(quantity),
                 unit: unit.abbreviation
             }))
         })),
@@ -474,7 +474,7 @@ export const recipesService = {
                 ingredients: section.ingredients.map(({ name, unitId, quantity }) => ({
                     name,
                     unitId,
-                    quantity: quantityText(quantity, '')
+                    quantity: quantityText(quantity) ?? ''
                 }))
             }))
         };
