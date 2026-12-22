@@ -151,28 +151,47 @@ model Unit {
 // column the "sk-x-icu" collation, which Prisma cannot declare. Its Author and Editor cannot be deleted while it refers
 // to them (Restrict).
 model Recipe {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name        String
   // The short description shown on its card. Null when none was given.
   description String?
   // How many portions the Ingredient quantities make, 1 to 100. Null when not given.
   servings    Int?
-  categoryId  String    @db.Uuid
-  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  String           @db.Uuid
+  category    Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   tags        Tag[]
   sources     Source[]
   sections    Section[]
   pictures    Picture[]
-  authorId    String    @db.Uuid
-  author      User      @relation("RecipeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  createdAt   DateTime  @db.Timestamp(0)
-  editorId    String    @db.Uuid
-  editor      User      @relation("RecipeEditor", fields: [editorId], references: [id], onDelete: Restrict)
-  updatedAt   DateTime  @db.Timestamp(0)
+  // The Related recipes this one refers to and shows in full within it. The reference goes one way only.
+  related     RecipeRelation[] @relation("RecipeRelations")
+  // The references to this Recipe from others, never shown on its page. Deleting it removes them (Cascade).
+  relatedTo   RecipeRelation[] @relation("RelatedRecipe")
+  authorId    String           @db.Uuid
+  author      User             @relation("RecipeAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt   DateTime         @db.Timestamp(0)
+  editorId    String           @db.Uuid
+  editor      User             @relation("RecipeEditor", fields: [editorId], references: [id], onDelete: Restrict)
+  updatedAt   DateTime         @db.Timestamp(0)
 
   @@index([categoryId])
   @@index([authorId])
   @@index([editorId])
+}
+
+// A Related recipe of a Recipe: another Recipe it refers to, shown in full within it in the order of `position`, from 0.
+// A Recipe never refers to itself (a check constraint in the migration) or to the same Recipe twice. Deleting either
+// Recipe removes the reference (Cascade).
+model RecipeRelation {
+  recipeId  String @db.Uuid
+  recipe    Recipe @relation("RecipeRelations", fields: [recipeId], references: [id], onDelete: Cascade)
+  relatedId String @db.Uuid
+  related   Recipe @relation("RelatedRecipe", fields: [relatedId], references: [id], onDelete: Cascade)
+  position  Int
+
+  @@id([recipeId, relatedId])
+  @@unique([recipeId, position])
+  @@index([relatedId])
 }
 
 // Free text saying where a Recipe came from, often a web address. Shown in the order of `position`, from 0.

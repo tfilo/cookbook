@@ -1,6 +1,6 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { useRouter } from '@tanstack/react-router';
-import { Button, Column, Flex, Grid, Modal, Page, Section, useAppForm } from '@tfilo/tope-ui';
+import { Button, Column, Flex, Grid, Modal, Page, Section, useAppForm, type Option } from '@tfilo/tope-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { showOutcome, showToast } from '../components/toast';
@@ -13,7 +13,7 @@ import { namedItemOptions } from '../named-lists/named-item-options';
 import { runAction } from '../run-action';
 import { RecipeErrorCode, recipeErrorKey, type IngredientPosition } from './recipes.errors';
 import { useBackToRecipes } from './recipes-return';
-import { createRecipeFn, deleteRecipeFn, updateRecipeFn } from './recipes.functions';
+import { createRecipeFn, deleteRecipeFn, relatedRecipeNameFn, searchRelatedRecipesFn, updateRecipeFn } from './recipes.functions';
 import {
     DESCRIPTION_MAX_LENGTH,
     INGREDIENT_NAME_MAX_LENGTH,
@@ -32,7 +32,10 @@ import type { RecipeFormOptions, RecipeUnit } from './recipes.server';
 /** The field a refusal is about, shown under that field; any other refusal is shown in a toast. */
 const fieldOfError = {
     [RecipeErrorCode.CATEGORY_NOT_FOUND]: 'categoryId',
-    [RecipeErrorCode.TAG_NOT_FOUND]: 'tagIds'
+    [RecipeErrorCode.TAG_NOT_FOUND]: 'tagIds',
+    [RecipeErrorCode.RELATED_RECIPE_NOT_FOUND]: 'relatedIds',
+    [RecipeErrorCode.RELATED_RECIPE_DUPLICATE]: 'relatedIds',
+    [RecipeErrorCode.RELATED_RECIPE_SELF]: 'relatedIds'
 } as const;
 
 type SectionValues = RecipeFormValues['sections'][number];
@@ -50,7 +53,8 @@ const EMPTY: RecipeFormValues = {
     tagIds: [],
     sources: [],
     sections: [EMPTY_SECTION],
-    pictureIds: []
+    pictureIds: [],
+    relatedIds: []
 };
 
 /** The Units as Select options, grouped by Unit group; `units` are sorted by Unit group already. */
@@ -72,6 +76,38 @@ function toUnitOptions(units: RecipeUnit[]) {
 function ingredientField(error: string, { section, ingredient }: IngredientPosition) {
     const field = error === RecipeErrorCode.QUANTITY_REQUIRED ? 'quantity' : 'unitId';
     return `sections[${section}].ingredients[${ingredient}].${field}` as const;
+}
+
+/**
+ * One page of the Recipes the Related recipes autocomplete offers, by name, never `excludeId`, the Recipe being changed.
+ * The autocomplete calls it directly rather than through runAction: it shows its own translated error with a retry
+ * button when the promise rejects, and ignores one it aborted because the User typed on.
+ */
+async function searchRelated(
+    excludeId: string | undefined,
+    q: string,
+    page: number,
+    pageSize: number,
+    signal: AbortSignal
+): Promise<{ page: number; hasNextPage: boolean; options: Option[] }> {
+    const result = await searchRelatedRecipesFn({ data: { q, page, pageSize, excludeId }, signal });
+    if (!result.ok) {
+        throw new Error(result.error);
+    }
+    return {
+        page,
+        hasNextPage: result.value.hasNextPage,
+        options: result.value.options.map(({ id, name }) => ({ value: id, label: name }))
+    };
+}
+
+/** The name of a picked Related recipe; null once it was deleted, which the autocomplete marks as unavailable. */
+async function fetchRelated(id: string, signal?: AbortSignal): Promise<Option | null> {
+    const result = await relatedRecipeNameFn({ data: { id }, signal });
+    if (!result.ok) {
+        throw new Error(result.error);
+    }
+    return result.value === null ? null : { value: result.value.id, label: result.value.name };
 }
 
 /** The Recipe the form changes: its id and its values as the form holds them. */
@@ -226,6 +262,20 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                 />
                             )}
                         </form.AppField>
+                    </Column>
+                    <Column colspan={4}>
+                        <form.AppField name='relatedIds'>
+                            {(field) => (
+                                <field.Autocomplete
+                                    data-testid='recipe-related'
+                                    label={t('recipes.fields.relatedRecipes')}
+                                    multiple
+                                    onSearch={(q, page, pageSize, signal) => searchRelated(recipe?.id, q, page, pageSize, signal)}
+                                    onFetch={fetchRelated}
+                                />
+                            )}
+                        </form.AppField>
+                        <p className='text-sm text-secondary'>{t('recipes.fields.relatedRecipesHint')}</p>
                     </Column>
                 </Grid>
                 <form.AppField

@@ -8,16 +8,18 @@ import { formatDateTime } from '../../../date-time-format';
 import { recipeErrorKey } from '../../../recipes/recipes.errors';
 import { getRecipeFn } from '../../../recipes/recipes.functions';
 import { loadForRecipeId } from '../../../recipes/load-for-recipe-id';
-import type { RecipeDetail } from '../../../recipes/recipes.server';
+import type { RecipeContent, RecipeDetail, SectionDetail } from '../../../recipes/recipes.server';
 import { formatQuantity, ingredientLine } from '../../../recipes/ingredient-line';
-import { isScalable, isScaleEntry, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
+import { pageGallery, pageSources } from '../../../recipes/recipe-page';
+import { isScalable, isScaleEntry, relatedScale, SCALE_MAX, SCALE_MIN, type Scale } from '../../../recipes/recipe-scale';
 import { PictureLightbox } from '../../../recipes/picture-lightbox';
 import { pictureUrl } from '../../../recipes/pictures.schema';
 import { useBackToRecipes } from '../../../recipes/recipes-return';
 import { sourceLink } from '../../../recipes/source-link';
 import { runAction } from '../../../run-action';
 
-// A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty.
+// A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty, and
+// those of its Related recipes nowhere on it.
 // Those who may change or delete it do so in the form its card's pencil button opens on Recepty.
 export const Route = createFileRoute('/_authenticated/recipes/$recipeId')({
     loader: ({ params }) => loadForRecipeId(params.recipeId, (id) => runAction(() => getRecipeFn({ data: { id } }))),
@@ -54,8 +56,9 @@ function RecipePage() {
 }
 
 /**
- * The Recipe's name, the portions it is cooked for (or a multiplier when it has no Servings), its Sections, its
- * Pictures, its Sources and, last, who added it and who last changed it, and when.
+ * The Recipe's name, the portions it is cooked for (or a multiplier when it has no Servings), its Sections, then each
+ * Related recipe in full with who added and last changed it, then all their Pictures in one gallery, all their Sources
+ * merged and, last, who added the Recipe and who last changed it, and when.
  */
 function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
@@ -68,6 +71,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
     const entered = useSelector(scaleForm.store, (state) => state.values.entered);
     // While what is typed is not valid, the quantities are shown as saved.
     const scale: Scale | undefined = isScaleEntry(entered) ? { servings: recipe.servings, entered } : undefined;
+    const pictures = pageGallery(recipe);
+    const sources = pageSources(recipe);
 
     return (
         <Page
@@ -75,8 +80,8 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
             title={recipe.name}
             onBack={onBack}
         >
-            {/* Only a Recipe with a quantity to recalculate offers scaling. */}
-            {isScalable(recipe.sections) && (
+            {/* Only a page with a quantity to recalculate offers scaling. */}
+            {[recipe, ...recipe.related].some((shown) => isScalable(shown.sections)) && (
                 // The one field whose label is beside it, not above (CODING_STANDARDS.md): a narrow input for a short number.
                 <div className='flex items-baseline gap-md'>
                     <label
@@ -114,38 +119,21 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     </div>
                 </div>
             )}
-            {recipe.sections.map((section, index) => (
-                // Sections are shown in their saved order, which does not change on this page.
-                <Section
-                    key={index}
-                    // A Section without a name has no title.
-                    title={section.name ?? undefined}
-                    hasBorder={false}
-                >
-                    {section.ingredients.length > 0 && (
-                        <>
-                            <SubHeading>{t('recipes.detail.ingredients')}</SubHeading>
-                            <List
-                                data-testid={`recipe-section-${index}-ingredients`}
-                                items={section.ingredients.map((ingredient) => ingredientLine(ingredient, scale))}
-                            />
-                        </>
-                    )}
-                    {section.method !== null && (
-                        <>
-                            <SubHeading>{t('recipes.detail.method')}</SubHeading>
-                            {/* Kept exactly as typed: line breaks and empty lines included. */}
-                            <p
-                                data-testid={`recipe-section-${index}-method`}
-                                className='wrap-anywhere whitespace-pre-wrap'
-                            >
-                                {section.method}
-                            </p>
-                        </>
-                    )}
-                </Section>
+            <RecipeSections
+                sections={recipe.sections}
+                scale={scale}
+                testId='recipe'
+            />
+            {recipe.related.map((related, index) => (
+                // Related recipes are shown in their saved order, which does not change on this page.
+                <RelatedRecipe
+                    key={related.id}
+                    recipe={related}
+                    scale={relatedScale(scale, related.servings)}
+                    testId={`recipe-related-${index}`}
+                />
             ))}
-            {recipe.pictures.length > 0 && (
+            {pictures.length > 0 && (
                 <Section
                     title={t('recipes.detail.pictures')}
                     hasBorder={false}
@@ -154,7 +142,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                         data-testid='recipe-pictures'
                         className='grid grid-cols-2 gap-xl tablet:grid-cols-4'
                     >
-                        {recipe.pictures.map((pictureId, index) => (
+                        {pictures.map((pictureId, index) => (
                             // Each small Picture opens the lightbox at it.
                             <button
                                 key={pictureId}
@@ -175,7 +163,7 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                         ))}
                     </div>
                     <PictureLightbox
-                        pictureIds={recipe.pictures}
+                        pictureIds={pictures}
                         recipeName={recipe.name}
                         index={shownPicture}
                         onIndexChange={setShownPicture}
@@ -186,14 +174,14 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     />
                 </Section>
             )}
-            {recipe.sources.length > 0 && (
+            {sources.length > 0 && (
                 <Section
                     title={t('recipes.detail.sources')}
                     hasBorder={false}
                 >
                     <List
                         data-testid='recipe-sources'
-                        items={recipe.sources.map((source, index) => (
+                        items={sources.map((source, index) => (
                             // A Source has no identity of its own: its position is its key.
                             <SourceText
                                 key={index}
@@ -204,27 +192,109 @@ function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack:
                     />
                 </Section>
             )}
-            <Flex
-                direction='row'
-                gap='md'
-                justify='between'
-            >
-                <p data-testid='recipe-author'>
-                    <span className='text-secondary'>{t('recipes.detail.author')}: </span>
-                    {t('recipes.detail.byAt', { username: recipe.author, dateTime: formatDateTime(recipe.createdAt) })}
-                </p>
-                <p data-testid='recipe-editor'>
-                    <span className='text-secondary'>{t('recipes.detail.editor')}: </span>
-                    {t('recipes.detail.byAt', { username: recipe.editor, dateTime: formatDateTime(recipe.updatedAt) })}
-                </p>
-            </Flex>
+            <AuthorAndEditor
+                recipe={recipe}
+                testId='recipe'
+            />
         </Page>
     );
 }
 
-/** A heading inside a Section (h3), bold and the size of normal text. */
-function SubHeading({ children }: Readonly<{ children: string }>) {
-    return <h3 className='font-bold'>{children}</h3>;
+/** The heading levels of a Recipe's Sections and of the headings inside them: lower within a Related recipe. */
+type HeadingLevels = { section: 'h2' | 'h3'; sub: 'h3' | 'h4' };
+
+/**
+ * A Recipe's Sections in their order, each with its Ingredients, scaled by `scale` when given, and its Method. A Section
+ * without a name has no title. Test ids start with `testId`.
+ */
+function RecipeSections({
+    sections,
+    scale,
+    testId,
+    levels = { section: 'h2', sub: 'h3' }
+}: Readonly<{ sections: SectionDetail[]; scale: Scale | undefined; testId: string; levels?: HeadingLevels }>) {
+    const { t } = useTranslation();
+    return sections.map((section, index) => (
+        // Sections are shown in their saved order, which does not change on this page.
+        <Section
+            key={index}
+            // A Section without a name has no title.
+            title={section.name ?? undefined}
+            titleType={levels.section}
+            hasBorder={false}
+        >
+            {section.ingredients.length > 0 && (
+                <>
+                    <SubHeading level={levels.sub}>{t('recipes.detail.ingredients')}</SubHeading>
+                    <List
+                        data-testid={`${testId}-section-${index}-ingredients`}
+                        items={section.ingredients.map((ingredient) => ingredientLine(ingredient, scale))}
+                    />
+                </>
+            )}
+            {section.method !== null && (
+                <>
+                    <SubHeading level={levels.sub}>{t('recipes.detail.method')}</SubHeading>
+                    {/* Kept exactly as typed: line breaks and empty lines included. */}
+                    <p
+                        data-testid={`${testId}-section-${index}-method`}
+                        className='wrap-anywhere whitespace-pre-wrap'
+                    >
+                        {section.method}
+                    </p>
+                </>
+            )}
+        </Section>
+    ));
+}
+
+/**
+ * A Related recipe in full, with no link to its own page: its name, its Sections scaled by `scale` and who added and
+ * last changed it. Its Pictures and Sources are shown with the main Recipe's.
+ */
+function RelatedRecipe({ recipe, scale, testId }: Readonly<{ recipe: RecipeContent; scale: Scale | undefined; testId: string }>) {
+    return (
+        <div data-testid={testId}>
+            <Section title={recipe.name}>
+                <RecipeSections
+                    sections={recipe.sections}
+                    scale={scale}
+                    testId={testId}
+                    levels={{ section: 'h3', sub: 'h4' }}
+                />
+                <AuthorAndEditor
+                    recipe={recipe}
+                    testId={testId}
+                />
+            </Section>
+        </div>
+    );
+}
+
+/** Who added the Recipe and who last changed it ("Pridal" and "Upravil"), and when. */
+function AuthorAndEditor({ recipe, testId }: Readonly<{ recipe: RecipeContent; testId: string }>) {
+    const { t } = useTranslation();
+    return (
+        <Flex
+            direction='row'
+            gap='md'
+            justify='between'
+        >
+            <p data-testid={`${testId}-author`}>
+                <span className='text-secondary'>{t('recipes.detail.author')}: </span>
+                {t('recipes.detail.byAt', { username: recipe.author, dateTime: formatDateTime(recipe.createdAt) })}
+            </p>
+            <p data-testid={`${testId}-editor`}>
+                <span className='text-secondary'>{t('recipes.detail.editor')}: </span>
+                {t('recipes.detail.byAt', { username: recipe.editor, dateTime: formatDateTime(recipe.updatedAt) })}
+            </p>
+        </Flex>
+    );
+}
+
+/** A heading inside a Section, bold and the size of normal text. */
+function SubHeading({ level: Heading, children }: Readonly<{ level: 'h3' | 'h4'; children: string }>) {
+    return <Heading className='font-bold'>{children}</Heading>;
 }
 
 /** A Source: a link opening in a new tab when it is a web address (sourceLink), otherwise plain text. */

@@ -46,7 +46,7 @@ async function upload(actor: SessionUser, count: number, time = NOW): Promise<st
 
 /** A Recipe with only what is required and the Pictures `pictureIds`. */
 function recipe(categoryId: string, pictureIds: string[], name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds };
+    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds, relatedIds: [] };
 }
 
 /** The ids of every Picture whose files are stored under UPLOAD_DIR. */

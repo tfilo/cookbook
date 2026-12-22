@@ -40,7 +40,7 @@ async function listed() {
 
 /** A Recipe with only what is required. */
 function minimal(categoryId: string, name = 'Guláš'): RecipeInput {
-    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds: [] };
+    return { name, description: null, servings: null, categoryId, tagIds: [], sources: [], sections: [], pictureIds: [], relatedIds: [] };
 }
 
 /** A Section with only Ingredients, each as [name, Unit id, quantity]. */
@@ -63,7 +63,8 @@ describe('create and get', () => {
                 tagIds: [mushrooms.id, meatless.id],
                 sources: ['https://example.com/hribova', 'babka Mária'],
                 sections: [],
-                pictureIds: []
+                pictureIds: [],
+                relatedIds: []
             },
             NOW
         );
@@ -79,7 +80,8 @@ describe('create and get', () => {
             author: 'peter',
             createdAt: NOW,
             editor: 'peter',
-            updatedAt: NOW
+            updatedAt: NOW,
+            related: []
         });
     });
 
@@ -350,7 +352,8 @@ describe('update', () => {
                 tagIds: [mushrooms.id],
                 sources: ['babka', 'kniha'],
                 sections: [section('Polievka', [['hríby', gram.id, '250']]), section('Zápražka', [['múka', gram.id, '1']])],
-                pictureIds: []
+                pictureIds: [],
+                relatedIds: []
             },
             NOW
         );
@@ -366,7 +369,8 @@ describe('update', () => {
                 tagIds: [meatless.id],
                 sources: ['https://example.com'],
                 sections: [section('Všetko', [['soľ', pinch.id, null]])],
-                pictureIds: []
+                pictureIds: [],
+                relatedIds: []
             },
             LATER
         );
@@ -382,7 +386,8 @@ describe('update', () => {
             author: 'peter',
             createdAt: NOW,
             editor: 'jana',
-            updatedAt: LATER
+            updatedAt: LATER,
+            related: []
         });
         expect(await recipesService.forEdit(admin, id)).toMatchObject({ categoryId: desserts.id, tagIds: [meatless.id] });
     });
@@ -444,7 +449,8 @@ describe.each(ACTORS)('%s', (_, role, isAuthor, allowed) => {
                 tagIds: [],
                 sources: ['babka'],
                 sections: [],
-                pictureIds: []
+                pictureIds: [],
+                relatedIds: []
             });
         } else {
             await expect(opened).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });

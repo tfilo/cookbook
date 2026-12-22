@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isScaleEntry, isScalable, scaleQuantity } from './recipe-scale';
+import { isScaleEntry, isScalable, relatedScale, scaleQuantity } from './recipe-scale';
 
 describe('scaleQuantity', () => {
     it('recalculates a quantity for the portions cooked, from the Servings it makes', () => {
@@ -65,5 +65,30 @@ describe('isScalable', () => {
     it('is false when no Ingredient has a quantity, or there are none', () => {
         expect(isScalable([{ name: null, ingredients: [salt], method: null }])).toBe(false);
         expect(isScalable([{ name: null, ingredients: [], method: 'Podávame.' }])).toBe(false);
+    });
+});
+
+describe('relatedScale', () => {
+    it('scales a Related recipe to the same portions when both have Servings', () => {
+        const scale = relatedScale({ servings: 4, entered: 6 }, 2);
+        expect(scale).toEqual({ servings: 2, entered: 6 });
+        // 500 g of potatoes for 2 portions, cooked for 6.
+        expect(scaleQuantity('500', scale!)).toBe('1500');
+    });
+
+    it('scales a Related recipe without Servings by the main Recipe’s multiplier: the portions cooked over its Servings', () => {
+        const scale = relatedScale({ servings: 4, entered: 6 }, null);
+        // 6 of 4 portions is 1,5 times as much.
+        expect(scaleQuantity('100', scale!)).toBe('150');
+        expect(scaleQuantity('1', relatedScale({ servings: 3, entered: 2 }, null)!)).toBe('0,67');
+    });
+
+    it('scales a Related recipe by the multiplier entered when the main Recipe has no Servings', () => {
+        const scale = relatedScale({ servings: null, entered: 2 }, 4);
+        expect(scaleQuantity('500', scale!)).toBe('1000');
+    });
+
+    it('leaves the quantities as saved while what is entered is not valid', () => {
+        expect(relatedScale(undefined, 4)).toBeUndefined();
     });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recipeFormSchema, recipeFormSchemaFor, recipeIdSchema, recipeUpdateSchema } from './recipes.schema';
+import { recipeFormSchema, recipeFormSchemaFor, recipeIdSchema, recipeUpdateSchema, relatedRecipeSearchSchema } from './recipes.schema';
 
 const CATEGORY_ID = '0193a5e2-7c1d-7000-8000-000000000001';
 const TAG_ID = '0193a5e2-7c1d-7000-8000-000000000002';
@@ -25,6 +25,15 @@ const PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000006';
 const OTHER_PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000007';
 const PICTURE_INVALID = 'Neplatný obrázok.';
 const TOO_MANY_PICTURES = 'Recept môže mať najviac 20 obrázkov.';
+const RELATED_ID = '0193a5e2-7c1d-7000-8000-000000000008';
+const OTHER_RELATED_ID = '0193a5e2-7c1d-7000-8000-000000000009';
+const RELATED_INVALID = 'Neplatný recept.';
+const RELATED_DUPLICATE = 'Každý súvisiaci recept môže byť vybraný iba raz.';
+const TOO_MANY_RELATED = 'Recept môže mať najviac 10 súvisiacich receptov.';
+
+/** `count` different Recipe ids. */
+const recipeIds = (count: number) =>
+    Array.from({ length: count }, (_, index) => `0193a5e2-7c1d-7000-8000-${String(index).padStart(12, '0')}`);
 
 /** An Ingredient as the form holds it. */
 const ingredient = (quantity = '250', unitId = UNIT_ID, name = 'múka') => ({ name, unitId, quantity });
@@ -40,7 +49,8 @@ const EMPTY_FORM = {
     tagIds: [],
     sources: [],
     sections: [],
-    pictureIds: []
+    pictureIds: [],
+    relatedIds: []
 };
 
 /** The Recipe that EMPTY_FORM saves. */
@@ -52,7 +62,8 @@ const MINIMAL = {
     tagIds: [],
     sources: [],
     sections: [],
-    pictureIds: []
+    pictureIds: [],
+    relatedIds: []
 };
 
 describe('recipeFormSchema', () => {
@@ -75,7 +86,8 @@ describe('recipeFormSchema', () => {
                     { name: ' Mäso ', ingredients: [{ name: ' hovädzie ', unitId: UNIT_ID, quantity: ' 0,5 ' }], method },
                     { name: 'Omáčka', ingredients: [], method: 'Zahustíme.' }
                 ],
-                pictureIds: [PICTURE_ID, OTHER_PICTURE_ID]
+                pictureIds: [PICTURE_ID, OTHER_PICTURE_ID],
+                relatedIds: [RELATED_ID]
             })
         ).toEqual({
             name: 'Guláš',
@@ -88,7 +100,8 @@ describe('recipeFormSchema', () => {
                 { name: 'Mäso', ingredients: [{ name: 'hovädzie', unitId: UNIT_ID, quantity: '0.5' }], method },
                 { name: 'Omáčka', ingredients: [], method: 'Zahustíme.' }
             ],
-            pictureIds: [PICTURE_ID, OTHER_PICTURE_ID]
+            pictureIds: [PICTURE_ID, OTHER_PICTURE_ID],
+            relatedIds: [RELATED_ID]
         });
     });
 
@@ -106,6 +119,24 @@ describe('recipeFormSchema', () => {
     it('accepts 20 Pictures', () => {
         const pictureIds = Array.from({ length: 20 }, (_, index) => `0193a5e2-7c1d-7000-8000-${String(index).padStart(12, '0')}`);
         expect(recipeFormSchema.parse({ ...EMPTY_FORM, pictureIds }).pictureIds).toEqual(pictureIds);
+    });
+
+    it('keeps the Related recipes in the order given, up to 10', () => {
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, relatedIds: [OTHER_RELATED_ID, RELATED_ID] }).relatedIds).toEqual([
+            OTHER_RELATED_ID,
+            RELATED_ID
+        ]);
+        expect(recipeFormSchema.parse({ ...EMPTY_FORM, relatedIds: recipeIds(10) }).relatedIds).toEqual(recipeIds(10));
+    });
+
+    it.each([
+        ['the same Related recipe twice', [RELATED_ID, OTHER_RELATED_ID, RELATED_ID], RELATED_DUPLICATE, ['relatedIds']],
+        ['11 Related recipes', recipeIds(11), TOO_MANY_RELATED, ['relatedIds']],
+        ['a Related recipe that is not an id', ['gulas'], RELATED_INVALID, ['relatedIds', 0]],
+        ['an empty Related recipe', [''], RELATED_INVALID, ['relatedIds', 0]],
+        ['no list of Related recipes', undefined, REQUIRED, ['relatedIds']]
+    ])('refuses %s with a clear message', (_, relatedIds, message, path) => {
+        expect(recipeFormSchema.safeParse({ ...EMPTY_FORM, relatedIds }).error?.issues).toMatchObject([{ path, message }]);
     });
 
     it.each([[' \n\t \n'], ['\n\n']])('stores a Section Method of only whitespace %j as none', (method) => {
@@ -378,5 +409,31 @@ describe('recipeUpdateSchema', () => {
         expect(recipeUpdateSchema.safeParse({ ...EMPTY_FORM, id: TAG_ID, name: ' ' }).error?.issues).toMatchObject([
             { path: ['name'], message: REQUIRED }
         ]);
+    });
+});
+
+describe('relatedRecipeSearchSchema', () => {
+    it('accepts a search text, trimmed, a page from 0, a page size and the Recipe to leave out', () => {
+        expect(relatedRecipeSearchSchema.parse({ q: '  zemiaky ', page: 0, pageSize: 10, excludeId: RELATED_ID })).toEqual({
+            q: 'zemiaky',
+            page: 0,
+            pageSize: 10,
+            excludeId: RELATED_ID
+        });
+        expect(relatedRecipeSearchSchema.parse({ q: '', page: 3, pageSize: 50 })).toEqual({ q: '', page: 3, pageSize: 50 });
+    });
+
+    it.each([
+        ['a search text of 101 characters', { q: 'a'.repeat(101) }],
+        ['a negative page', { page: -1 }],
+        ['a page with decimals', { page: 1.5 }],
+        ['a page in words', { page: 'one' }],
+        ['a page size of 0', { pageSize: 0 }],
+        ['a page size of 51', { pageSize: 51 }],
+        ['a Recipe to leave out that is not an id', { excludeId: 'gulas' }],
+        ['no search text', { q: undefined }],
+        ['no page', { page: undefined }]
+    ])('rejects %s', (_, change) => {
+        expect(relatedRecipeSearchSchema.safeParse({ q: '', page: 0, pageSize: 10, ...change }).success).toBe(false);
     });
 });

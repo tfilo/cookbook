@@ -7,7 +7,7 @@ import { wallClockNow } from '../wall-clock';
 import { picturesService } from './pictures.server';
 import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
 import type { RecipeSearch } from './recipe-search.schema';
-import type { RecipeInput } from './recipes.schema';
+import type { RecipeInput, RelatedRecipeSearch } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
 /** The outcome of an action on a Recipe: its value, or why it was refused and, when about one Ingredient, which one. */
@@ -27,6 +27,8 @@ export const recipeActions = {
     filterOptions: () => run(() => recipesService.filterOptions()),
     get: ({ id }: { id: string }) => run(() => recipesService.get(id)),
     formOptions: () => run((actor) => recipesService.formOptions(actor)),
+    relatedOptions: (search: RelatedRecipeSearch) => run((actor) => recipesService.relatedOptions(actor, search)),
+    relatedName: ({ id }: { id: string }) => run((actor) => recipesService.relatedName(actor, id)),
     create: (input: RecipeInput) => run((actor) => recipesService.create(actor, input, wallClockNow())),
     forEdit: ({ id }: { id: string }) => run((actor) => recipesService.forEdit(actor, id)),
     update: ({ id, ...input }: RecipeInput & { id: string }) => run((actor) => recipesService.update(actor, id, input, wallClockNow())),

@@ -10,7 +10,7 @@ import { deletePictureFiles } from './picture-files.server';
 import { attachPictures, pictureIdsOf } from './pictures.server';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
 import { RECIPES_PAGE_SIZE, type RecipeSearch, type RecipeSort } from './recipe-search.schema';
-import type { RecipeFormValues, RecipeInput } from './recipes.schema';
+import type { RecipeFormValues, RecipeInput, RelatedRecipeSearch } from './recipes.schema';
 
 /** A Recipe on Recepty: what its card shows. The short description is shown only here. */
 export type RecipeCard = {
@@ -38,8 +38,8 @@ export type IngredientDetail = {
 /** A Section as the Recipe page shows it. Its name is null when none was given, and it then has no title. */
 export type SectionDetail = { name: string | null; ingredients: IngredientDetail[]; method: string | null };
 
-/** A Recipe as its page shows it. */
-export type RecipeDetail = {
+/** What the Recipe page shows of a Recipe, its own or a Related recipe's: everything but its Related recipes. */
+export type RecipeContent = {
     id: string;
     name: string;
     /** How many portions its Ingredient quantities make; null when not given. */
@@ -50,14 +50,22 @@ export type RecipeDetail = {
     pictures: string[];
     /** In the order they were given. */
     sources: string[];
-    /** Who may change it is decided by its Author. */
-    authorId: string;
     /** The usernames of the Author and the Editor, and when each added and last changed it (wall-clock, ADR-0001). */
     author: string;
     createdAt: string;
     editor: string;
     updatedAt: string;
 };
+
+/** A Recipe as its page shows it: its own content and, in their order, its Related recipes, without theirs. */
+export type RecipeDetail = RecipeContent & {
+    /** Who may change it is decided by its Author. */
+    authorId: string;
+    related: RecipeContent[];
+};
+
+/** One page of the Recipes the Related recipes autocomplete offers, and whether there is a next. */
+export type RelatedRecipeOptions = { options: NamedItem[]; hasNextPage: boolean };
 
 /** A Unit the Recipe form offers for an Ingredient, with the name of its Unit group, under which it is listed. */
 export type RecipeUnit = { id: string; name: string; abbreviation: string; requiresQuantity: boolean; unitGroupName: string };
@@ -89,10 +97,11 @@ const editSelect = {
         orderBy: positionOrder
     },
     pictures: { select: { id: true }, orderBy: positionOrder },
+    related: { select: { relatedId: true }, orderBy: positionOrder },
     authorId: true
 } as const;
 
-const detailSelect = {
+const contentSelect = {
     id: true,
     name: true,
     servings: true,
@@ -106,12 +115,48 @@ const detailSelect = {
     },
     pictures: { select: { id: true }, orderBy: positionOrder },
     sources: { select: { text: true }, orderBy: positionOrder },
-    authorId: true,
     author: { select: { username: true } },
     createdAt: true,
     editor: { select: { username: true } },
     updatedAt: true
 } as const;
+
+/** Only one level: a Related recipe's own Related recipes are not read. */
+const detailSelect = {
+    ...contentSelect,
+    authorId: true,
+    related: { select: { related: { select: contentSelect } }, orderBy: positionOrder }
+} as const;
+
+/** A Recipe's content as the database gives it, in the shape the Recipe page shows. */
+function toContent({
+    sections,
+    pictures,
+    sources,
+    author,
+    editor,
+    createdAt,
+    updatedAt,
+    ...rest
+}: Prisma.RecipeGetPayload<{ select: typeof contentSelect }>): RecipeContent {
+    return {
+        ...rest,
+        sections: sections.map((section) => ({
+            ...section,
+            ingredients: section.ingredients.map(({ name, quantity, unit }) => ({
+                name,
+                quantity: quantity === null ? null : quantity.toString(),
+                unit: unit.abbreviation
+            }))
+        })),
+        pictures: pictures.map((picture) => picture.id),
+        sources: sources.map((source) => source.text),
+        author: author.username,
+        createdAt: fromDbDateTime(createdAt),
+        editor: editor.username,
+        updatedAt: fromDbDateTime(updatedAt)
+    };
+}
 
 function assertCanAdd(actor: SessionUser) {
     if (!canAddRecipe(actor)) {
@@ -142,11 +187,14 @@ async function lockRecipeIfAllowed(
 /** The foreign keys from a Recipe to its Category and from an Ingredient to its Unit, as the database names them in a refusal. */
 const CATEGORY_FOREIGN_KEY = 'Recipe_categoryId_fkey';
 const UNIT_FOREIGN_KEY = 'Ingredient_unitId_fkey';
+/** The foreign key from a Related recipe's reference to it. */
+const RELATED_FOREIGN_KEY = 'RecipeRelation_relatedId_fkey';
 
 /**
  * Turns the database's refusals of a new Recipe into the Recipe's: the Category's foreign key refusing a Category
  * deleted meanwhile (CATEGORY_NOT_FOUND), the Unit's refusing a Unit deleted after assertIngredientUnits read it
- * (UNIT_NOT_FOUND), and connecting a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key that refuses is the
+ * (UNIT_NOT_FOUND), the Related recipe's refusing a Recipe deleted meanwhile (RELATED_RECIPE_NOT_FOUND), and connecting
+ * a Tag deleted meanwhile (TAG_NOT_FOUND). Any other foreign key that refuses is the
  * Author's or the Editor's: the acting User was deleted meanwhile, which is like having no session (FORBIDDEN).
  */
 async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
@@ -158,6 +206,9 @@ async function refuseMissingChoices<T>(write: () => Promise<T>): Promise<T> {
                 const meta = JSON.stringify(error.meta ?? {});
                 if (meta.includes(CATEGORY_FOREIGN_KEY)) {
                     throw new RecipeError(RecipeErrorCode.CATEGORY_NOT_FOUND);
+                }
+                if (meta.includes(RELATED_FOREIGN_KEY)) {
+                    throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_NOT_FOUND);
                 }
                 throw new RecipeError(meta.includes(UNIT_FOREIGN_KEY) ? RecipeErrorCode.UNIT_NOT_FOUND : RecipeErrorCode.FORBIDDEN);
             }
@@ -200,6 +251,24 @@ function createSections(sections: RecipeInput['sections']) {
             ingredients: { create: ingredients.map((ingredient, position) => ({ ...ingredient, position })) }
         }))
     };
+}
+
+/**
+ * Refuses Related recipes that name the same Recipe twice (RELATED_RECIPE_DUPLICATE) or, when `id` is the Recipe being
+ * changed, the Recipe itself (RELATED_RECIPE_SELF). That each one exists is left to the foreign key.
+ */
+function assertRelated(relatedIds: RecipeInput['relatedIds'], id?: string) {
+    if (new Set(relatedIds).size !== relatedIds.length) {
+        throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_DUPLICATE);
+    }
+    if (id !== undefined && relatedIds.includes(id)) {
+        throw new RecipeError(RecipeErrorCode.RELATED_RECIPE_SELF);
+    }
+}
+
+/** The references to create from a Recipe to its Related recipes, keeping the order given. */
+function createRelated(relatedIds: RecipeInput['relatedIds']) {
+    return { create: relatedIds.map((relatedId, position) => ({ relatedId, position })) };
 }
 
 /** The column each sort uses. The name's column has the Slovak collation, so it sorts the Slovak way. */
@@ -273,24 +342,34 @@ export const recipesService = {
         if (!recipe) {
             throw new RecipeError(RecipeErrorCode.NOT_FOUND);
         }
-        const { sections, pictures, sources, author, editor, createdAt, updatedAt, ...rest } = recipe;
-        return {
-            ...rest,
-            sections: sections.map((section) => ({
-                ...section,
-                ingredients: section.ingredients.map(({ name, quantity, unit }) => ({
-                    name,
-                    quantity: quantity === null ? null : quantity.toString(),
-                    unit: unit.abbreviation
-                }))
-            })),
-            pictures: pictures.map((picture) => picture.id),
-            sources: sources.map((source) => source.text),
-            author: author.username,
-            createdAt: fromDbDateTime(createdAt),
-            editor: editor.username,
-            updatedAt: fromDbDateTime(updatedAt)
-        };
+        const { authorId, related, ...content } = recipe;
+        return { ...toContent(content), authorId, related: related.map((relation) => toContent(relation.related)) };
+    },
+
+    /**
+     * One page of the Recipes the Related recipes autocomplete offers, any User's: those whose name contains `q`, whatever
+     * the letter case and accents, as Recepty searches, sorted by name the Slovak way, never the Recipe being changed.
+     * Only for those who add Recipes.
+     */
+    async relatedOptions(actor: SessionUser, { q, page, pageSize, excludeId }: RelatedRecipeSearch): Promise<RelatedRecipeOptions> {
+        assertCanAdd(actor);
+        const conditions = [q === '' ? Prisma.sql`TRUE` : Prisma.sql`unaccent(r.name) ILIKE unaccent(${containsPattern(q)})`];
+        if (excludeId !== undefined) {
+            conditions.push(Prisma.sql`r.id <> ${excludeId}::uuid`);
+        }
+        // One more than a page tells whether there is a next one.
+        const rows = await db.$queryRaw<NamedItem[]>`
+            SELECT r.id, r.name FROM "Recipe" r
+            WHERE ${Prisma.join(conditions, ' AND ')}
+            ORDER BY r.name, r.id
+            LIMIT ${pageSize + 1} OFFSET ${page * pageSize}`;
+        return { options: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize };
+    },
+
+    /** The name of a Recipe the Recipe form shows as a Related recipe, or null when it no longer exists. Only for those who add Recipes. */
+    async relatedName(actor: SessionUser, id: string): Promise<NamedItem | null> {
+        assertCanAdd(actor);
+        return db.recipe.findUnique({ where: { id }, select: namedItemSelect });
     },
 
     /** Every Category and Tag Recepty can be filtered by, sorted the Slovak way, for any User. */
@@ -322,15 +401,17 @@ export const recipesService = {
     /**
      * Adds a Recipe, whole in one transaction, with the acting User as its Author and Editor and `now` as both its
      * created and changed time. Refused for a Viewer, when its Category, one of its Tags or a Unit of one of its
-     * Ingredients was deleted meanwhile, when an Ingredient lacks the quantity its Unit requires, and when a Picture
-     * it names is not a pending upload of the acting User (PICTURE_NOT_FOUND).
+     * Ingredients or one of its Related recipes was deleted meanwhile, when an Ingredient lacks the quantity its Unit
+     * requires, when it names the same Related recipe twice, and when a Picture it names is not a pending upload of the
+     * acting User (PICTURE_NOT_FOUND).
      */
     async create(
         actor: SessionUser,
-        { tagIds, sources, sections, pictureIds, ...fields }: RecipeInput,
+        { tagIds, sources, sections, pictureIds, relatedIds, ...fields }: RecipeInput,
         now: string
     ): Promise<{ id: string }> {
         assertCanAdd(actor);
+        assertRelated(relatedIds);
         const time = toDbDateTime(now);
         return refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
@@ -341,6 +422,7 @@ export const recipesService = {
                         tags: { connect: tagIds.map((id) => ({ id })) },
                         sources: { create: sources.map((text, position) => ({ text, position })) },
                         sections: createSections(sections),
+                        related: createRelated(relatedIds),
                         authorId: actor.id,
                         createdAt: time,
                         editorId: actor.id,
@@ -364,7 +446,7 @@ export const recipesService = {
         if (!recipe) {
             throw new RecipeError(RecipeErrorCode.NOT_FOUND);
         }
-        const { authorId, tags, sources, sections, pictures, description, servings, ...fields } = recipe;
+        const { authorId, tags, sources, sections, pictures, related, description, servings, ...fields } = recipe;
         if (!canChangeRecipe(actor, { authorId })) {
             throw new RecipeError(RecipeErrorCode.FORBIDDEN);
         }
@@ -375,6 +457,7 @@ export const recipesService = {
             tagIds: tags.map((tag) => tag.id),
             sources: sources.map((source) => source.text),
             pictureIds: pictures.map((picture) => picture.id),
+            relatedIds: related.map((relation) => relation.relatedId),
             sections: sections.map((section) => ({
                 name: section.name ?? '',
                 method: section.method ?? '',
@@ -391,19 +474,21 @@ export const recipesService = {
      * Replaces the whole Recipe in one transaction, with the acting User as its Editor and `now` as its changed time; its
      * Author and added time stay. Saves running at the same time wait for each other, and the last one wins, unless it names a Picture the first one removed (PICTURE_NOT_FOUND). Refused
      * when the Recipe was deleted meanwhile (NOT_FOUND), when the acting User may not change it (FORBIDDEN), and for the
-     * same reasons as a new Recipe, the Recipe's own Pictures being allowed too. The Pictures it no longer names are
-     * deleted, with their files.
+     * same reasons as a new Recipe, the Recipe's own Pictures being allowed too, and when it names itself as a Related
+     * recipe (RELATED_RECIPE_SELF). The Pictures it no longer names are deleted, with their files.
      */
     async update(
         actor: SessionUser,
         id: string,
-        { tagIds, sources, sections, pictureIds, ...fields }: RecipeInput,
+        { tagIds, sources, sections, pictureIds, relatedIds, ...fields }: RecipeInput,
         now: string
     ): Promise<{ id: string }> {
         const { saved, removedPictures } = await refuseMissingChoices(() =>
             db.$transaction(async (tx) => {
                 await lockRecipeIfAllowed(tx, id, canChangeRecipe, actor);
+                assertRelated(relatedIds, id);
                 await assertIngredientUnits(tx, sections);
+                await tx.recipeRelation.deleteMany({ where: { recipeId: id } });
                 // Sections take their Ingredients with them (Cascade).
                 await tx.source.deleteMany({ where: { recipeId: id } });
                 await tx.section.deleteMany({ where: { recipeId: id } });
@@ -415,6 +500,7 @@ export const recipesService = {
                         tags: { set: tagIds.map((tagId) => ({ id: tagId })) },
                         sources: { create: sources.map((text, position) => ({ text, position })) },
                         sections: createSections(sections),
+                        related: createRelated(relatedIds),
                         editorId: actor.id,
                         updatedAt: toDbDateTime(now)
                     },
@@ -428,7 +514,7 @@ export const recipesService = {
     },
 
     /**
-     * Deletes a Recipe with its Sections, Sources and Pictures, and then the Pictures' files. Refused when it was deleted
+     * Deletes a Recipe with its Sections, Sources, Pictures and every reference to it or from it, and then the Pictures' files. Refused when it was deleted
      * meanwhile (NOT_FOUND) and when the acting User may not delete it (FORBIDDEN).
      */
     async remove(actor: SessionUser, id: string): Promise<void> {

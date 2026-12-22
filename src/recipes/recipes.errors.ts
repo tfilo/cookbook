@@ -15,6 +15,12 @@ export const RecipeErrorCode = {
     UNIT_NOT_FOUND: 'UNIT_NOT_FOUND',
     /** An Ingredient has no quantity, but its Unit requires one. */
     QUANTITY_REQUIRED: 'QUANTITY_REQUIRED',
+    /** A chosen Related recipe was deleted meanwhile. */
+    RELATED_RECIPE_NOT_FOUND: 'RELATED_RECIPE_NOT_FOUND',
+    /** The same Related recipe was chosen twice. */
+    RELATED_RECIPE_DUPLICATE: 'RELATED_RECIPE_DUPLICATE',
+    /** A Recipe was chosen as its own Related recipe. */
+    RELATED_RECIPE_SELF: 'RELATED_RECIPE_SELF',
     /** An uploaded picture is larger than MAX_PICTURE_BYTES. */
     PICTURE_TOO_LARGE: 'PICTURE_TOO_LARGE',
     /** An uploaded picture has more pixels than MAX_PIXELS. */
