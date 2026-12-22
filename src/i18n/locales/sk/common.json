@@ -54,7 +54,10 @@
             "unit": "Jednotka",
             "quantity": "Množstvo",
             "addIngredient": "Pridať surovinu",
-            "removeIngredient": "Odstrániť surovinu {{number}}"
+            "removeIngredient": "Odstrániť surovinu {{number}}",
+            "moveIngredient": "Presunúť surovinu {{number}}",
+            "moveIngredientInstructions": "Surovinu presuniete ťahaním alebo šípkami hore a dole.",
+            "ingredientMoved": "Surovina je teraz na mieste {{position}} z {{count}}."
         },
         "detail": {
             "method": "Postup",
