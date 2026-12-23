@@ -29,6 +29,7 @@ describe('parseEnv', () => {
                 requireTls: true
             },
             uploadDir: '/data/uploads',
+            backupMaxMb: 500,
             newRecipesNotificationTime: '18:00',
             passwordHashing: {
                 pepper: 'a-pepper-of-at-least-32-characters',
@@ -113,6 +114,23 @@ describe('parseEnv', () => {
                 );
             }
         );
+    });
+
+    describe('largest Backup', () => {
+        it.each([undefined, ''])('defaults to 500 MB when %j', (value) => {
+            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: value }).backupMaxMb).toBe(500);
+        });
+
+        it.each([
+            ['1', 1],
+            ['10000', 10_000]
+        ])('accepts %s', (value, expected) => {
+            expect(parseEnv({ ...validSource, BACKUP_MAX_MB: value }).backupMaxMb).toBe(expected);
+        });
+
+        it.each(['0', '10001', '-1', '1.5', '1e3', '500MB', ' 500', 'abc'])('rejects %j, naming the variable', (value) => {
+            expect(() => parseEnv({ ...validSource, BACKUP_MAX_MB: value })).toThrow(/from 1 to 10000[\s\S]*BACKUP_MAX_MB/);
+        });
     });
 
     describe('Argon2 parameters', () => {

@@ -65,7 +65,11 @@ test('a User turns the New recipes notification off and on again on the Profile 
     await expect(notification).toBeChecked();
 });
 
-test('an Admin downloads the Backup on the Profile page, and a Viewer is not offered it', async ({ browser, page, baseURL }) => {
+test('an Admin downloads the Backup on the Profile page, and a Viewer is offered neither it nor the Import', async ({
+    browser,
+    page,
+    baseURL
+}) => {
     // The first User becomes the Admin.
     await registerUser(page, baseURL!, { email: EMAIL, username: 'jana' });
     await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
@@ -89,5 +93,6 @@ test('an Admin downloads the Backup on the Profile page, and a Viewer is not off
     await peterPage.getByTestId('header_profile').click();
     await expect(peterPage.getByTestId('profile-newRecipesNotification')).toBeVisible();
     await expect(peterPage.getByTestId('profile-export-download')).toHaveCount(0);
+    await expect(peterPage.getByTestId('profile-import-submit')).toHaveCount(0);
     await peterContext.close();
 });

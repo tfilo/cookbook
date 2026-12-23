@@ -54,7 +54,7 @@ The app reads the variables described in [Environment variables](#environment-va
 
 ### Reverse proxy and login rate limiting
 
-Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. Limit the size of request bodies in the proxy to 11 MB (nginx `client_max_body_size 11m`): a recipe picture may be up to 10 MB, and the app itself refuses an upload above that, with a little room for the form around it, before reading it. The proxy's limit stops a larger body even before it reaches the app.
+Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. Limit the size of request bodies in the proxy to 11 MB (nginx `client_max_body_size 11m`), except for the [Import](#import): a recipe picture may be up to 10 MB, and the app itself refuses an upload above that, with a little room for the form around it, before reading it. The proxy's limit stops a larger body even before it reaches the app.
 
 The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
 
@@ -81,12 +81,23 @@ server {
         include proxy_params;
     }
 
+    location = /backup-import {
+        # As BACKUP_MAX_MB.
+        client_max_body_size 500m;
+        # Pictures are processed before the app answers.
+        proxy_read_timeout 10m;
+        proxy_pass http://127.0.0.1:3000;
+        include proxy_params;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:3000;
         include proxy_params;
     }
 }
 ```
+
+The Import has a location of its own, because a Backup is far larger than a picture. Keep nginx's request buffering on (its default) there: Node gives a request 5 minutes to arrive in full, which a large file on a slow connection can exceed. With buffering, nginx takes the time and the app gets the file from it quickly.
 
 nginx logs every refused request to its error log (`limiting requests, excess: … by zone "forms", client: <address>`), and fail2ban's stock `nginx-limit-req` filter reads exactly that. Enable it in `/etc/fail2ban/jail.local`:
 
@@ -109,6 +120,14 @@ An Admin downloads the whole cookbook from the "Export" section of the Profile p
 A Backup does not replace backing up the database and the `uploads` volume, because it holds no Users.
 
 A picture whose file is missing on the server is left out of the Backup, and the app's log names it and its Recipe. If the Export fails halfway, the download breaks off and the log says why.
+
+### Import
+
+An Admin adds everything in a Backup to the cookbook in the "Import" section of the Profile page. Every Recipe in it becomes a new one, and existing ones never change, so importing the same file twice adds its Recipes twice. Recipes of Authors who have no account here go to that Admin. When anything in the file is wrong, nothing is imported and the page lists every problem. [docs/backup-format.md](docs/backup-format.md) describes the file and [what the Import does](docs/backup-format.md#what-the-import-does).
+
+- The Import reads a Backup of at most `BACKUP_MAX_MB` (500 MB by default). For a larger one, raise both that variable and the proxy's `client_max_body_size` for `/backup-import`.
+- While it runs, it needs free space on the `uploads` volume for the ZIP as well as for the new pictures. It keeps its temporary files in `imports` in `UPLOAD_DIR`; leftovers of a crash are deleted when the server starts.
+- One Import runs at a time, and it goes on even when the browser or the proxy stops waiting. After a lost connection, check Recepty before trying again.
 
 ### Security headers
 
@@ -159,7 +178,7 @@ Run scripts with `npm run <script>` from the repository root.
 - **Data and forms:** TanStack Query, TanStack Form, and Zod.
 - **Database:** PostgreSQL 19 and Prisma with the PostgreSQL adapter.
 - **Interface:** `@tfilo/tope-ui`, Tailwind CSS, and i18next; Slovak translations, English source and documentation.
-- **Server utilities:** Node.js native Argon2id, Sharp images, yazl ZIP files, and Nodemailer/Handlebars email.
+- **Server utilities:** Node.js native Argon2id, Sharp images, yazl and yauzl ZIP files, and Nodemailer/Handlebars email.
 - **Tooling:** Vitest, Playwright, ESLint, Prettier, Docker Compose, and GitHub Actions.
 
 ### Environment variables
@@ -178,6 +197,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 | `SMTP_FROM`                     | yes      | Sender of all emails. Quote it in `.env` when it contains spaces or `<>`                                                                                                                                                                                               | `"Kuchárska kniha <noreply@example.com>"`                                 |
 | `SMTP_REQUIRE_TLS`              | no       | `true` or `false`. With `true`, the default when empty, email is sent only over an encrypted connection with a valid certificate. `false` allows an unencrypted one, for MailDev or a mail server on a trusted local network                                           | `true`                                                                    |
 | `UPLOAD_DIR`                    | yes      | Directory for uploaded recipe pictures, outside the public folder                                                                                                                                                                                                      | `/data/uploads`                                                           |
+| `BACKUP_MAX_MB`                 | no       | Largest Backup the Import reads, in MB (1 MB = 1024 × 1024 bytes), as a ZIP and unpacked: a whole number from 1 to 10000. Defaults to `500`. Raise the proxy's limit for `/backup-import` with it                                                                      | `500`                                                                     |
 | `NEW_RECIPES_NOTIFICATION_TIME` | no       | Local time `HH:mm` (in `TZ`) when the daily New recipes notification emails each User the Recipes others added in the past 24 hours. Defaults to `18:00`                                                                                                               | `18:00`                                                                   |
 | `PASSWORD_PEPPER`               | yes      | Secret, at least 32 characters, mixed into every password hash and never stored in the database. Generate it with `openssl rand -base64 32`. Changing or losing it makes every stored password stop matching, so keep it, and back it up, for the life of the database | `dGhpcyBpcyBub3QgYSByZWFsIHBlcHBlciwgbWFrZSBvbmU=`                        |
 | `ARGON2_MEMORY`                 | no       | Argon2id memory cost of new password hashes, in KiB. Defaults to `65536` (64 MiB). At least 8 for each lane of `ARGON2_PARALLELISM`                                                                                                                                    | `65536`                                                                   |

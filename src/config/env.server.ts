@@ -16,6 +16,8 @@ export type Env = {
         requireTls: boolean;
     };
     uploadDir: string;
+    /** The largest Backup the Import reads, in MB (1024 × 1024 bytes): the ZIP itself, and what is unpacked from it. */
+    backupMaxMb: number;
     /** The local wall-clock time `HH:mm` the daily New recipes notification is sent at (ADR-0001). */
     newRecipesNotificationTime: string;
     /** How new password hashes are made. A stored hash keeps the parameters it was made with; the pepper is never stored. */
@@ -54,6 +56,9 @@ const MIN_PEPPER_LENGTH = 32;
 /** A time of day `HH:mm`, from 00:00 to 23:59. */
 const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** The largest value BACKUP_MAX_MB takes. */
+const BACKUP_MAX_MB_LIMIT = 10_000;
+
 const envSchema = z
     .object({
         DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -66,6 +71,7 @@ const envSchema = z
         SMTP_FROM: z.string().min(1),
         SMTP_REQUIRE_TLS: optionalString.pipe(strictBoolean.default(true)),
         UPLOAD_DIR: z.string().min(1),
+        BACKUP_MAX_MB: optionalPositiveInteger(500, `Expected a whole number of MB from 1 to ${BACKUP_MAX_MB_LIMIT}`, BACKUP_MAX_MB_LIMIT),
         NEW_RECIPES_NOTIFICATION_TIME: optionalString.pipe(
             z.string().regex(TIME_OF_DAY, 'Expected a time of day as HH:mm, from 00:00 to 23:59').default('18:00')
         ),
@@ -111,6 +117,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
             requireTls: parsed.SMTP_REQUIRE_TLS
         },
         uploadDir: parsed.UPLOAD_DIR,
+        backupMaxMb: parsed.BACKUP_MAX_MB,
         newRecipesNotificationTime: parsed.NEW_RECIPES_NOTIFICATION_TIME,
         passwordHashing: {
             pepper: parsed.PASSWORD_PEPPER,

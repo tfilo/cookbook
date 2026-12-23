@@ -43,3 +43,19 @@ export type Backup = {
     unitGroups: BackupUnitGroup[];
     recipes: BackupRecipe[];
 };
+
+/** One thing wrong with a file the Import refuses, in words for the Admin who fixes it. */
+export type BackupProblem = {
+    /** Where it is, such as "Recept 3 (Guláš) › Sekcia 1 › method" or a picture's path. Empty for the whole file. */
+    place: string;
+    message: string;
+};
+
+/** What a finished Import did. */
+export type ImportSummary = {
+    /** How many Recipes and Pictures it added. */
+    recipes: number;
+    pictures: number;
+    /** The emails of Authors and Editors in the file that no User here has: the importing Admin took their place. */
+    unmatchedEmails: string[];
+};

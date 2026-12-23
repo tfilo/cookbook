@@ -635,6 +635,77 @@
             "title": "Export",
             "intro": "Stiahne zálohu všetkých receptov všetkých používateľov aj s obrázkami, kategóriami, značkami a jednotkami. Záloha obsahuje e-mailové adresy autorov, preto ju uchovávajte bezpečne. Neobsahuje používateľské účty.",
             "submit": "Stiahnuť zálohu"
+        },
+        "import": {
+            "title": "Import",
+            "intro": "Pridá do kuchárskej knihy všetko zo zálohy. Každý recept sa pridá ako nový, existujúce recepty sa nezmenia. Opakovaný import tej istej zálohy pridá recepty znova. Recepty autorov, ktorí tu nemajú účet, budú priradené vám.",
+            "file": "Súbor zálohy",
+            "fileHint": "Súbor ZIP, najviac {{max}} MB",
+            "tooLarge": "Záloha môže mať najviac {{max}} MB.",
+            "submit": "Importovať",
+            "submitting": "Importuje sa…",
+            "done": "Import je hotový. Pridané recepty: {{recipes}}, pridané obrázky: {{pictures}}.",
+            "unmatched": "Tieto e-mailové adresy tu nepatria žiadnemu používateľovi. Ich recepty teraz patria vám:",
+            "unavailable": "Import sa nepodarilo pripraviť. Obnovte stránku."
+        },
+        "errors": {
+            "UNAUTHENTICATED": "Nie ste prihlásený. Prihláste sa znova.",
+            "FORBIDDEN": "Na túto akciu nemáte oprávnenie.",
+            "TOO_LARGE": "Záloha je väčšia, než server dovoľuje. Nič sa neimportovalo.",
+            "ALREADY_RUNNING": "Práve prebieha iný import. Počkajte, kým sa skončí, a potom skontrolujte Recepty.",
+            "INVALID_FILE": "Nič sa neimportovalo, lebo súbor nie je platná záloha:",
+            "UNEXPECTED": "Niečo sa pokazilo. Import sa však na serveri mohol dokončiť. Skôr než to skúsite znova, skontrolujte Recepty."
+        },
+        "places": {
+            "categories": "Kategória {{number}}",
+            "tags": "Značka {{number}}",
+            "unitGroups": "Kategória jednotiek {{number}}",
+            "units": "Jednotka {{number}}",
+            "recipes": "Recept {{number}}",
+            "sources": "Zdroj {{number}}",
+            "sections": "Sekcia {{number}}",
+            "ingredients": "Surovina {{number}}",
+            "pictures": "Obrázok {{number}}",
+            "relatedRecipes": "Súvisiaci recept {{number}}"
+        },
+        "problems": {
+            "noCookbook": "V súbore ZIP chýba cookbook.json.",
+            "notJson": "Súbor nie je platný JSON v kódovaní UTF-8.",
+            "missingField": "Toto pole chýba.",
+            "unknownField": "Neznáme pole.",
+            "expected": {
+                "string": "Očakáva sa text.",
+                "number": "Očakáva sa číslo.",
+                "boolean": "Očakáva sa true alebo false.",
+                "array": "Očakáva sa zoznam.",
+                "object": "Očakáva sa objekt."
+            },
+            "format": "Očakáva sa \"cookbook-backup\".",
+            "version": "Táto verzia zálohy nie je podporovaná. Podporovaná je verzia 1.",
+            "nul": "Text nesmie obsahovať znak NUL.",
+            "dateTime": "Očakáva sa skutočný dátum a čas v tvare RRRR-MM-DDTHH:mm:ss, od roku 1900 do roku 2100.",
+            "uuid": "Očakáva sa UUID.",
+            "quantity": "Množstvo musí byť text s číslom od 0.01 do 99999.99, s bodkou a najviac dvomi desatinnými miestami.",
+            "picturePath": "Očakáva sa pictures/ a názov súboru zo znakov a-z, A-Z, 0-9, bodka, _ a -.",
+            "duplicate": "Táto hodnota je v zozname viackrát.",
+            "duplicateUnit": "Jednotka s týmto názvom je v súbore viackrát.",
+            "duplicateRecipe": "Recept s týmto id je v súbore viackrát.",
+            "unknownCategory": "Kategória nie je v zozname categories.",
+            "unknownTag": "Značka nie je v zozname tags.",
+            "unknownUnit": "Jednotka nie je v žiadnej kategórii jednotiek v unitGroups.",
+            "unknownRecipe": "Recept s týmto id v súbore nie je.",
+            "relatedToItself": "Recept nemôže súvisieť sám so sebou.",
+            "emptySection": "Sekcia musí mať aspoň jednu surovinu alebo postup.",
+            "missingPicture": "Tento súbor v ZIP nie je.",
+            "pictureUsedTwice": "Tento súbor je použitý viackrát.",
+            "unusedPicture": "Tento súbor nepatrí žiadnemu receptu.",
+            "repeatedFile": "Tento súbor je v ZIP viackrát.",
+            "unreadable": {
+                "DAMAGED": "Súbor je poškodený alebo to nie je ZIP.",
+                "ENCRYPTED": "Súbor je zašifrovaný.",
+                "TOO_LARGE": "Súbor cookbook.json môže mať najviac 50 MB.",
+                "BACKUP_TOO_LARGE": "Obsah zálohy je po rozbalení väčší, než server dovoľuje."
+            }
         }
     }
 }
