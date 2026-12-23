@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { logoutFn } from '../auth/auth.functions';
 import { authErrorKey } from '../auth/auth-error-key';
 import { runAction } from '../run-action';
+import { clearBookmarks } from '../recipes/bookmarks';
 import { showToast } from './toast';
 import { canManageCategories, canManageTags, canManageUnits, canManageUsers } from '../permissions/permissions';
 import type { FileRouteTypes } from '../routeTree.gen';
@@ -45,6 +46,7 @@ export function AppHeader() {
             showToast('error', t(authErrorKey(result.error)), { testId: 'logout-error' });
             return;
         }
+        clearBookmarks();
         // Every navigation reloads the current User, so the header disappears on the login page.
         await router.navigate({ to: '/login' });
     };

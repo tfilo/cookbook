@@ -32,6 +32,8 @@ function RecipePage() {
     }
     return (
         <RecipeView
+            // Another Recipe's page starts afresh: this component stays mounted when only the id in the address changes.
+            key={recipe.value.id}
             recipe={recipe.value}
             onBack={back}
         />

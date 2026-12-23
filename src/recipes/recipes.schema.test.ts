@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { recipeFormSchema, recipeFormSchemaFor, recipeIdSchema, recipeUpdateSchema, relatedRecipeSearchSchema } from './recipes.schema';
+import {
+    recipeFormSchema,
+    recipeFormSchemaFor,
+    recipeIdSchema,
+    recipeIdsSchema,
+    recipeUpdateSchema,
+    relatedRecipeSearchSchema
+} from './recipes.schema';
 
 const CATEGORY_ID = '0193a5e2-7c1d-7000-8000-000000000001';
 const TAG_ID = '0193a5e2-7c1d-7000-8000-000000000002';
@@ -394,6 +401,16 @@ describe('recipeIdSchema', () => {
 
     it.each([[''], ['gulas'], [`${TAG_ID}-1`], [undefined]])('rejects the id %j', (id) => {
         expect(recipeIdSchema.safeParse({ id }).error?.issues).toMatchObject([{ path: ['id'], message: 'Neplatný identifikátor.' }]);
+    });
+});
+
+describe('recipeIdsSchema', () => {
+    it.each([[[]], [[TAG_ID, OTHER_TAG_ID]]])('accepts the ids %j', (ids) => {
+        expect(recipeIdsSchema.parse({ ids })).toEqual({ ids });
+    });
+
+    it.each([[['']], [['gulas']], [[TAG_ID, `${TAG_ID}-1`]], [[null]], [TAG_ID], [undefined]])('rejects the ids %j', (ids) => {
+        expect(recipeIdsSchema.safeParse({ ids }).success).toBe(false);
     });
 });
 

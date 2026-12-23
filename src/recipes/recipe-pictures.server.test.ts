@@ -236,3 +236,27 @@ describe('deleteAbandonedPictureUploads', () => {
         expect(await deleteAbandonedPictureUploads(NOW)).toBe(0);
     });
 });
+
+describe('names and covers of given Recipes', () => {
+    it('gives the name and the first Picture of each Recipe that exists, and leaves out the others', async () => {
+        const { peter, soups } = await setUp();
+        const [first, second] = await upload(peter, 2);
+        const goulash = await recipesService.create(peter, recipe(soups.id, [second, first]), NOW);
+        const broth = await recipesService.create(peter, recipe(soups.id, [], 'Vývar'), NOW);
+        await recipesService.create(peter, recipe(soups.id, [], 'Kapustnica'), NOW);
+
+        const covers = await recipesService.covers([broth.id, MISSING_ID, goulash.id]);
+
+        expect(covers).toHaveLength(2);
+        expect(covers).toEqual(
+            expect.arrayContaining([
+                { id: goulash.id, name: 'Guláš', coverId: second },
+                { id: broth.id, name: 'Vývar', coverId: null }
+            ])
+        );
+    });
+
+    it('gives none for no ids', async () => {
+        expect(await recipesService.covers([])).toEqual([]);
+    });
+});

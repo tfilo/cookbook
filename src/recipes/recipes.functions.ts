@@ -6,7 +6,7 @@ import type { SessionUser } from '../auth/auth.types';
 import { wallClockNow } from '../wall-clock';
 import { recipeSearchSchema } from './recipe-search.schema';
 import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
-import { recipeFormSchema, recipeIdSchema, recipeUpdateSchema, relatedRecipeSearchSchema } from './recipes.schema';
+import { recipeFormSchema, recipeIdSchema, recipeIdsSchema, recipeUpdateSchema, relatedRecipeSearchSchema } from './recipes.schema';
 import { recipesService } from './recipes.server';
 
 /** The outcome of an action on a Recipe: its value, or why it was refused and, when about one Ingredient, which one. */
@@ -32,6 +32,14 @@ export const recipeFilterOptionsFn = createServerFn({ method: 'GET' }).handler((
 export const getRecipeFn = createServerFn({ method: 'GET' })
     .validator(recipeIdSchema)
     .handler(({ data }) => run(() => recipesService.get(data.id)));
+
+/**
+ * The names and covers of the bookmarked Recipes, without those that no longer exist. A POST although it only reads: any
+ * number of ids fits in its body, while an address has a limit.
+ */
+export const recipeCoversFn = createServerFn({ method: 'POST' })
+    .validator(recipeIdsSchema)
+    .handler(({ data }) => run(() => recipesService.covers(data.ids)));
 
 export const recipeFormOptionsFn = createServerFn({ method: 'GET' }).handler(() => run((actor) => recipesService.formOptions(actor)));
 
