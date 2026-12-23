@@ -70,6 +70,8 @@ server {
     server_name cookbook.example.com;
     # ssl_certificate and ssl_certificate_key here
     client_max_body_size 11m;
+    # For a year, browsers open the site only over HTTPS.
+    add_header Strict-Transport-Security "max-age=31536000" always;
 
     location /_serverFn/ {
         limit_req zone=forms burst=20 nodelay;
@@ -98,6 +100,19 @@ bantime  = 1h
 ```
 
 Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms stays far below 30 a minute, while a password-guessing script runs into the limit at once and is banned soon after.
+
+### Security headers
+
+The app sends these headers itself, so do not repeat them in the proxy: a second `Content-Security-Policy` applies on top of the app's, and can block its scripts.
+
+| Header                    | Value                                                                                                         | Sent with      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
+| `Content-Security-Policy` | Only the app's own scripts, styles and pictures, with a new script nonce for each page; no showing in a frame | HTML pages     |
+| `X-Content-Type-Options`  | `nosniff`                                                                                                     | every response |
+| `Referrer-Policy`         | `same-origin`                                                                                                 | every response |
+| `Permissions-Policy`      | `geolocation=(), camera=(), microphone=()`                                                                    | every response |
+
+The app does not send `Strict-Transport-Security`: it belongs to the proxy, which terminates HTTPS, as in the example above.
 
 ## For developers
 
