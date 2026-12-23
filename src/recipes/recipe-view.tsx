@@ -1,10 +1,12 @@
 // A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty, and
 // those of its Related recipes nowhere on it.
 import { Flex, List, Page, Section } from '@tfilo/tope-ui';
-import { BookmarkIcon, BookmarkSlashIcon, PrinterIcon } from '@heroicons/react/16/solid';
+import { BookmarkIcon, BookmarkSlashIcon, MoonIcon, PrinterIcon, SunIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
+import { showToast } from '../components/toast';
 import { formatDateTime } from '../date-time-format';
 import { ingredientLine } from './ingredient-line';
+import { useKeepDisplayOn } from './keep-display-on';
 import { RecipeGallery } from './recipe-gallery';
 import { pageSources } from './recipe-page';
 import { relatedScale, type Scale } from './recipe-scale';
@@ -17,13 +19,15 @@ import { useRecipeBookmark } from './use-recipe-bookmark';
  * The Recipe's name, the portions it is cooked for (or a multiplier when it has no Servings), its Sections, then each
  * Related recipe in full with who added and last changed it, then all their Pictures in one gallery, all their Sources
  * merged and, last, who added the Recipe and who last changed it, and when. The button in its title bookmarks the Recipe,
- * which then opens with the portions and the scroll position it was left with. Another button prints the page.
+ * which then opens with the portions and the scroll position it was left with. Another button prints the page, and one keeps
+ * the display on while the User cooks, where the browser can.
  *
  * Give it the Recipe's id as its `key`: the portions entered for one Recipe must not stay for the next.
  */
 export function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
     const bookmark = useRecipeBookmark(recipe.id);
+    const display = useKeepDisplayOn();
     const { scale, scaleField, typed } = useScaleField(recipe, { remembered: bookmark.remembered, onEnter: bookmark.rememberEntry });
     const sources = pageSources(recipe);
 
@@ -48,7 +52,23 @@ export function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; 
                         variant: 'transparent',
                         showChildren: false,
                         onClick: () => (bookmark.bookmarked ? bookmark.remove() : bookmark.add(typed))
-                    }
+                    },
+                    ...(display.supported
+                        ? [
+                              {
+                                  label: t(display.on ? 'recipes.display.allowOff' : 'recipes.display.keepOn'),
+                                  icon: display.on ? MoonIcon : SunIcon,
+                                  variant: 'transparent' as const,
+                                  showChildren: false,
+                                  onClick: () =>
+                                      display.on
+                                          ? display.turnOff()
+                                          : display.turnOn(() =>
+                                                showToast('error', t('recipes.display.failed'), { testId: 'recipe-display-error' })
+                                            )
+                              }
+                          ]
+                        : [])
                 ]}
             >
                 {scaleField}
