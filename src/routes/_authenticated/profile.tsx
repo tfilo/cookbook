@@ -2,6 +2,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Notice, Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { ExportSection } from '../../backup/export-section';
+import { canManageBackups } from '../../permissions/permissions';
 import { EmailChangeForm } from '../../profile/email-change-form';
 import { NotificationsForm } from '../../profile/notifications-form';
 import { PasswordChangeForm } from '../../profile/password-change-form';
@@ -10,7 +12,8 @@ import { getNotificationsFn } from '../../profile/profile.functions';
 import { UsernameChangeForm } from '../../profile/username-change-form';
 import { runAction } from '../../run-action';
 
-// Profile: the logged-in User changes their own password, email and username, and which emails they get. Opened with
+// Profile: the logged-in User changes their own password, email and username, and which emails they get.
+// An Admin also downloads a Backup here. Opened with
 // the Header's Profile button.
 export const Route = createFileRoute('/_authenticated/profile')({
     loader: () => runAction(() => getNotificationsFn()),
@@ -43,6 +46,7 @@ function ProfilePage() {
                     {t(profileErrorKey(notifications.error))}
                 </Notice>
             )}
+            {canManageBackups(user) && <ExportSection />}
         </Page>
     );
 }

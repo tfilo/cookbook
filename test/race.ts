@@ -3,7 +3,7 @@ import { db } from '../src/db.server';
 import { Prisma } from '../src/generated/prisma/client';
 
 /** How many database connections are waiting for a lock another one holds. */
-async function connectionsWaitingForLock(): Promise<number> {
+export async function connectionsWaitingForLock(): Promise<number> {
     const [{ count }] = await db.$queryRaw<{ count: number }[]>`
         SELECT count(*)::int AS count FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'`;

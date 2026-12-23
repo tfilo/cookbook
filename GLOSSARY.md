@@ -102,3 +102,14 @@ _Avoid_: Unit category
 **New recipes notification** (upozornenie na nové recepty):
 A daily email to an **Active** **User** listing the **Recipes** other **Users** added in the past day. A **User** can turn it off in their profile.
 _Avoid_: Digest, newsletter
+
+## Backup
+
+**Backup** (záloha):
+A file holding every **Recipe** of every **Author**, with its **Pictures**, and all **Categories**, **Tags**, **Unit groups** and **Units**. It names **Authors** and **Editors** by email but holds no **Users** and no **Bookmarks**.
+
+**Export** (export):
+An **Admin** saving the whole cookbook into a **Backup**.
+
+**Import** (import):
+An **Admin** adding everything in a **Backup** to the cookbook. Every **Recipe** in it becomes a new one, and existing ones never change; either everything is imported or nothing is. A **Recipe** whose **Author** is not a **User** here goes to that **Admin**.

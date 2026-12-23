@@ -102,6 +102,14 @@ bantime  = 1h
 
 Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms stays far below 30 a minute, while a password-guessing script runs into the limit at once and is banned soon after.
 
+### Export
+
+An Admin downloads the whole cookbook from the "Export" section of the Profile page as a **Backup**: one ZIP with every Recipe of every User and its pictures, and all Categories, Tags, Unit groups and Units. Its format is described in [docs/backup-format.md](docs/backup-format.md). It contains the email addresses of the Recipes' Authors and Editors, so keep it safe.
+
+A Backup does not replace backing up the database and the `uploads` volume, because it holds no Users.
+
+A picture whose file is missing on the server is left out of the Backup, and the app's log names it and its Recipe. If the Export fails halfway, the download breaks off and the log says why.
+
 ### Security headers
 
 The app sends these headers itself, so do not repeat them in the proxy: a second `Content-Security-Policy` applies on top of the app's, and can block its scripts.
@@ -151,7 +159,7 @@ Run scripts with `npm run <script>` from the repository root.
 - **Data and forms:** TanStack Query, TanStack Form, and Zod.
 - **Database:** PostgreSQL 19 and Prisma with the PostgreSQL adapter.
 - **Interface:** `@tfilo/tope-ui`, Tailwind CSS, and i18next; Slovak translations, English source and documentation.
-- **Server utilities:** Node.js native Argon2id, Sharp images, and Nodemailer/Handlebars email.
+- **Server utilities:** Node.js native Argon2id, Sharp images, yazl ZIP files, and Nodemailer/Handlebars email.
 - **Tooling:** Vitest, Playwright, ESLint, Prettier, Docker Compose, and GitHub Actions.
 
 ### Environment variables
