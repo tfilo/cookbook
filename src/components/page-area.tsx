@@ -17,7 +17,7 @@ export function PageArea({ children }: Readonly<{ children: ReactNode }>) {
 
     return (
         <Content>
-            <div className='relative'>
+            <div className='relative pb-3xl print:pb-none'>
                 <div
                     inert={loading}
                     aria-busy={loading}
