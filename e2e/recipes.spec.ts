@@ -274,6 +274,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     const large = await evaPage.request.get(`/pictures/${heic}/large`);
     expect(large.status()).toBe(200);
     expect(large.headers()['content-type']).toBe('image/webp');
+    expect(large.headers()['x-content-type-options']).toBe('nosniff');
     const loggedOut = await browser.newContext();
     expect((await loggedOut.request.get(`${baseURL}/pictures/${heic}/large`)).status()).toBe(401);
     await loggedOut.close();

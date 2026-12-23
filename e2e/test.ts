@@ -24,17 +24,28 @@ export const test = base.extend<{ freshStart: void; noPolicyViolations: void; ex
     noPolicyViolations: [
         async ({ browser, expectedViolation }, use) => {
             const violations: string[] = [];
-            const watch = (context: BrowserContext) =>
+            const scripts: Promise<unknown>[] = [];
+            const watch = (context: BrowserContext) => {
                 context.on('console', (message) => {
                     const text = message.text();
                     if (text.includes('Content Security Policy') && !expectedViolation?.test(text)) {
                         violations.push(`${message.page()?.url()}: ${text}`);
                     }
                 });
+                // Chromium writes nothing to the console when it blocks code made from a string inside a try block.
+                scripts.push(
+                    context.addInitScript(() =>
+                        document.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) =>
+                            console.error(`Content Security Policy violation: ${effectiveDirective} ${blockedURI}`)
+                        )
+                    )
+                );
+            };
             browser.contexts().forEach(watch);
             browser.on('context', watch);
             await use();
             browser.off('context', watch);
+            await Promise.all(scripts);
             expect(violations).toEqual([]);
         },
         { auto: true }

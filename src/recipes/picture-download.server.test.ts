@@ -31,8 +31,7 @@ describe('servePicture', () => {
         expect(response.status).toBe(200);
         expect(Object.fromEntries(response.headers)).toMatchObject({
             'content-type': 'image/webp',
-            'cache-control': 'private, max-age=31536000, immutable',
-            'x-content-type-options': 'nosniff'
+            'cache-control': 'private, max-age=31536000, immutable'
         });
         expect(await sharp(Buffer.from(await response.arrayBuffer())).metadata()).toMatchObject({ format: 'webp', width: 60, height: 40 });
     });

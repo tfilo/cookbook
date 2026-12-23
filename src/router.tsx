@@ -1,3 +1,5 @@
+// First, because the routes make Zod schemas as they are imported.
+import './zod-config';
 import { createRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { QueryClient, QueryCache } from '@tanstack/react-query';
