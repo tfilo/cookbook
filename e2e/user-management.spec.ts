@@ -99,7 +99,9 @@ test('on a phone, an Admin sees each User as a compact row and disables and dele
     await expect(jana).toContainText('Rola: Správca');
     await expect(page.getByTestId('users-state-mobile-jana')).toHaveText('Aktívny');
 
-    await page.getByTestId('users_action_0').click();
+    // On a phone, the page's actions are in a menu beside its title.
+    await page.getByTestId('users_actions').click();
+    await page.getByTestId('users_actions_option_0').click();
     await page.getByTestId('users-create-email').fill('peter@example.com');
     await page.getByTestId('users-create-username').fill('peter');
     await page.getByTestId('users-create-modal_confirm').click();
