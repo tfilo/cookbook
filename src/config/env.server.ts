@@ -35,6 +35,9 @@ const optionalString = z
     .optional()
     .transform((value) => (value === '' ? undefined : value));
 
+/** Exactly `true` or `false`. */
+const strictBoolean = z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' });
+
 /** A whole number from 1 to `max`, or `fallback` when the variable is unset or empty. */
 function optionalPositiveInteger(fallback: number, message: string, max = Number.MAX_SAFE_INTEGER) {
     return optionalString.pipe(
@@ -54,16 +57,14 @@ const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
 const envSchema = z
     .object({
         DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-        REGISTRATION_ENABLED: z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive' }),
+        REGISTRATION_ENABLED: strictBoolean,
         APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
         SMTP_HOST: z.string().min(1),
         SMTP_PORT: z.coerce.number().int().min(1).max(65535),
         SMTP_USER: optionalString,
         SMTP_PASSWORD: optionalString,
         SMTP_FROM: z.string().min(1),
-        SMTP_REQUIRE_TLS: optionalString.pipe(
-            z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' }).default(true)
-        ),
+        SMTP_REQUIRE_TLS: optionalString.pipe(strictBoolean.default(true)),
         UPLOAD_DIR: z.string().min(1),
         NEW_RECIPES_NOTIFICATION_TIME: optionalString.pipe(
             z.string().regex(TIME_OF_DAY, 'Expected a time of day as HH:mm, from 00:00 to 23:59').default('18:00')
