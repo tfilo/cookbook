@@ -134,10 +134,10 @@ export function UnitModal({
                             <field.Switch
                                 data-testid='units-requiresQuantity'
                                 label={t('units.columns.requiresQuantity')}
+                                hint={t('units.requiresQuantityHint')}
                             />
                         )}
                     </form.AppField>
-                    <p className='text-sm text-secondary'>{t('units.requiresQuantityHint')}</p>
                 </Column>
             </Grid>
         </FormModal>

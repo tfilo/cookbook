@@ -207,12 +207,12 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                 <field.TextArea
                                     data-testid='recipe-description'
                                     label={t('recipes.fields.description')}
+                                    hint={t('recipes.fields.descriptionHint')}
                                     rows={3}
                                     maxLength={DESCRIPTION_MAX_LENGTH}
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('recipes.fields.descriptionHint')}</p>
                     </Column>
                     <Column colspan={2}>
                         <form.AppField name='categoryId'>
@@ -249,13 +249,13 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                                 <field.Autocomplete
                                     data-testid='recipe-related'
                                     label={t('recipes.fields.relatedRecipes')}
+                                    hint={t('recipes.fields.relatedRecipesHint')}
                                     multiple
                                     onSearch={(q, page, pageSize, signal) => searchRelated(recipe?.id, q, page, pageSize, signal)}
                                     onFetch={fetchRelated}
                                 />
                             )}
                         </form.AppField>
-                        <p className='text-sm text-secondary'>{t('recipes.fields.relatedRecipesHint')}</p>
                     </Column>
                 </Grid>
                 <form.AppField
