@@ -28,9 +28,8 @@ describe('hideUnexpectedErrors', () => {
         expect(log).not.toHaveBeenCalled();
     });
 
-    it('replaces the database’s refusal of a null byte with a generic error, and logs it without the password', async () => {
-        const password = 'Tajne-Heslo-123';
-        const error = await thrownBy(() => login({ identifier: 'a\0b', password }, '2026-12-23T10:00:00'));
+    it('replaces the database’s refusal of a null byte with a generic error, and logs it', async () => {
+        const error = await thrownBy(() => login({ identifier: 'a\0b', password: 'Heslo-123456' }, '2026-12-23T10:00:00'));
 
         expect(error).toEqual(new Error('Internal server error'));
         expect((error as Error).cause).toBeUndefined();
@@ -40,7 +39,39 @@ describe('hideUnexpectedErrors', () => {
         expect(logged).toContain('user.findFirst()');
         // PostgreSQL's own error, nested deep inside Prisma's.
         expect(logged).toContain("originalCode: '22021'");
-        expect(logged).not.toContain(password);
+    });
+
+    it('logs nothing of the input of the function that failed', async () => {
+        const input = { password: 'Tajne-Heslo-123', token: 'tajny-token', cookie: 'session=tajna-relacia' };
+        const fail = async (data: typeof input) => {
+            throw new Error(`Failed with ${Object.keys(data).length} fields`);
+        };
+
+        await thrownBy(() => fail(input));
+        const logged = log.mock.calls[0].join(' ');
+        expect(logged).toContain('Failed with 3 fields');
+        for (const secret of Object.values(input)) {
+            expect(logged).not.toContain(secret);
+        }
+    });
+
+    it('lets the end of a request the browser gave up through, unlogged', async () => {
+        const controller = new AbortController();
+        controller.abort();
+        const { signal } = controller;
+
+        await expect(hideUnexpectedErrors('Request', failWith(signal.reason), signal)).rejects.toBe(signal.reason);
+        expect(log).not.toHaveBeenCalled();
+    });
+
+    it('still logs what fails for another reason in a request the browser gave up', async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        await expect(hideUnexpectedErrors('Request', failWith(new Error('secret')), controller.signal)).rejects.toEqual(
+            new Error('Internal server error')
+        );
+        expect(log).toHaveBeenCalledOnce();
     });
 
     it('logs the original error with its stack and cause', async () => {

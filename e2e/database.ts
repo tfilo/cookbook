@@ -118,7 +118,7 @@ export async function seedRecipes(author: string, recipes: SeededRecipe[]): Prom
 }
 
 /** Runs `work` while the table `table` is missing, so every query of it fails, and then puts it back. */
-export async function withRenamedTable(table: string, work: () => Promise<void>): Promise<void> {
+export async function withMissingTable(table: string, work: () => Promise<void>): Promise<void> {
     await withClient(async (client) => {
         await client.query(`ALTER TABLE "${table}" RENAME TO "${table}_renamed"`);
         try {

@@ -11,10 +11,11 @@ const unexpectedErrorMiddleware = createMiddleware({ type: 'function' }).server(
     hideUnexpectedErrors(`Server function ${serverFnMeta.name}`, () => next())
 );
 
-// What fails before the server function starts, such as an unknown function id or code that cannot be loaded, never
-// reaches the middleware above.
-const serverFnRequestMiddleware = createMiddleware().server(({ next, handlerType }) =>
-    handlerType === 'serverFn' ? hideUnexpectedErrors('Server function request', async () => next()) : next()
+// An unknown function id or code that cannot be loaded fails before the server function starts, so it never reaches the
+// middleware above. A request whose body cannot be read reaches neither: TanStack Start answers it by itself, with a
+// message about the body the caller sent.
+const serverFnRequestMiddleware = createMiddleware().server(({ next, handlerType, request }) =>
+    handlerType === 'serverFn' ? hideUnexpectedErrors('Server function request', async () => next(), request.signal) : next()
 );
 
 export const startInstance = createStart(() => ({

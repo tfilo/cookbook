@@ -1,5 +1,5 @@
 import type { Page, Request } from '@playwright/test';
-import { withRenamedTable } from './database';
+import { withMissingTable } from './database';
 import { expect, test } from './test';
 
 /** Anything that names the database, the query or a file of the server. */
@@ -42,7 +42,7 @@ test('a visitor sees nothing of an unexpected server error, and other sites cann
     expect((await post(body, 'cross-site')).status()).toBe(403);
 
     // A page rendered while the database fails.
-    await withRenamedTable('Session', async () => {
+    await withMissingTable('Session', async () => {
         const response = await context.request.get('/', { headers: { cookie: 'session=made-up' } });
         const html = await response.text();
         expect(response.status()).toBe(500);

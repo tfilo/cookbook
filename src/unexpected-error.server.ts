@@ -26,19 +26,21 @@ function isMeantForBrowser(thrown: unknown): boolean {
 }
 
 /**
- * Runs `run`, the server function or the request `name` describes. Anything unexpected it throws, such as a database error, is logged in full
- * and replaced with a generic error, because TanStack Start sends the message of a thrown error to the browser. The log
- * has that name but not the input, which may hold a password or a token.
+ * Runs `run`, the server function or the request `description` names in the log. Anything unexpected it throws, such as
+ * a database error, is logged in full and replaced with a generic error, because TanStack Start sends the message of a
+ * thrown error to the browser. The log has that description but not the input, which may hold a password or a token.
+ * `signal` is the request's own: when the browser gives the request up, nothing failed, so that is not logged.
  */
-export async function hideUnexpectedErrors<T>(name: string, run: () => Promise<T>): Promise<T> {
+export async function hideUnexpectedErrors<T>(description: string, run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     try {
         return await run();
     } catch (error) {
-        if (isMeantForBrowser(error)) {
+        const givenUp = signal?.aborted && error === signal.reason;
+        if (givenUp || isMeantForBrowser(error)) {
             throw error;
         }
         // Printed deeper than the console does by itself, which cuts off the database's own error inside Prisma's.
-        console.error(`${name} failed:`, inspect(error, { depth: LOG_DEPTH }));
+        console.error(`${description} failed:`, inspect(error, { depth: LOG_DEPTH }));
         // Without the original as its cause: nothing of it may leave the server.
         // eslint-disable-next-line preserve-caught-error
         throw new Error('Internal server error');
