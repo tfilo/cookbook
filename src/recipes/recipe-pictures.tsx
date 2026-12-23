@@ -155,13 +155,13 @@ export function RecipePictures({ pictureIds, currentCount, onAdd, onMove, onRemo
                             <field.FileInput
                                 data-testid='recipe-pictures-file'
                                 label={t('recipes.fields.addPictures')}
+                                hint={t('recipes.fields.picturesHint')}
                                 accept={PICTURE_ACCEPT}
                                 multiple
                                 disabled={pictureIds.length + uploading >= PICTURES_MAX}
                             />
                         )}
                     </picker.AppField>
-                    <p className='text-sm text-secondary'>{t('recipes.fields.picturesHint')}</p>
                 </Column>
             </Grid>
             {uploading > 0 && (
