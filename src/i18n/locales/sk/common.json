@@ -119,6 +119,11 @@
             "pictures": "Obrázky",
             "picture": "Obrázok {{number}} receptu {{name}}"
         },
+        "display": {
+            "keepOn": "Nechať displej zapnutý",
+            "allowOff": "Povoliť vypnutie displeja",
+            "failed": "Zariadenie nedovolilo nechať displej zapnutý, preto sa môže vypnúť."
+        },
         "bookmarks": {
             "title": "Záložky",
             "add": "Pridať záložku",
