@@ -7,14 +7,22 @@ name: cookbook
 x-database: &database
     DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
 
+# Only the access a service needs: a read-only root filesystem, no Linux capabilities, no way to gain privileges.
+x-hardening: &hardening
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
 services:
     migrate:
+        <<: *hardening
         image: ${COOKBOOK_MIGRATE_IMAGE:-cookbook-migrate}
         environment:
             <<: *database
         restart: 'no'
 
     app:
+        <<: *hardening
         image: ${COOKBOOK_IMAGE:-cookbook}
         depends_on:
             migrate:

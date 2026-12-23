@@ -35,6 +35,7 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - The PostgreSQL database is external: `DATABASE_URL` points at it. The stack runs no database of its own.
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
+- Both services run with only the access they need: a read-only root filesystem (`read_only`), no Linux capabilities (`cap_drop: [ALL]`) and no way to gain new privileges (`no-new-privileges`). The app writes only to the `uploads` volume and `migrate` only to the database, so neither has a writable `/tmp`. If you change an image so that it needs scratch space, add `tmpfs: [/tmp]` to that service.
 - `COOKBOOK_IMAGE` and `COOKBOOK_MIGRATE_IMAGE` choose the images (default `cookbook` and `cookbook-migrate`), for example `<user>/cookbook:1.0.0` and `<user>/cookbook:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
 
 ### Environment variables in production
