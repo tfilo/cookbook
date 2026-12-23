@@ -51,10 +51,10 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await expect(names).toHaveCount(16);
     await expect(names.first()).toHaveText(kapustnica);
     await expect(names.nth(1)).toHaveText('Cesnaková polievka');
-    await expect(page.getByTestId('recipes-page')).toHaveText('Strana 1 z 2');
-    await page.getByTestId('recipes-next').click();
+    await expect(page.getByTestId('recipes-pages_dropdown')).toHaveText('1');
+    await page.getByTestId('recipes-pages_next').click();
     await expect(names).toHaveText(['Koláč 02', 'Koláč 01']);
-    await expect(page.getByTestId('recipes-page')).toHaveText('Strana 2 z 2');
+    await expect(page.getByTestId('recipes-pages_dropdown')).toHaveText('2');
     await expect(page).toHaveURL(/page=2/);
 
     // The search runs while typing, in the name and short description, ignoring letter case and accents.
@@ -68,7 +68,7 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await expect(page).toHaveURL(/q=KAPUSTA/);
     await expect(searchBox).toBeFocused();
     await expect(page).not.toHaveURL(/page=/);
-    await expect(page.getByTestId('recipes-pages')).toHaveCount(0);
+    await expect(page.getByTestId('recipes-pages_dropdown')).toHaveCount(0);
 
     // Ingredients are not searched. Nothing matches: a Notice says so.
     await page.getByTestId('recipes-search').fill('slanina');
@@ -130,13 +130,13 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await page.getByTestId('recipes-search').press('Enter');
     await pick(page, 'recipes-sort', 'Názov');
     await page.getByTestId('recipes-order').click();
-    await page.getByTestId('recipes-next').click();
+    await page.getByTestId('recipes-pages_next').click();
     await expect(names).toHaveText(['Koláč 16']);
     await names.first().click();
     await expect(page.getByTestId('recipe_title')).toHaveText('Koláč 16');
     await page.getByTestId('recipe_back').click();
     await expect(names).toHaveText(['Koláč 16']);
-    await expect(page.getByTestId('recipes-page')).toHaveText('Strana 2 z 2');
+    await expect(page.getByTestId('recipes-pages_dropdown')).toHaveText('2');
     await expect(page.getByTestId('recipes-search')).toHaveValue('ol');
     await expect(page.getByTestId('recipes-sort')).toHaveAttribute('title', 'Zoradiť podľa: Názov');
     await expect(page.getByTestId('recipes-order')).toHaveAttribute('title', 'Poradie: Vzostupne');

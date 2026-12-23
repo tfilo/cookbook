@@ -42,11 +42,6 @@
                 "desc": "Zostupne"
             }
         },
-        "pages": {
-            "previous": "Predchádzajúca",
-            "next": "Ďalšia",
-            "current": "Strana {{page}} z {{pages}}"
-        },
         "createPage": {
             "title": "Pridať recept",
             "submit": "Uložiť",
