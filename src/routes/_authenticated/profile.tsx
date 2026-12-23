@@ -2,7 +2,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Notice, Page } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';
+import { getBackupMaxMbFn } from '../../backup/backup.functions';
 import { ExportSection } from '../../backup/export-section';
+import { ImportSection } from '../../backup/import-section';
 import { canManageBackups } from '../../permissions/permissions';
 import { EmailChangeForm } from '../../profile/email-change-form';
 import { NotificationsForm } from '../../profile/notifications-form';
@@ -13,16 +15,22 @@ import { UsernameChangeForm } from '../../profile/username-change-form';
 import { runAction } from '../../run-action';
 
 // Profile: the logged-in User changes their own password, email and username, and which emails they get. An Admin also
-// downloads a Backup here. Opened with the Header's Profile button.
+// downloads a Backup here and imports one. Opened with the Header's Profile button.
 export const Route = createFileRoute('/_authenticated/profile')({
-    loader: () => runAction(() => getNotificationsFn()),
+    loader: async ({ context }) => {
+        const [notifications, backupMaxMb] = await Promise.all([
+            runAction(() => getNotificationsFn()),
+            canManageBackups(context.user) ? runAction(() => getBackupMaxMbFn()) : null
+        ]);
+        return { notifications, backupMaxMb };
+    },
     component: ProfilePage
 });
 
 function ProfilePage() {
     const { t } = useTranslation();
     const { user } = Route.useRouteContext();
-    const notifications = Route.useLoaderData();
+    const { notifications, backupMaxMb } = Route.useLoaderData();
 
     return (
         <Page
@@ -46,6 +54,15 @@ function ProfilePage() {
                 </Notice>
             )}
             {canManageBackups(user) && <ExportSection />}
+            {backupMaxMb?.ok && <ImportSection maxMb={backupMaxMb.value} />}
+            {backupMaxMb && !backupMaxMb.ok && (
+                <Notice
+                    data-testid='profile-import-unavailable'
+                    variant='danger'
+                >
+                    {t('backup.import.unavailable')}
+                </Notice>
+            )}
         </Page>
     );
 }

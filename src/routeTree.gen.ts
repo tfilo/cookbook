@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as BackupExportRouteImport } from './routes/backup-export'
+import { Route as BackupImportRouteImport } from './routes/backup-import'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as LoginRouteImport } from './routes/login'
@@ -37,6 +38,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const BackupExportRoute = BackupExportRouteImport.update({
   id: '/backup-export',
   path: '/backup-export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BackupImportRoute = BackupImportRouteImport.update({
+  id: '/backup-import',
+  path: '/backup-import',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -135,6 +141,7 @@ const AuthenticatedRecipesRecipeIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/backup-export': typeof BackupExportRoute
+  '/backup-import': typeof BackupImportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/backup-export': typeof BackupExportRoute
+  '/backup-import': typeof BackupImportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/backup-export': typeof BackupExportRoute
+  '/backup-import': typeof BackupImportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/health': typeof HealthRoute
   '/login': typeof LoginRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/backup-export'
+    | '/backup-import'
     | '/forgot-password'
     | '/health'
     | '/login'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/backup-export'
+    | '/backup-import'
     | '/forgot-password'
     | '/health'
     | '/login'
@@ -244,6 +255,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/backup-export'
+    | '/backup-import'
     | '/forgot-password'
     | '/health'
     | '/login'
@@ -267,6 +279,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   BackupExportRoute: typeof BackupExportRoute
+  BackupImportRoute: typeof BackupImportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthRoute: typeof HealthRoute
   LoginRoute: typeof LoginRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/backup-export'
       fullPath: '/backup-export'
       preLoaderRoute: typeof BackupExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/backup-import': {
+      id: '/backup-import'
+      path: '/backup-import'
+      fullPath: '/backup-import'
+      preLoaderRoute: typeof BackupImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -454,6 +474,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   BackupExportRoute: BackupExportRoute,
+  BackupImportRoute: BackupImportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthRoute: HealthRoute,
   LoginRoute: LoginRoute,

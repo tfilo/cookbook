@@ -34,10 +34,15 @@ const WHOLE_NUMBER = /^\d+$/;
 /** A positive number with at most two decimals after a dot: no sign, exponent or thousands separator. */
 const QUANTITY = /^\d+(\.\d{1,2})?$/;
 
+/** Whether `text` is a quantity written with a dot, from QUANTITY_MIN to QUANTITY_MAX with at most two decimals. */
+export function isQuantity(text: string): boolean {
+    return QUANTITY.test(text) && Number(text) >= QUANTITY_MIN && Number(text) <= QUANTITY_MAX;
+}
+
 const required = translated('validation.required');
 
 /** Text without the spaces around it, at least one character long; `tooLong` is the message past `max` characters. */
-const requiredText = (max: number, tooLong: string) =>
+export const requiredText = (max: number, tooLong: string) =>
     z
         .string({ error: required })
         .trim()
@@ -45,7 +50,7 @@ const requiredText = (max: number, tooLong: string) =>
         .max(max, { error: translated(tooLong, { max }) });
 
 /** Optional text without the spaces around it: none when nothing is left. */
-const optionalText = (max: number, tooLong: string) =>
+export const optionalText = (max: number, tooLong: string) =>
     z
         .string({ error: required })
         .trim()
@@ -62,7 +67,7 @@ const servingsSchema = z
     .transform((text) => (text === '' ? null : Number(text)));
 
 /** A Method, kept exactly as typed with its line breaks and empty lines; none when it is only whitespace. */
-const methodSchema = z
+export const methodSchema = z
     .string({ error: required })
     .max(METHOD_MAX_LENGTH, { error: translated('validation.method.tooLong') })
     .transform((method) => (method.trim() === '' ? null : method));
@@ -75,7 +80,7 @@ const quantitySchema = z
     .string({ error: required })
     .trim()
     .transform((text) => text.replace(',', '.'))
-    .refine((text) => text === '' || (QUANTITY.test(text) && Number(text) >= QUANTITY_MIN && Number(text) <= QUANTITY_MAX), {
+    .refine((text) => text === '' || isQuantity(text), {
         error: translated('validation.quantity.invalid')
     })
     .transform((text) => (text === '' ? null : text));

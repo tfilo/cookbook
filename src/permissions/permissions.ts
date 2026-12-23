@@ -33,7 +33,7 @@ export function canManageCategories(actor: Pick<Actor, 'role'>): boolean {
     return isAdmin(actor);
 }
 
-/** Only an Admin exports the cookbook into a Backup. */
+/** Only an Admin exports the cookbook into a Backup and imports one. */
 export function canManageBackups(actor: Pick<Actor, 'role'>): boolean {
     return isAdmin(actor);
 }

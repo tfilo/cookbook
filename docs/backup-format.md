@@ -62,7 +62,7 @@ Readers find entries by name: neither their order in the ZIP nor the name of the
 
 Every field is required. A field that may be empty takes `null` and may not be left out. Fields not listed here are refused. Any list may be empty. No text may contain the NUL character (`\u0000`). `cookbook.json` may be at most 50 MB.
 
-In this document, 1 MB is 1024 × 1024 bytes. Lengths count characters as UTF-16 code units, so most emoji count as two or more.
+In this document, 1 MB is 1024 × 1024 bytes. Lengths count characters as Unicode code points, as the **Recipe** form does, so a simple emoji counts as one and a combined one as several.
 
 ### Top level
 
@@ -85,20 +85,20 @@ In this document, 1 MB is 1024 × 1024 bytes. Lengths count characters as UTF-16
 
 ### Recipe
 
-| Field                    | Value                                                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                     | A UUID, different for each **Recipe** in the file. It only links **Recipes** within the file; the **Import** does not keep it                           |
-| `name`                   | 1–100 characters after trimming. Need not be unique                                                                                                     |
-| `description`            | Up to 160 characters, or `null`                                                                                                                         |
-| `servings`               | An integer from 1 to 100, or `null`                                                                                                                     |
-| `category`               | The name of one of `categories`                                                                                                                         |
-| `tags`                   | Names from `tags`, each at most once                                                                                                                    |
-| `sources`                | Up to 20 texts of 1–500 characters, in the order shown                                                                                                  |
-| `sections`               | Up to 20 **Sections**, in the order shown                                                                                                               |
-| `pictures`               | Up to 20 paths of picture files in the ZIP, in the order shown; the first is the cover                                                                  |
-| `relatedRecipes`         | Up to 10 `id`s of other **Recipes** in the file, each at most once, in the order shown. Never the **Recipe's** own `id`                                 |
-| `author`, `editor`       | The email address of the **User**                                                                                                                       |
-| `createdAt`, `updatedAt` | A real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`: local time, without a time zone ([ADR 0001](adr/0001-wall-clock-datetimes-without-time-zone.md)) |
+| Field                    | Value                                                                                                                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | A UUID, different for each **Recipe** in the file. It only links **Recipes** within the file; the **Import** does not keep it                                                       |
+| `name`                   | 1–100 characters after trimming. Need not be unique                                                                                                                                 |
+| `description`            | Up to 160 characters, or `null`                                                                                                                                                     |
+| `servings`               | An integer from 1 to 100, or `null`                                                                                                                                                 |
+| `category`               | The name of one of `categories`                                                                                                                                                     |
+| `tags`                   | Names from `tags`, each at most once                                                                                                                                                |
+| `sources`                | Up to 20 texts of 1–500 characters, in the order shown                                                                                                                              |
+| `sections`               | Up to 20 **Sections**, in the order shown                                                                                                                                           |
+| `pictures`               | Up to 20 paths of picture files in the ZIP, in the order shown; the first is the cover                                                                                              |
+| `relatedRecipes`         | Up to 10 `id`s of other **Recipes** in the file, each at most once, in the order shown. Never the **Recipe's** own `id`                                                             |
+| `author`, `editor`       | The email address of the **User**                                                                                                                                                   |
+| `createdAt`, `updatedAt` | A real wall-clock date and time `YYYY-MM-DDTHH:mm:ss`: local time, without a time zone, from the year 1900 to 2100 ([ADR 0001](adr/0001-wall-clock-datetimes-without-time-zone.md)) |
 
 ### Section
 
@@ -139,3 +139,15 @@ An **Export** follows everything above, and also:
 - A failure while the ZIP is being sent breaks the download off, so an incomplete file has no ZIP directory at its end and cannot be opened.
 
 A producer other than the **Export** need not follow this section.
+
+## What the Import does
+
+An **Admin** imports a **Backup** of at most `BACKUP_MAX_MB`, both as a ZIP and unpacked. Either everything in it is added to the cookbook, or nothing is.
+
+- Every rule above is checked first. When any is broken, nothing is imported and every problem found is listed with its place in the file. What `cookbook.json` refers to is checked only once each field in it is right, and the picture files only once all of `cookbook.json` is.
+- Entries of the ZIP other than `cookbook.json` and the files under `pictures/` are ignored, such as folders and the `__MACOSX` folder macOS adds. A file under `pictures/` that no **Recipe** names is refused, so that no picture is lost silently.
+- Every **Recipe** becomes a new one with a new `id`, even when one with the same name or `id` exists. Existing **Recipes** never change. Importing the same file again adds everything again.
+- `createdAt` and `updatedAt` are kept, so old **Recipes** are not announced in the New recipes notification.
+- `author` and `editor` are matched by email, regardless of letter case, to a **User** of any **Role** and state. When nobody has the email, the importing **Admin** takes that place, and the result lists the email. No **User** is ever created.
+- **Categories**, **Tags**, **Unit groups** and **Units** are matched by name, regardless of letter case. A match is used as it is in the app: a **Unit** keeps its abbreviation, its **Unit group** and its `requiresQuantity`, whatever the file says. Those with no match are added, used or not.
+- Each picture is processed like an upload: turned upright, scaled down, stripped of its metadata and stored as WebP.

@@ -1,7 +1,7 @@
 // The files of Recipe Pictures under UPLOAD_DIR, outside the public folder. Each Picture is two WebP files named after
-// its id, one for each of PICTURE_SIZES: `<id>-small.webp` and `<id>-large.webp`. Only the Recipes services
-// and the Export call this module; they decide who may upload, read and delete a Picture.
-import { mkdir, open, readFile, rm, writeFile, type FileHandle } from 'node:fs/promises';
+// its id, one for each of PICTURE_SIZES: `<id>-small.webp` and `<id>-large.webp`. Only the Recipes services,
+// the Export and the Import call this module; they decide who may upload, read and delete a Picture.
+import { mkdir, open, readFile, rename, rm, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import decodeHeic from 'heic-decode';
@@ -14,8 +14,8 @@ function pictureDir(): string {
     return join(getEnv().uploadDir, 'pictures');
 }
 
-function picturePath(pictureId: string, size: PictureSize): string {
-    return join(pictureDir(), `${pictureId}-${size}.webp`);
+function picturePath(pictureId: string, size: PictureSize, dir = pictureDir()): string {
+    return join(dir, `${pictureId}-${size}.webp`);
 }
 
 /**
@@ -108,6 +108,29 @@ export async function writePictureFiles(pictureId: string, files: PictureFiles):
         await Promise.all(PICTURE_SIZE_NAMES.map((size) => writeFile(picturePath(pictureId, size), files[size])));
     } catch (error) {
         await deletePictureFiles([pictureId]);
+        throw error;
+    }
+}
+
+/**
+ * Writes the files of a Picture that is not stored yet into the existing folder `dir`, on the same disk as the stored
+ * ones, for storeStagedPictureFiles to move. The caller deletes the folder.
+ */
+export async function stagePictureFiles(dir: string, pictureId: string, files: PictureFiles): Promise<void> {
+    await Promise.all(PICTURE_SIZE_NAMES.map((size) => writeFile(picturePath(pictureId, size, dir), files[size])));
+}
+
+/** Moves the files of each Picture from `dir`, where stagePictureFiles wrote them, among the stored ones: all, or none. */
+export async function storeStagedPictureFiles(dir: string, pictureIds: readonly string[]): Promise<void> {
+    await mkdir(pictureDir(), { recursive: true });
+    try {
+        for (const pictureId of pictureIds) {
+            for (const size of PICTURE_SIZE_NAMES) {
+                await rename(picturePath(pictureId, size, dir), picturePath(pictureId, size));
+            }
+        }
+    } catch (error) {
+        await deletePictureFiles(pictureIds);
         throw error;
     }
 }
