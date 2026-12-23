@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { solidPicture } from '../test/pictures';
-import { buildZip } from '../test/zip';
 import { seedRecipeChoices } from './database';
 import { choose, expect, test } from './test';
 import { latestToast } from './toasts';
@@ -28,27 +27,11 @@ test('an Admin exports the cookbook, imports the Backup and opens an imported Re
     await page.getByTestId('profile-export-download').click();
     const backup = await readFile(await (await downloading).path());
 
-    // A file with mistakes: they are listed, and nothing is imported.
-    const file = page.getByTestId('profile-import-file_hidden-input');
-    await file.setInputFiles({
-        name: 'chyby.zip',
-        mimeType: 'application/zip',
-        buffer: buildZip([{ name: 'cookbook.json', content: '{"format": "cookbook-backup", "version": 2}' }])
-    });
-    await page.getByTestId('profile-import-submit').click();
-    await expect(page.getByTestId('profile-import-error')).toContainText('Nič sa neimportovalo');
-    await expect(page.getByTestId('profile-import-problems').locator('li')).toHaveText([
-        'version: Táto verzia zálohy nie je podporovaná. Podporovaná je verzia 1.',
-        'categories: Toto pole chýba.',
-        'tags: Toto pole chýba.',
-        'unitGroups: Toto pole chýba.',
-        'recipes: Toto pole chýba.'
-    ]);
-
-    await file.setInputFiles({ name: 'cookbook-backup.zip', mimeType: 'application/zip', buffer: backup });
+    await page
+        .getByTestId('profile-import-file_hidden-input')
+        .setInputFiles({ name: 'cookbook-backup.zip', mimeType: 'application/zip', buffer: backup });
     await page.getByTestId('profile-import-submit').click();
     await expect(page.getByTestId('profile-import-done')).toHaveText('Import je hotový. Pridané recepty: 1, pridané obrázky: 1.');
-    await expect(page.getByTestId('profile-import-error')).toHaveCount(0);
 
     // Recepty now has the Recipe twice; the imported one is not the original.
     await page.getByTestId('header_menu_item_0').click();

@@ -123,7 +123,7 @@ A picture whose file is missing on the server is left out of the Backup, and the
 
 ### Import
 
-An Admin adds everything in a Backup to the cookbook in the "Import" section of the Profile page. Every Recipe in it becomes a new one, and existing ones never change, so importing the same file twice adds its Recipes twice. Recipes of Authors who have no account here go to that Admin. When anything in the file is wrong, nothing is imported and the page lists every problem. [docs/backup-format.md](docs/backup-format.md) describes the file and [what the Import does](docs/backup-format.md#what-the-import-does).
+An Admin adds everything in a Backup to the cookbook in the "Import" section of the Profile page. Every Recipe in it becomes a new one, and existing ones never change, so importing the same file twice adds its Recipes twice. A Recipe whose Author is not a User here goes to that Admin. When anything in the file is wrong, nothing is imported and the page lists every problem. [docs/backup-format.md](docs/backup-format.md) describes the file and [what the Import does](docs/backup-format.md#what-the-import-does).
 
 - The Import reads a Backup of at most `BACKUP_MAX_MB` (500 MB by default). For a larger one, raise both that variable and the proxy's `client_max_body_size` for `/backup-import`.
 - While it runs, it needs free space on the `uploads` volume for the ZIP as well as for the new pictures. It keeps its temporary files in `imports` in `UPLOAD_DIR`; leftovers of a crash are deleted when the server starts.

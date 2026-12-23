@@ -8,7 +8,7 @@ import { i18n } from '../i18n';
 import { deletePictureFiles, makePictureFiles, stagePictureFiles, storeStagedPictureFiles } from '../recipes/picture-files.server';
 import { MAX_PICTURE_BYTES } from '../recipes/pictures.schema';
 import { isRecipeError, RecipeErrorCode, recipeErrorKey } from '../recipes/recipes.errors';
-import { checkReferences, checkShape, nameKey, placeOf } from './backup-check.server';
+import { checkReferences, checkShape, caseInsensitiveKey, placeOf } from './backup-check.server';
 import { BackupZip, COOKBOOK_FILE, UnreadableZipError, type UnreadableReason } from './backup-zip.server';
 import { BackupError, BackupErrorCode } from './backup.errors';
 import type { Backup, BackupProblem, ImportSummary } from './backup.types';
@@ -111,7 +111,9 @@ async function stagePictures(backup: Backup, zip: BackupZip, dir: string): Promi
     return paths.map(({ recipeIndex, position }, index) => ({ id: ids[index], recipeIndex, position }));
 }
 
-/** The tables whose rows are matched by a name or an email, and the citext column that holds it. */
+/** A table whose rows are matched by a name or an email, and the citext column that holds it. */
+type MatchedTable = { table: Prisma.Sql; column: Prisma.Sql };
+
 const matched = {
     user: { table: Prisma.sql`"User"`, column: Prisma.sql`email` },
     category: { table: Prisma.sql`"Category"`, column: Prisma.sql`name` },
@@ -121,17 +123,17 @@ const matched = {
 };
 
 /**
- * The ids of the rows whose name is one of `names`, whatever its letter case, by nameKey. The rows stay locked until the
+ * The ids of the rows whose name is one of `names`, whatever its letter case, by caseInsensitiveKey. The rows stay locked until the
  * transaction ends, so nobody can delete or rename one before the new Recipes refer to it.
  */
-async function matchRows(tx: Prisma.TransactionClient, { table, column }: { table: Prisma.Sql; column: Prisma.Sql }, names: string[]) {
+async function matchRows(tx: Prisma.TransactionClient, { table, column }: MatchedTable, names: string[]) {
     const rows = await tx.$queryRaw<{ name: string; id: string }[]>`
         SELECT wanted.name, existing.id
         FROM unnest(${names}::text[]) AS wanted(name)
         JOIN ${table} existing ON existing.${column} = wanted.name::citext
         ORDER BY existing.id
         FOR KEY SHARE OF existing`;
-    return new Map(rows.map((row) => [nameKey(row.name), row.id]));
+    return new Map(rows.map((row) => [caseInsensitiveKey(row.name), row.id]));
 }
 
 /**
@@ -139,13 +141,13 @@ async function matchRows(tx: Prisma.TransactionClient, { table, column }: { tabl
  */
 async function matchOrCreate(
     tx: Prisma.TransactionClient,
-    source: { table: Prisma.Sql; column: Prisma.Sql },
+    source: MatchedTable,
     names: string[],
     create: (missing: string[]) => Promise<unknown>
 ): Promise<Map<string, string>> {
     for (let attempt = 0; attempt < MATCH_ATTEMPTS; attempt++) {
         const ids = await matchRows(tx, source, names);
-        const missing = names.filter((name) => !ids.has(nameKey(name)));
+        const missing = names.filter((name) => !ids.has(caseInsensitiveKey(name)));
         if (missing.length === 0) {
             return ids;
         }
@@ -154,7 +156,7 @@ async function matchOrCreate(
     throw new Error('The Import could not match the names in the Backup: they keep changing');
 }
 
-/** The Categories, Tags and Units the Recipes of a Backup refer to: their ids by nameKey. */
+/** The Categories, Tags and Units the Recipes of a Backup refer to: their ids by caseInsensitiveKey. */
 type Lists = { categories: Map<string, string>; tags: Map<string, string>; units: Map<string, string> };
 
 /** Matches every Category, Tag, Unit group and Unit of the Backup by name and adds those missing. Matches stay as they are. */
@@ -166,7 +168,7 @@ async function importLists(tx: Prisma.TransactionClient, { categories, tags, uni
     const groupIds = await matchOrCreate(tx, matched.unitGroup, groupNames, (missing) => tx.unitGroup.createMany(named(missing)));
     const units = new Map(
         unitGroups.flatMap((group) =>
-            group.units.map((unit) => [unit.name, { ...unit, unitGroupId: groupIds.get(nameKey(group.name))! }] as const)
+            group.units.map((unit) => [unit.name, { ...unit, unitGroupId: groupIds.get(caseInsensitiveKey(group.name))! }] as const)
         )
     );
     const unitIds = await matchOrCreate(tx, matched.unit, [...units.keys()], (missing) =>
@@ -176,15 +178,15 @@ async function importLists(tx: Prisma.TransactionClient, { categories, tags, uni
 }
 
 /**
- * The Users the Backup names as Authors and Editors: their ids by the nameKey of their email, and the emails nobody here
+ * The Users the Backup names as Authors and Editors: their ids by the caseInsensitiveKey of their email, and the emails nobody here
  * has, for which the Admin steps in. Refused when that Admin was deleted meanwhile.
  */
 async function matchUsers(tx: Prisma.TransactionClient, actor: SessionUser, { recipes }: Backup) {
     // Each email once, spelled as the file first spells it.
     const emails = new Map<string, string>();
     for (const email of recipes.flatMap((recipe) => [recipe.author, recipe.editor])) {
-        if (!emails.has(nameKey(email))) {
-            emails.set(nameKey(email), email);
+        if (!emails.has(caseInsensitiveKey(email))) {
+            emails.set(caseInsensitiveKey(email), email);
         }
     }
     const users = await matchRows(tx, matched.user, [...emails.values()]);
@@ -193,7 +195,7 @@ async function matchUsers(tx: Prisma.TransactionClient, actor: SessionUser, { re
         throw new BackupError(BackupErrorCode.UNAUTHENTICATED);
     }
     const unmatchedEmails = [...emails].filter(([key]) => !users.has(key)).map(([, email]) => email);
-    return { idOf: (email: string) => users.get(nameKey(email)) ?? actor.id, unmatchedEmails };
+    return { idOf: (email: string) => users.get(caseInsensitiveKey(email)) ?? actor.id, unmatchedEmails };
 }
 
 /** Adds every Recipe with all its parts, one table after another: far fewer queries than one Recipe after another. */
@@ -211,7 +213,7 @@ async function importRecipes(
             name: recipe.name,
             description: recipe.description,
             servings: recipe.servings,
-            categoryId: lists.categories.get(nameKey(recipe.category))!,
+            categoryId: lists.categories.get(caseInsensitiveKey(recipe.category))!,
             authorId: userIdOf(recipe.author),
             createdAt: toDbDateTime(recipe.createdAt),
             editorId: userIdOf(recipe.editor),
@@ -220,7 +222,7 @@ async function importRecipes(
     });
 
     const recipeTags = recipes.flatMap((recipe, index) =>
-        recipe.tags.map((tag) => ({ recipeId: recipeIds[index], tagId: lists.tags.get(nameKey(tag))! }))
+        recipe.tags.map((tag) => ({ recipeId: recipeIds[index], tagId: lists.tags.get(caseInsensitiveKey(tag))! }))
     );
     // Prisma's table for the implicit Recipe–Tag relation: "A" is the Recipe, "B" the Tag.
     await tx.$executeRaw`
@@ -243,7 +245,7 @@ async function importRecipes(
                 sectionId: section.id,
                 position,
                 name,
-                unitId: lists.units.get(nameKey(unit))!,
+                unitId: lists.units.get(caseInsensitiveKey(unit))!,
                 quantity
             }))
         )
@@ -270,6 +272,24 @@ async function importRecipes(
             }))
         )
     });
+}
+
+/**
+ * Whether the Pictures may be in the database after their transaction failed: a connection lost at the end of a commit
+ * does not say how it ended. When the database cannot tell either, their files are kept, since a lost picture is worse
+ * than a file nothing refers to.
+ */
+async function mayBeCommitted(pictureIds: string[]): Promise<boolean> {
+    if (pictureIds.length === 0) {
+        return false;
+    }
+    try {
+        // One transaction added them all, so the first stands for the rest.
+        return (await db.picture.count({ where: { id: pictureIds[0] } })) > 0;
+    } catch (error) {
+        console.error(`Could not check whether the Import was saved. Its picture files are kept: ${pictureIds.join(', ')}`, error);
+        return true;
+    }
 }
 
 export type ImportOptions = {
@@ -315,7 +335,9 @@ export async function importBackup(actor: SessionUser, path: string, { maxBytes,
         );
         return { recipes: recipeIds.length, pictures: pictureIds.length, unmatchedEmails };
     } catch (error) {
-        await deletePictureFiles(pictureIds);
+        if (!(await mayBeCommitted(pictureIds))) {
+            await deletePictureFiles(pictureIds);
+        }
         throw error;
     }
 }

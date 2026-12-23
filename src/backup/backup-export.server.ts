@@ -7,6 +7,7 @@ import { fromDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
 import { Prisma } from '../generated/prisma/client';
 import { openPictureFile } from '../recipes/picture-files.server';
+import { COOKBOOK_FILE, PICTURES_FOLDER } from './backup-zip.server';
 import type { Backup, BackupRecipe } from './backup.types';
 
 /** How long reading the whole cookbook may take: far more than it needs, and more than Prisma's default of 5 seconds. */
@@ -120,13 +121,13 @@ async function writeBackup(zip: ZipFile, { recipes, ...lists }: Cookbook, closed
                 console.error(`The Export left out the Picture ${pictureId} of the Recipe ${recipe.id}: its file is missing`);
                 continue;
             }
-            const path = `pictures/${pictureId}.webp`;
+            const path = `${PICTURES_FOLDER}${pictureId}.webp`;
             await addFile(zip, path, file, closed);
             recipe.pictures.push(path);
         }
     }
     const backup: Backup = { format: 'cookbook-backup', version: 1, ...lists, recipes: recipes.map(({ recipe }) => recipe) };
-    zip.addBuffer(Buffer.from(JSON.stringify(backup)), 'cookbook.json');
+    zip.addBuffer(Buffer.from(JSON.stringify(backup)), COOKBOOK_FILE);
     zip.end();
 }
 

@@ -25,13 +25,13 @@ import {
 } from '../recipes/recipes.schema';
 import { abbreviationSchema } from '../units/units.schema';
 import { translated } from '../validation';
-import type { BackupZip } from './backup-zip.server';
+import { COOKBOOK_FILE, PICTURES_FOLDER, type BackupZip } from './backup-zip.server';
 import type { Backup, BackupProblem } from './backup.types';
 
 type Path = readonly PropertyKey[];
 
 /** One file name directly in `pictures/`. */
-const PICTURE_PATH = /^pictures\/[a-zA-Z0-9._-]+$/;
+const PICTURE_PATH = new RegExp(`^${PICTURES_FOLDER}[a-zA-Z0-9._-]+$`);
 
 /** Text that then passes `schema`. PostgreSQL cannot store the NUL character. */
 const text = <T>(schema: z.ZodType<T, string>) =>
@@ -40,13 +40,23 @@ const text = <T>(schema: z.ZodType<T, string>) =>
         .refine((value) => !value.includes('\0'), { error: translated('backup.problems.nul') })
         .pipe(schema);
 
+/**
+ * A list of at most `max` items, `tooMany` being the message past that. Zod's own `max` does not look at the items of a
+ * list that is too long; here its problem is reported together with theirs.
+ */
+const listOf = <T extends z.ZodType>(item: T, max: number, tooMany: string) =>
+    z.array(item).refine((items) => items.length <= max, {
+        error: translated(tooMany, { max }),
+        when: ({ value }) => Array.isArray(value)
+    });
+
 const name = text(nameSchema);
 const email = text(emailSchema);
 const dateTime = z.string().refine(isWallClockDateTime, { error: translated('backup.problems.dateTime') });
-/** A UUID is the same in any letter case. */
+/** A UUID of any version, the same in any letter case. */
 const id = z
     .string()
-    .pipe(z.uuid({ error: translated('backup.problems.uuid') }))
+    .pipe(z.guid({ error: translated('backup.problems.uuid') }))
     .transform((value) => value.toLowerCase());
 
 const backupSchema = z.strictObject({
@@ -73,35 +83,39 @@ const backupSchema = z.strictObject({
                 .nullable(),
             category: name,
             tags: z.array(name),
-            sources: z
-                .array(text(requiredText(SOURCE_MAX_LENGTH, 'validation.source.tooLong')))
-                .max(SOURCES_MAX, { error: translated('validation.sources.tooMany', { max: SOURCES_MAX }) }),
-            sections: z
-                .array(
-                    z.strictObject({
+            sources: listOf(text(requiredText(SOURCE_MAX_LENGTH, 'validation.source.tooLong')), SOURCES_MAX, 'validation.sources.tooMany'),
+            sections: listOf(
+                z
+                    .strictObject({
                         name: text(optionalText(SECTION_NAME_MAX_LENGTH, 'validation.name.tooLong')).nullable(),
-                        ingredients: z
-                            .array(
-                                z.strictObject({
-                                    name: text(requiredText(INGREDIENT_NAME_MAX_LENGTH, 'validation.name.tooLong')),
-                                    unit: name,
-                                    quantity: z
-                                        .string()
-                                        .refine(isQuantity, { error: translated('backup.problems.quantity') })
-                                        .nullable()
-                                })
-                            )
-                            .max(INGREDIENTS_MAX, { error: translated('validation.ingredients.tooMany', { max: INGREDIENTS_MAX }) }),
+                        ingredients: listOf(
+                            z.strictObject({
+                                name: text(requiredText(INGREDIENT_NAME_MAX_LENGTH, 'validation.name.tooLong')),
+                                unit: name,
+                                quantity: z
+                                    .string()
+                                    .refine(isQuantity, { error: translated('backup.problems.quantity') })
+                                    .nullable()
+                            }),
+                            INGREDIENTS_MAX,
+                            'validation.ingredients.tooMany'
+                        ),
                         method: text(methodSchema).nullable()
                     })
-                )
-                .max(SECTIONS_MAX, { error: translated('validation.sections.tooMany', { max: SECTIONS_MAX }) }),
-            pictures: z
-                .array(z.string().regex(PICTURE_PATH, { error: translated('backup.problems.picturePath') }))
-                .max(PICTURES_MAX, { error: translated('validation.pictures.tooMany', { max: PICTURES_MAX }) }),
-            relatedRecipes: z
-                .array(id)
-                .max(RELATED_RECIPES_MAX, { error: translated('validation.relatedRecipes.tooMany', { max: RELATED_RECIPES_MAX }) }),
+                    .refine((section) => section.ingredients.length > 0 || section.method !== null, {
+                        error: translated('backup.problems.emptySection'),
+                        // Along with any other problem of the Section, unless its Ingredients or its Method are missing or no such thing.
+                        when: ({ value }) => Array.isArray(valueAt(value, 'ingredients')) && valueAt(value, 'method') !== undefined
+                    }),
+                SECTIONS_MAX,
+                'validation.sections.tooMany'
+            ),
+            pictures: listOf(
+                z.string().regex(PICTURE_PATH, { error: translated('backup.problems.picturePath') }),
+                PICTURES_MAX,
+                'validation.pictures.tooMany'
+            ),
+            relatedRecipes: listOf(id, RELATED_RECIPES_MAX, 'validation.relatedRecipes.tooMany'),
             author: email,
             createdAt: dateTime,
             editor: email,
@@ -146,7 +160,7 @@ export function placeOf(cookbook: unknown, path: Path): string {
         const shown = shownItem(value);
         parts.push(shown === '' ? label : `${label} (${shown})`);
     }
-    return parts.join(' › ') || 'cookbook.json';
+    return parts.join(' › ') || COOKBOOK_FILE;
 }
 
 /** The problems one of Zod's issues stands for: one, or one for each unknown field. */
@@ -173,14 +187,14 @@ export function checkShape(cookbook: unknown): { backup: Backup } | { problems: 
     return result.success ? { backup: result.data } : { problems: result.error.issues.flatMap((issue) => problemsOf(cookbook, issue)) };
 }
 
-/** What names of Categories, Tags, Unit groups and Units are compared by: letter case does not matter. */
-export function nameKey(value: string): string {
+/** What names of Categories, Tags, Unit groups and Units, and emails, are compared by: letter case does not matter. */
+export function caseInsensitiveKey(value: string): string {
     return value.toLowerCase();
 }
 
 /**
  * Everything wrong with what `backup` refers to: names, Recipes and pictures that are not in the file or are there
- * twice, pictures no Recipe names, and Sections with nothing in them.
+ * twice, and pictures no Recipe names.
  */
 export function checkReferences(backup: Backup, zip: Pick<BackupZip, 'has' | 'pictures' | 'repeated'>): BackupProblem[] {
     const problems: BackupProblem[] = [];
@@ -195,15 +209,15 @@ export function checkReferences(backup: Backup, zip: Pick<BackupZip, 'has' | 'pi
     };
 
     const categories = new Set<string>();
-    backup.categories.forEach((category, index) => addOnce(categories, nameKey(category), ['categories', index]));
+    backup.categories.forEach((category, index) => addOnce(categories, caseInsensitiveKey(category), ['categories', index]));
     const tags = new Set<string>();
-    backup.tags.forEach((tag, index) => addOnce(tags, nameKey(tag), ['tags', index]));
+    backup.tags.forEach((tag, index) => addOnce(tags, caseInsensitiveKey(tag), ['tags', index]));
     const unitGroups = new Set<string>();
     const units = new Set<string>();
     backup.unitGroups.forEach((group, groupIndex) => {
-        addOnce(unitGroups, nameKey(group.name), ['unitGroups', groupIndex]);
+        addOnce(unitGroups, caseInsensitiveKey(group.name), ['unitGroups', groupIndex]);
         group.units.forEach((unit, index) =>
-            addOnce(units, nameKey(unit.name), ['unitGroups', groupIndex, 'units', index], 'duplicateUnit')
+            addOnce(units, caseInsensitiveKey(unit.name), ['unitGroups', groupIndex, 'units', index], 'duplicateUnit')
         );
     });
     const recipeIds = new Set<string>();
@@ -212,22 +226,19 @@ export function checkReferences(backup: Backup, zip: Pick<BackupZip, 'has' | 'pi
     const usedPictures = new Set<string>();
     backup.recipes.forEach((recipe, recipeIndex) => {
         const at = (...path: Path) => ['recipes', recipeIndex, ...path];
-        if (!categories.has(nameKey(recipe.category))) {
+        if (!categories.has(caseInsensitiveKey(recipe.category))) {
             report(at('category'), 'unknownCategory');
         }
         const recipeTags = new Set<string>();
         recipe.tags.forEach((tag, index) => {
-            if (!tags.has(nameKey(tag))) {
+            if (!tags.has(caseInsensitiveKey(tag))) {
                 report(at('tags', index), 'unknownTag');
             }
-            addOnce(recipeTags, nameKey(tag), at('tags', index));
+            addOnce(recipeTags, caseInsensitiveKey(tag), at('tags', index));
         });
         recipe.sections.forEach((section, sectionIndex) => {
-            if (section.ingredients.length === 0 && section.method === null) {
-                report(at('sections', sectionIndex), 'emptySection');
-            }
             section.ingredients.forEach((ingredient, index) => {
-                if (!units.has(nameKey(ingredient.unit))) {
+                if (!units.has(caseInsensitiveKey(ingredient.unit))) {
                     report(at('sections', sectionIndex, 'ingredients', index, 'unit'), 'unknownUnit');
                 }
             });

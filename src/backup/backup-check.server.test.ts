@@ -272,6 +272,32 @@ describe('checkShape', () => {
         expect(shapeProblems(cookbook)).toEqual([{ place: 'cookbook.json', message: 'Očakáva sa objekt.' }]);
     });
 
+    it.each([
+        ['recipes.0.sources', [...Array(20).fill('x'), ''], 'Zdroj 21'],
+        ['recipes.0.sections', [...Array(20).fill({ name: null, ingredients: [], method: 'x' }), 5], 'Sekcia 21'],
+        [`${SECTION}.ingredients`, [...Array(50).fill({ name: 'x', unit: 'Gram', quantity: null }), 5], 'Surovina 51'],
+        ['recipes.0.pictures', [...Array(20).fill(COVER), 'x'], 'Obrázok 21 (x)'],
+        ['recipes.0.relatedRecipes', [...Array(10).fill(BREAD_ID), 'x'], 'Súvisiaci recept 11 (x)']
+    ])('lists a wrong item of %s even when the list is too long', (path, value, item) => {
+        const places = shapeProblems(withValue(path, value)).map(({ place }) => place);
+
+        expect(places).toHaveLength(2);
+        expect(places.some((place) => place.endsWith(item))).toBe(true);
+    });
+
+    it.each([null, ' \n'])('lists a Section with no Ingredients and the Method %j along with other problems', (method) => {
+        const backup = withValue(SECTION, { name: 'Prázdna', ingredients: [], method, extra: 1 });
+
+        expect(shapeProblems(backup)).toEqual([
+            { place: 'Recept 1 (Vývar) › Sekcia 1 (Prázdna) › extra', message: 'Neznáme pole.' },
+            { place: 'Recept 1 (Vývar) › Sekcia 1 (Prázdna)', message: 'Sekcia musí mať aspoň jednu surovinu alebo postup.' }
+        ]);
+    });
+
+    it('accepts a UUID of any version', () => {
+        expect(shapeProblems(withValue('recipes.0.id', '00000000-0000-0000-0000-000000000001'))).toEqual([]);
+    });
+
     it('says where each problem is, all at once', () => {
         const backup = validBackup() as {
             recipes: { name: string; servings: unknown; sections: { ingredients: { quantity: unknown }[] }[] }[];
@@ -316,8 +342,6 @@ describe('checkReferences', () => {
         ['recipes.0.tags', ['Vegánske'], 'Recept 1 (Vývar) › Značka 1 (Vegánske)'],
         ['recipes.0.tags', ['Exotika', 'EXOTIKA'], 'Recept 1 (Vývar) › Značka 2 (EXOTIKA)'],
         [`${INGREDIENT}.unit`, 'Liter', 'Recept 1 (Vývar) › Sekcia 1 (Mäso) › Surovina 1 (Kura) › unit'],
-        [`${SECTION}`, { name: 'Prázdna', ingredients: [], method: null }, 'Recept 1 (Vývar) › Sekcia 1 (Prázdna)'],
-        [`${SECTION}`, { name: null, ingredients: [], method: ' \n' }, 'Recept 1 (Vývar) › Sekcia 1'],
         ['recipes.0.relatedRecipes', [SOUP_ID], `Recept 1 (Vývar) › Súvisiaci recept 1 (${SOUP_ID})`],
         ['recipes.0.relatedRecipes', [BREAD_ID, BREAD_ID], `Recept 1 (Vývar) › Súvisiaci recept 2 (${BREAD_ID})`],
         ['recipes.0.pictures', [COVER, COVER], `Recept 1 (Vývar) › Obrázok 2 (${COVER})`],

@@ -300,6 +300,15 @@ describe('importing a Backup', () => {
         expect(await storedPictureFiles()).toHaveLength(4);
     });
 
+    it('keeps when each Recipe was added and last changed', async () => {
+        const jana = await createAdmin();
+        await importZip(jana, backupZip([backupRecipe(1)]));
+
+        expect((await exportBackup(jana)).cookbook.recipes).toMatchObject([
+            { createdAt: '2024-03-01T14:05:00', updatedAt: '2024-03-02T09:00:00' }
+        ]);
+    });
+
     it('gives the Recipes of unknown emails to the Admin and lists each email once', async () => {
         const jana = await createAdmin();
         await createTestUser('peter', NOW);
@@ -627,6 +636,21 @@ describe('failing for a reason other than the file', () => {
         await expect(receiveBackupImport(importRequest(zip), by(jana))).rejects.toThrow();
 
         await expectNothingLeft();
+    });
+
+    it('keeps the picture files when the Import was committed but the connection was lost before the answer', async () => {
+        const jana = await createAdmin();
+        const zip = await zipWithPicture();
+        const transaction = db.$transaction.bind(db) as (...args: unknown[]) => Promise<unknown>;
+        vi.spyOn(db, '$transaction').mockImplementationOnce((async (...args: unknown[]) => {
+            await transaction(...args);
+            throw new Error('connection lost');
+        }) as never);
+
+        await expect(receiveBackupImport(importRequest(zip), by(jana))).rejects.toThrow('connection lost');
+
+        expect(await db.picture.count()).toBe(1);
+        expect(await storedPictureFiles()).toHaveLength(2);
     });
 
     it('is refused when the Admin was deleted meanwhile', async () => {
