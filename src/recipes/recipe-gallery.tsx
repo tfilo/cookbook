@@ -28,7 +28,7 @@ export function RecipeGallery({ recipe }: Readonly<{ recipe: RecipeDetail }>) {
         >
             <div
                 data-testid='recipe-pictures'
-                className='grid grid-cols-2 gap-xl tablet:grid-cols-4'
+                className='grid grid-cols-2 gap-xl tablet:grid-cols-4 print:grid-cols-4'
             >
                 {pictures.map(({ id: pictureId }, index) => (
                     // Each small Picture opens the lightbox at it.
@@ -40,7 +40,7 @@ export function RecipeGallery({ recipe }: Readonly<{ recipe: RecipeDetail }>) {
                             openedFrom.current = event.currentTarget;
                             setShownPicture(index);
                         }}
-                        className='cursor-zoom-in'
+                        className='cursor-zoom-in break-inside-avoid'
                     >
                         <img
                             src={pictureUrl(pictureId, 'small')}

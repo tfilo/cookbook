@@ -54,4 +54,32 @@ test('an Admin relates Pečené zemiaky to a Recipe, scales it and sees both sca
     await portions.fill('6');
     await expect(page.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['150 g bravčové']);
     await expect(page.getByTestId('recipe-related-0-section-0-ingredients').locator('li')).toHaveText(['300 g zemiaky']);
+
+    // The print button, named by its icon's label, opens the system print dialog. A saved PDF is named after the Recipe.
+    await expect(page).toHaveTitle('Rezeň');
+    await page.evaluate(() => {
+        window.print = () => document.documentElement.setAttribute('data-printed', '');
+    });
+    const print = page.getByTestId('recipe_action_0');
+    await expect(print).toHaveAccessibleName('Vytlačiť recept');
+    await page.getByTestId('recipe_action_1').click();
+    await expect(page.getByTestId('bookmarks')).toBeVisible();
+    await print.click();
+    await expect(page.locator('html')).toHaveAttribute('data-printed');
+
+    // On paper there are both Recipes with their quantities for the 6 portions, which are text there.
+    const printedPortions = page.getByTestId('recipe-scale-printed');
+    await expect(printedPortions).toBeHidden();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByTestId('recipe_title')).toBeVisible();
+    await expect(printedPortions).toBeVisible();
+    await expect(printedPortions).toHaveText('Počet porcií: 6');
+    await expect(page.getByTestId('recipe-section-0-ingredients')).toBeVisible();
+    await expect(page.getByTestId('recipe-related-0-section-0-ingredients')).toBeVisible();
+    // The rest of the app stays off it: the header, the Bookmarks, the buttons and who added and changed the Recipes.
+    for (const testId of ['header_logout', 'bookmarks', 'recipe_back', 'recipe_action_0', 'recipe_action_1', 'recipe-scale']) {
+        await expect(page.getByTestId(testId)).toBeHidden();
+    }
+    await expect(page.getByTestId('recipe-author')).toBeHidden();
+    await expect(page.getByTestId('recipe-related-0-author')).toBeHidden();
 });

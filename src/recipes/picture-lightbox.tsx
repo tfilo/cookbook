@@ -45,7 +45,7 @@ export function PictureLightbox({ pictureIds, title, pictureNames, index, onInde
             aria-label={title}
             // The only way the page hears of closing, after the dialog has closed and the page is no longer inert.
             onClose={onClose}
-            className='m-none h-dvh max-h-dvh w-dvw max-w-dvw bg-black p-none select-none backdrop:bg-black'
+            className='m-none h-dvh max-h-dvh w-dvw max-w-dvw bg-black p-none select-none backdrop:bg-black print:hidden'
         >
             {index !== null && (
                 <LightboxContent

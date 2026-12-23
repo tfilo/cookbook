@@ -16,6 +16,8 @@ import type { RecipeDetail } from './recipes.server';
  * `remembered` gives the portions to start with, or null for the Recipe's Servings. It is asked once, in the browser: the
  * server does not know them. `onEnter` is called with everything typed, null when it is not a number.
  *
+ * Printed, the field is text instead, left out when the quantities are multiplied by 1.
+ *
  * `typed` is what the User typed, or null while the field shows what it does by default.
  */
 export function useScaleField(
@@ -41,14 +43,19 @@ export function useScaleField(
     if (!isPageScalable(recipe)) {
         return { scale, scaleField: null, typed };
     }
-    const scaleField = (
+    const label = t(recipe.servings === null ? 'recipes.detail.multiplier' : 'recipes.detail.portions');
+    // What the quantities shown are for: the Servings while what is typed is not valid.
+    const shown = scale?.entered ?? recipe.servings;
+    // On paper the portions are text. A Recipe printed without a multiplier has its quantities as saved.
+    const printed = shown === null || (recipe.servings === null && shown === 1) ? null : `${label}: ${formatQuantity(String(shown))}`;
+    const field = (
         // The one field whose label is beside it, not above (CODING_STANDARDS.md): a narrow input for a short number.
-        <div className='flex items-baseline gap-md'>
+        <div className='flex items-baseline gap-md print:hidden'>
             <label
                 htmlFor='recipe-scale'
                 data-testid='recipe-scale_label'
             >
-                {t(recipe.servings === null ? 'recipes.detail.multiplier' : 'recipes.detail.portions')}
+                {label}
             </label>
             {/* tope-ui inputs are 100 px wide at least; the short error runs past the input on one line. */}
             <div className='w-[90px] [&_input]:min-w-none **:[[role=alert]]:whitespace-nowrap'>
@@ -79,6 +86,19 @@ export function useScaleField(
                 </scaleForm.AppField>
             </div>
         </div>
+    );
+    const scaleField = (
+        <>
+            {field}
+            {printed !== null && (
+                <p
+                    data-testid='recipe-scale-printed'
+                    className='hidden print:block'
+                >
+                    {printed}
+                </p>
+            )}
+        </>
     );
     return { scale, scaleField, typed };
 }
