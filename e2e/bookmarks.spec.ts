@@ -35,7 +35,7 @@ test('a Viewer bookmarks two Recipes and switches between them while cooking', a
     const circles = page.getByTestId('bookmarks-row').getByRole('button');
     const soup = bookmarks.getByRole('button', { name: 'Vývar', exact: true });
     const main = bookmarks.getByRole('button', { name: 'Rezeň', exact: true });
-    const toggle = page.getByTestId('recipe_action_0');
+    const toggle = page.getByTestId('recipe_action_1');
     const portions = page.getByTestId('recipe-scale');
     const firstIngredient = page.getByTestId('recipe-section-0-ingredients').locator('li').first();
     const scrolled = () => page.evaluate(() => Math.round(window.scrollY));

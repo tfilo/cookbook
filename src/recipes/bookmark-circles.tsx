@@ -44,12 +44,12 @@ export function BookmarkCircles({ userId }: Readonly<{ userId: string }>) {
     return (
         <>
             {/* As high as the circles with the space around them and the row's scrollbar. */}
-            <div className='h-[104px]' />
+            <div className='h-[104px] print:hidden' />
             <nav
                 aria-label={t('recipes.bookmarks.title')}
                 data-testid='bookmarks'
                 // Above the page's own raised parts, beneath its loader; modals and toasts are above everything.
-                className='fixed right-lg bottom-lg z-10 flex max-w-[calc(100%-24px)] items-center gap-sm'
+                className='fixed right-lg bottom-lg z-10 flex max-w-[calc(100%-24px)] items-center gap-sm print:hidden'
             >
                 {/* The padding keeps the focus outline from being cut off. */}
                 <div

@@ -63,9 +63,14 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
             </head>
             <body className='text-default'>
                 <I18nextProvider i18n={i18n}>
-                    <AppHeader />
+                    {/* The header and toasts are never printed. `contents`: the header stays laid out by the body itself. */}
+                    <div className='contents print:hidden'>
+                        <AppHeader />
+                    </div>
                     <PageArea>{children}</PageArea>
-                    <AppToastContainer />
+                    <div className='contents print:hidden'>
+                        <AppToastContainer />
+                    </div>
                     <ClientOnly>
                         <Suspense fallback={null}>
                             <Devtools />

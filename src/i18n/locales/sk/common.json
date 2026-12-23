@@ -107,6 +107,7 @@
             "relatedRecipesHint": "Zobrazia sa celé v tomto recepte, v poradí, v akom ich vyberiete."
         },
         "detail": {
+            "print": "Vytlačiť recept",
             "ingredients": "Suroviny",
             "portions": "Počet porcií",
             "multiplier": "Násobok množstiev",

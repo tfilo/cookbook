@@ -13,6 +13,8 @@ import { runAction } from '../../../run-action';
 // Those who may change or delete it do so in the form its card's pencil button opens on Recepty.
 export const Route = createFileRoute('/_authenticated/recipes/$recipeId')({
     loader: ({ params }) => loadForRecipeId(params.recipeId, (id) => runAction(() => getRecipeFn({ data: { id } }))),
+    // The Recipe's name, which is also the suggested name of a PDF it is printed to.
+    head: ({ loaderData }) => (loaderData?.ok ? { meta: [{ title: loaderData.value.name }] } : {}),
     component: RecipePage
 });
 

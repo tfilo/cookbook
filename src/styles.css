@@ -38,3 +38,41 @@
 html[data-sorting] * {
     cursor: grabbing !important;
 }
+
+/* The Recipe page on paper; what else is not printed is hidden where it is rendered (`print:hidden`). */
+@media print {
+    /* tope-ui's buttons, such as those in the page's title. The gallery's Pictures are buttons too, and are printed. */
+    [data-print-recipe] button:not(:has(img)) {
+        display: none;
+    }
+
+    /* A heading stays with what follows it: a Section's title is alone in a header, which has to stay as well. */
+    [data-print-recipe] :is(h1, h2, h3, h4),
+    [data-print-recipe] div:has(> :is(h1, h2, h3, h4):only-child) {
+        break-after: avoid;
+        break-inside: avoid;
+    }
+
+    [data-print-recipe] li {
+        break-inside: avoid;
+    }
+}
+
+/*
+ * Browsers print the date, the title, the address and the page number in the sheet's margins. The Recipe page leaves them
+ * no margin, so there is none of it, and its own padding, repeated on every sheet, takes the margin's place. A browser
+ * that cannot repeat it (Safari) keeps its usual margins.
+ */
+@supports (box-decoration-break: clone) {
+    @page recipe {
+        margin: 0;
+    }
+
+    @media print {
+        [data-print-recipe] {
+            page: recipe;
+            padding: 1.25cm;
+            box-decoration-break: clone;
+        }
+    }
+}
