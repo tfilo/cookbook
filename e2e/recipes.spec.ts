@@ -52,6 +52,14 @@ async function dragHandle(page: Page, from: string, to: string) {
     await page.mouse.up();
 }
 
+/** Waits until the Picture at `index` of the Recipe form is shown `width` × `height` pixels large, in its small size. */
+async function expectPictureSize(page: Page, index: number, width: number, height: number) {
+    const image = page.getByTestId(`recipe-picture-${index}`).locator('img');
+    await expect
+        .poll(() => image.evaluate((img: HTMLImageElement) => (img.complete ? [img.naturalWidth, img.naturalHeight] : null)))
+        .toEqual([width, height]);
+}
+
 /** Drags an Ingredient's handle with the mouse onto the handle of another Ingredient, and drops it there. */
 async function dragIngredient(page: Page, section: number, from: number, to: number) {
     const handle = (ingredient: number) => `recipe-section-${section}-ingredient-${ingredient}-handle`;
@@ -368,6 +376,17 @@ test('a Creator changes and deletes their own Recipe, and sees no buttons on som
     await expect(peterPage.getByTestId('recipe-section-0-ingredient-0-quantity')).toHaveValue('250');
     await peterPage.getByTestId('recipe-name').fill('Hubová polievka');
     await peterPage.getByTestId('recipe-section-0-ingredient-0-quantity').fill('300');
+    // A Picture just uploaded is turned to the right; turning it back to the left shows the uploaded one again.
+    await peterPage.getByTestId('recipe-pictures-file_hidden-input').setInputFiles([await photo('hriby.jpg', 'jpeg', 200)]);
+    await expectPictureSize(peterPage, 0, 640, 480);
+    const [uploaded] = await formPictures(peterPage);
+    await peterPage.getByTestId('recipe-picture-0-rotate-right').click();
+    await expectPictureSize(peterPage, 0, 480, 640);
+    await peterPage.getByTestId('recipe-picture-0-rotate-left').click();
+    await expect.poll(() => formPictures(peterPage)).toEqual([uploaded]);
+    await peterPage.getByTestId('recipe-picture-0-rotate-right').click();
+    await expectPictureSize(peterPage, 0, 480, 640);
+    const [upright] = await formPictures(peterPage);
     await peterPage.getByTestId('recipe-submit').click();
 
     // Saving opens the changed Recipe, which stays his.
@@ -376,6 +395,24 @@ test('a Creator changes and deletes their own Recipe, and sees no buttons on som
     await expect(peterPage.getByTestId('recipe-section-0-ingredients').locator('li')).toHaveText(['300 g hríby']);
     await expect(peterPage.getByTestId('recipe-author')).toContainText('Pridal: peter,');
     await expect(peterPage.getByTestId('recipe-editor')).toContainText('Upravil: peter,');
+    await closeToasts(peterPage);
+
+    // A saved Picture is rotated too, but only saving the Recipe keeps the turn: Zrušiť leaves it as it was.
+    await expect(peterPage.getByTestId('recipe-picture-0').locator('img')).toHaveAttribute('src', `/pictures/${upright}/small`);
+    await peterPage.getByTestId('recipe_back').click();
+    await editButtons.click();
+    await peterPage.getByTestId('recipe-picture-0-rotate-left').click();
+    await expectPictureSize(peterPage, 0, 640, 480);
+    await peterPage.getByTestId('recipe-cancel').click();
+    await editButtons.click();
+    await expect.poll(() => formPictures(peterPage)).toEqual([upright]);
+    // Two quick clicks turn it twice.
+    await peterPage.getByTestId('recipe-picture-0-rotate-left').dblclick();
+    await expect.poll(() => formPictures(peterPage)).not.toEqual([upright]);
+    await expectPictureSize(peterPage, 0, 480, 640);
+    const [turned] = await formPictures(peterPage);
+    await peterPage.getByTestId('recipe-submit').click();
+    await expect(peterPage.getByTestId('recipe-picture-0').locator('img')).toHaveAttribute('src', `/pictures/${turned}/small`);
     await closeToasts(peterPage);
 
     // The form deletes it with Odstrániť, between Uložiť and Zrušiť. It asks first; cancelling keeps the form open,

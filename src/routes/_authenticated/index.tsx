@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
-import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlusIcon } from '@heroicons/react/16/solid';
+import { PencilIcon, PlusIcon } from '@heroicons/react/16/solid';
 import { createFileRoute, redirect, stripSearchParams, useRouter } from '@tanstack/react-router';
-import { Button, Card, Flex, Grid, Notice, Page } from '@tfilo/tope-ui';
+import { Card, Grid, Notice, Page, TablePagination } from '@tfilo/tope-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canAddRecipe, canChangeRecipe } from '../../permissions/permissions';
@@ -58,6 +58,7 @@ function RecipesPage() {
     const { user } = Route.useRouteContext();
     const search = Route.useSearch();
     const { options, results } = Route.useLoaderData();
+    const pages = results.ok ? pageCount(results.value.total) : 1;
     const showPage = (next: RecipeSearch) => navigate({ search: next });
     // Leaving a Recipe's page, or deleting it, returns to this list.
     useEffect(() => rememberRecipesSearch(search), [search]);
@@ -105,11 +106,17 @@ function RecipesPage() {
                             ))}
                         </Grid>
                     )}
-                    <Pagination
-                        page={search.page}
-                        total={results.value.total}
-                        onPage={(number) => showPage({ ...search, page: number })}
-                    />
+                    {pages > 1 && (
+                        <TablePagination
+                            data-testid='recipes-pages'
+                            // TablePagination counts pages from 0, the address from 1.
+                            page={search.page - 1}
+                            totalPages={pages}
+                            onPrevPage={() => showPage({ ...search, page: search.page - 1 })}
+                            onNextPage={() => showPage({ ...search, page: search.page + 1 })}
+                            onPageChange={(index) => showPage({ ...search, page: index + 1 })}
+                        />
+                    )}
                 </>
             )}
         </Page>
@@ -126,41 +133,6 @@ function LoadError({ error }: Readonly<{ error: Parameters<typeof recipeErrorKey
         >
             {t(recipeErrorKey(error))}
         </Notice>
-    );
-}
-
-/** The buttons to the previous and next page and which page this is, when the matches fill more than one page. */
-function Pagination({ page, total, onPage }: Readonly<{ page: number; total: number; onPage: (page: number) => void }>) {
-    const { t } = useTranslation();
-    const pages = pageCount(total);
-    if (pages === 1) {
-        return null;
-    }
-    return (
-        <Flex
-            justify='center'
-            data-testid='recipes-pages'
-        >
-            <Button
-                data-testid='recipes-previous'
-                variant='outline'
-                icon={ChevronLeftIcon}
-                disabled={page === 1}
-                onClick={() => onPage(page - 1)}
-            >
-                {t('recipes.pages.previous')}
-            </Button>
-            <p data-testid='recipes-page'>{t('recipes.pages.current', { page, pages })}</p>
-            <Button
-                data-testid='recipes-next'
-                variant='outline'
-                icon={ChevronRightIcon}
-                disabled={page >= pages}
-                onClick={() => onPage(page + 1)}
-            >
-                {t('recipes.pages.next')}
-            </Button>
-        </Flex>
     );
 }
 

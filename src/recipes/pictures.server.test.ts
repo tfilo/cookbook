@@ -251,3 +251,78 @@ describe('read', () => {
         await expect(picturesService.read(admin, id, 'small')).rejects.toMatchObject({ code: RecipeErrorCode.PICTURE_NOT_FOUND });
     });
 });
+
+describe('rotate', () => {
+    /** A 60 × 40 picture, red in its left half and blue in its right. */
+    function redLeftBlueRight(): Promise<Buffer> {
+        const red = { create: { width: 30, height: 40, channels: 3 as const, background: { r: 255, g: 0, b: 0 } } };
+        return sharp({ create: { width: 60, height: 40, channels: 3, background: { r: 0, g: 0, b: 255 } } })
+            .composite([{ input: red, left: 0, top: 0 }])
+            .png()
+            .toBuffer();
+    }
+
+    /** Whether the pixel at `x`, `y` of the picture is red rather than blue. */
+    async function isRed(picture: Buffer, x: number, y: number): Promise<boolean> {
+        const [red, , blue] = await sharp(picture).extract({ left: x, top: y, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+        return red > blue;
+    }
+
+    it.each([
+        // Where the red half is afterwards: turned clockwise, the left side comes to the top.
+        [90, 'top', { width: 40, height: 60 }, [20, 5], [20, 55]],
+        [180, 'right', { width: 60, height: 40 }, [55, 20], [5, 20]],
+        [270, 'bottom', { width: 40, height: 60 }, [20, 55], [20, 5]]
+    ] as const)('turns a copy clockwise by %d degrees, its left side to the %s, in both sizes', async (degrees, _, size, red, blue) => {
+        const peter = await creator();
+        const { id } = await picturesService.upload(peter, asUpload(await redLeftBlueRight()), NOW);
+        const original = await picturesService.read(peter, id, 'large');
+
+        const turned = await picturesService.rotate(peter, id, degrees, NOW);
+
+        for (const which of ['small', 'large'] as const) {
+            const file = await picturesService.read(peter, turned.id, which);
+            expect(await sharp(file).metadata()).toMatchObject({ format: 'webp', ...size });
+            expect(await isRed(file, red[0], red[1])).toBe(true);
+            expect(await isRed(file, blue[0], blue[1])).toBe(false);
+        }
+        // The Picture itself is unchanged; the copy is a pending upload.
+        expect(turned.id).not.toBe(id);
+        expect(await picturesService.read(peter, id, 'large')).toEqual(original);
+        expect(await db.picture.findUniqueOrThrow({ where: { id: turned.id } })).toMatchObject({
+            recipeId: null,
+            position: null,
+            uploaderId: peter.id
+        });
+    });
+
+    it('limits each size of a turned large picture', async () => {
+        const peter = await creator();
+        const { id } = await picturesService.upload(peter, asUpload(await solidPicture(4096, 3072, 'jpeg')), NOW);
+
+        const turned = await picturesService.rotate(peter, id, 90, NOW);
+
+        expect(await sharp(await picturesService.read(peter, turned.id, 'small')).metadata()).toMatchObject({ width: 480, height: 640 });
+        expect(await sharp(await picturesService.read(peter, turned.id, 'large')).metadata()).toMatchObject({ width: 1536, height: 2048 });
+    });
+
+    it('refuses a Viewer, and stores nothing', async () => {
+        const viewer = await createTestUser('eva', NOW);
+
+        await expect(picturesService.rotate(viewer, MISSING_ID, 90, NOW)).rejects.toMatchObject({ code: RecipeErrorCode.FORBIDDEN });
+        expect(await db.picture.count()).toBe(0);
+    });
+
+    it("refuses someone else's pending upload and a Picture that does not exist", async () => {
+        const peter = await creator();
+        const jana = await createTestUser('jana', NOW, { role: Role.ADMIN });
+        const { id } = await picturesService.upload(peter, asUpload(await solidPicture(60, 40, 'png')), NOW);
+
+        for (const pictureId of [id, MISSING_ID]) {
+            await expect(picturesService.rotate(jana, pictureId, 90, NOW)).rejects.toMatchObject({
+                code: RecipeErrorCode.PICTURE_NOT_FOUND
+            });
+        }
+        expect(await db.picture.count()).toBe(1);
+    });
+});

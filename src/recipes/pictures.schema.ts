@@ -63,6 +63,17 @@ export const pictureParamsSchema = z.object({
     size: z.enum(PICTURE_SIZE_NAMES)
 });
 
+/** The clockwise turns, in degrees, a Picture can be rotated by. */
+const PICTURE_TURNS = [90, 180, 270] as const;
+
+export type PictureTurn = (typeof PICTURE_TURNS)[number];
+
+/** Which Picture to rotate, and how far clockwise. The Recipe form always sends a valid one. */
+export const pictureRotationSchema = z.object({
+    pictureId: z.uuid(),
+    degrees: z.literal(PICTURE_TURNS)
+});
+
 /** Where the browser loads a Picture: the route that serves it to logged-in Users only. */
 export function pictureUrl(pictureId: string, size: PictureSize): string {
     return `/pictures/${pictureId}/${size}`;

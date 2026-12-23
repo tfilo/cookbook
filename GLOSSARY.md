@@ -72,7 +72,7 @@ Another **Recipe** that this one refers to, such as a side dish, and shows in fu
 A photo of a **Recipe**. **Pictures** are ordered, and the first is the cover.
 
 **Pending upload**:
-A **Picture** uploaded in the **Recipe** form but not yet saved with a **Recipe**. Only the **User** who uploaded it can see it or attach it; one not attached within 24 hours is deleted. Not to be confused with a **Pending** **User**.
+A **Picture** uploaded or rotated in the **Recipe** form but not yet saved with a **Recipe**; rotating makes a turned copy, and the original stays until the **Recipe** is saved. Only the **User** who uploaded or rotated it can see it or attach it; one not attached within 24 hours is deleted. Not to be confused with a **Pending** **User**.
 
 **Bookmark** (záložka):
 A **Recipe** a **User** keeps at hand for a short time, such as while cooking, to switch between a few of them quickly. It is private to that **User** and temporary, not a lasting list of favourites.

@@ -7,7 +7,7 @@ import type { Readable } from 'node:stream';
 import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
-import { MAX_PICTURE_BYTES, PICTURE_SIZE_NAMES, PICTURE_SIZES, type PictureSize } from './pictures.schema';
+import { MAX_PICTURE_BYTES, PICTURE_SIZE_NAMES, PICTURE_SIZES, type PictureSize, type PictureTurn } from './pictures.schema';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
 
 function pictureDir(): string {
@@ -99,6 +99,14 @@ export async function makePictureFiles(upload: Blob): Promise<PictureFiles> {
     const decoded = await decode(Buffer.from(await upload.arrayBuffer()));
     const [small, large] = await Promise.all([toWebp(decoded, PICTURE_SIZES.small), toWebp(decoded, PICTURE_SIZES.large)]);
     return { small, large };
+}
+
+/** The files of a stored Picture, whose large file is `large`, turned clockwise by `degrees`. */
+export async function rotatePictureFiles(large: Buffer, degrees: PictureTurn): Promise<PictureFiles> {
+    const turned = (limit: number) =>
+        sharp(large).rotate(degrees).resize({ width: limit, height: limit, fit: 'inside', withoutEnlargement: true }).webp().toBuffer();
+    const [small, rotated] = await Promise.all([turned(PICTURE_SIZES.small), turned(PICTURE_SIZES.large)]);
+    return { small, large: rotated };
 }
 
 /** Stores the files of the Picture `pictureId`. When one cannot be written, none is left behind. */
