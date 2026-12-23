@@ -2,22 +2,20 @@
 // for the browser tab (sessionStorage), so leaving a Recipe's page, or deleting the Recipe, returns to that list. The
 // server has no such storage, and there the default list is used.
 import { useRouter } from '@tanstack/react-router';
+import { tabStorage } from '../tab-storage';
 import { DEFAULT_RECIPE_SEARCH, recipeSearchSchema, type RecipeSearch } from './recipe-search.schema';
 
 const KEY = 'recipes.lastSearch';
 
 type SearchStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** The browser tab's sessionStorage; none on the server. */
-const tabStorage = (): SearchStorage | undefined => (typeof window === 'undefined' ? undefined : window.sessionStorage);
-
 /** Remembers `search` as the list Recepty shows, to return to it later. */
-export function rememberRecipesSearch(search: RecipeSearch, storage = tabStorage()): void {
+export function rememberRecipesSearch(search: RecipeSearch, storage: SearchStorage | undefined = tabStorage()): void {
     storage?.setItem(KEY, JSON.stringify(search));
 }
 
 /** The list Recepty showed last, checked like an address: anything not valid falls back to its default. */
-export function lastRecipesSearch(storage = tabStorage()): RecipeSearch {
+export function lastRecipesSearch(storage: SearchStorage | undefined = tabStorage()): RecipeSearch {
     try {
         return recipeSearchSchema.parse(JSON.parse(storage?.getItem(KEY) ?? 'null'));
     } catch {

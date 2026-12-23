@@ -118,6 +118,12 @@
             "pictures": "Obrázky",
             "picture": "Obrázok {{number}} receptu {{name}}"
         },
+        "bookmarks": {
+            "title": "Záložky",
+            "add": "Pridať záložku",
+            "remove": "Odstrániť záložku",
+            "removeAll": "Odstrániť všetky záložky"
+        },
         "lightbox": {
             "title": "Obrázky receptu {{name}}",
             "previous": "Predchádzajúci obrázok",

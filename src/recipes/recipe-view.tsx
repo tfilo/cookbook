@@ -1,6 +1,7 @@
 // A Recipe's page, for every User. Its short description, Category and Tags are shown only on its card on Recepty, and
 // those of its Related recipes nowhere on it.
 import { Flex, List, Page, Section } from '@tfilo/tope-ui';
+import { BookmarkIcon, BookmarkSlashIcon } from '@heroicons/react/16/solid';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../date-time-format';
 import { ingredientLine } from './ingredient-line';
@@ -10,15 +11,20 @@ import { relatedScale, type Scale } from './recipe-scale';
 import { useScaleField } from './recipe-scale-field';
 import type { RecipeContent, RecipeDetail, SectionDetail } from './recipes.server';
 import { sourceLink } from './source-link';
+import { useRecipeBookmark } from './use-recipe-bookmark';
 
 /**
  * The Recipe's name, the portions it is cooked for (or a multiplier when it has no Servings), its Sections, then each
  * Related recipe in full with who added and last changed it, then all their Pictures in one gallery, all their Sources
- * merged and, last, who added the Recipe and who last changed it, and when.
+ * merged and, last, who added the Recipe and who last changed it, and when. The button in its title bookmarks the Recipe,
+ * which then opens with the portions and the scroll position it was left with.
+ *
+ * Give it the Recipe's id as its `key`: the portions entered for one Recipe must not stay for the next.
  */
 export function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
-    const { scale, scaleField } = useScaleField(recipe);
+    const bookmark = useRecipeBookmark(recipe.id);
+    const { scale, scaleField, typed } = useScaleField(recipe, { remembered: bookmark.remembered, onEnter: bookmark.rememberEntry });
     const sources = pageSources(recipe);
 
     return (
@@ -26,6 +32,15 @@ export function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; 
             data-testid='recipe'
             title={recipe.name}
             onBack={onBack}
+            actions={[
+                {
+                    label: t(bookmark.bookmarked ? 'recipes.bookmarks.remove' : 'recipes.bookmarks.add'),
+                    icon: bookmark.bookmarked ? BookmarkSlashIcon : BookmarkIcon,
+                    variant: 'transparent',
+                    showChildren: false,
+                    onClick: () => (bookmark.bookmarked ? bookmark.remove() : bookmark.add(typed))
+                }
+            ]}
         >
             {scaleField}
             <RecipeSections

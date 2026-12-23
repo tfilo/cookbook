@@ -154,6 +154,9 @@ export function recipeFormSchemaFor(units: readonly UnitRequirement[]) {
 /** Names the Recipe to open. */
 export const recipeIdSchema = z.object({ id: z.uuid({ error: translated('validation.id.invalid') }) });
 
+/** Names the Recipes whose names and covers to show. There is no limit on Bookmarks, so there is none here. */
+export const recipeIdsSchema = z.object({ ids: z.array(z.uuid({ error: translated('validation.id.invalid') }), { error: required }) });
+
 /** Names the Recipe to change and gives all its new values, validated like a new Recipe's. */
 export const recipeUpdateSchema = recipeFormSchema.extend(recipeIdSchema.shape);
 

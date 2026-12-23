@@ -27,6 +27,9 @@ export type RecipeCard = {
     authorId: string;
 };
 
+/** What a Bookmark's circle shows of its Recipe: its name, and its cover as on its card. */
+export type RecipeCover = Pick<RecipeCard, 'id' | 'name' | 'coverId'>;
+
 /** One page of Recepty: its Recipes and how many match in all, for the pages. */
 export type RecipePage = { recipes: RecipeCard[]; total: number };
 
@@ -375,6 +378,15 @@ export const recipesService = {
         }
         const { authorId, related, ...content } = recipe;
         return { ...toContent(content), authorId, related: related.map((relation) => toContent(relation.related)) };
+    },
+
+    /** The names and covers of the Recipes `ids`, in no particular order, for any User. Those that do not exist are left out. */
+    async covers(ids: string[]): Promise<RecipeCover[]> {
+        const recipes = await db.recipe.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, name: true, pictures: { select: { id: true }, orderBy: positionOrder, take: 1 } }
+        });
+        return recipes.map(({ pictures, ...recipe }) => ({ ...recipe, coverId: pictures[0]?.id ?? null }));
     },
 
     /**
