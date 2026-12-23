@@ -25,7 +25,8 @@ describe('parseEnv', () => {
                 port: 587,
                 user: 'mailer',
                 password: 'secret',
-                from: 'Kuchárska kniha <noreply@example.com>'
+                from: 'Kuchárska kniha <noreply@example.com>',
+                requireTls: true
             },
             uploadDir: '/data/uploads',
             newRecipesNotificationTime: '18:00',
@@ -57,6 +58,24 @@ describe('parseEnv', () => {
 
     it('rejects an SMTP user without a password', () => {
         expect(() => parseEnv({ ...validSource, SMTP_PASSWORD: '' })).toThrow(/SMTP_PASSWORD/);
+    });
+
+    describe('SMTP_REQUIRE_TLS', () => {
+        it.each([
+            [undefined, true],
+            ['', true],
+            ['true', true],
+            ['false', false]
+        ])('reads %j as %j', (value, expected) => {
+            expect(parseEnv({ ...validSource, SMTP_REQUIRE_TLS: value }).smtp.requireTls).toBe(expected);
+        });
+
+        it.each(['yes', 'no', '0', '1', 'TRUE', 'False', ' false', 'false ', 'true,false'])(
+            'rejects %j with an error naming the variable and the allowed values',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, SMTP_REQUIRE_TLS: value })).toThrow(/true or false[\s\S]*SMTP_REQUIRE_TLS/);
+            }
+        );
     });
 
     it('drops a trailing slash from APP_URL so email links can append paths', () => {

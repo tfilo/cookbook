@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { renderEmail } from './mailer.server';
+import { getCACertificates, setDefaultCACertificates } from 'node:tls';
+import { afterEach, describe, expect, it } from 'vitest';
+import { smtpServerCertificate, startSmtpServer, type TestSmtpServer } from '../../test/smtp-server';
+import { createSmtpMailer, renderEmail } from './mailer.server';
 
 /** The first href in the HTML, with character references decoded as a browser or mail client would. */
 function firstHref(html: string): string | undefined {
@@ -189,5 +191,67 @@ describe('renderEmail for the New recipes notification', () => {
             ['https://cookbook.example.com/recipes/2', 'Palacinky &lt;s džemom&gt;']
         ]);
         expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
+    });
+});
+
+describe('createSmtpMailer', () => {
+    const link = 'https://cookbook.example.com/register/verify?token=abc_DEF-123';
+    const trustedCertificates = getCACertificates('default');
+    let server: TestSmtpServer | undefined;
+
+    afterEach(async () => {
+        setDefaultCACertificates(trustedCertificates);
+        await server?.close();
+        server = undefined;
+    });
+
+    /** Starts a mail server and sends it one email, logging in with a user and a password. */
+    async function sendTo({ startTls, requireTls }: { startTls: boolean; requireTls: boolean }) {
+        server = await startSmtpServer({ startTls });
+        const { port, received } = server;
+        const mailer = createSmtpMailer({
+            host: 'localhost',
+            port,
+            user: 'mailer',
+            password: 'secret',
+            from: 'noreply@example.com',
+            requireTls
+        });
+        const sending = mailer.send({ to: 'jana@example.com', template: 'registration-verification', variables: { link } });
+        return { sending, received };
+    }
+
+    const commands = (lines: TestSmtpServer['received']) => lines.map(({ line }) => line.split(' ')[0]);
+
+    it('refuses a server that does not offer STARTTLS, before the login or any email content is sent', async () => {
+        const { sending, received } = await sendTo({ startTls: false, requireTls: true });
+
+        await expect(sending).rejects.toThrow(/STARTTLS/);
+        expect(commands(received)).toEqual(['EHLO', 'STARTTLS']);
+    });
+
+    it('sends the login and the email only over the encrypted connection when the server offers STARTTLS', async () => {
+        setDefaultCACertificates([smtpServerCertificate]);
+
+        const { sending, received } = await sendTo({ startTls: true, requireTls: true });
+        await sending;
+
+        expect(commands(received.filter(({ encrypted }) => !encrypted))).toEqual(['EHLO', 'STARTTLS']);
+        expect(commands(received.filter(({ encrypted }) => encrypted))).toEqual(expect.arrayContaining(['EHLO', 'AUTH', 'MAIL', 'DATA']));
+    });
+
+    it('refuses a server whose certificate is not trusted, before the login or any email content is sent', async () => {
+        const { sending, received } = await sendTo({ startTls: true, requireTls: true });
+
+        await expect(sending).rejects.toThrow(/self-signed certificate/);
+        expect(commands(received)).toEqual(['EHLO', 'STARTTLS']);
+    });
+
+    it('sends unencrypted to a server without STARTTLS when encryption is not required', async () => {
+        const { sending, received } = await sendTo({ startTls: false, requireTls: false });
+        await sending;
+
+        expect(commands(received)).toEqual(expect.arrayContaining(['EHLO', 'AUTH', 'MAIL', 'DATA']));
+        expect(received.every(({ encrypted }) => !encrypted)).toBe(true);
     });
 });

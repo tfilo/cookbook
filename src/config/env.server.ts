@@ -12,6 +12,8 @@ export type Env = {
         user: string | undefined;
         password: string | undefined;
         from: string;
+        /** Whether a connection that cannot be encrypted fails, instead of sending the email unencrypted. */
+        requireTls: boolean;
     };
     uploadDir: string;
     /** The local wall-clock time `HH:mm` the daily New recipes notification is sent at (ADR-0001). */
@@ -59,6 +61,9 @@ const envSchema = z
         SMTP_USER: optionalString,
         SMTP_PASSWORD: optionalString,
         SMTP_FROM: z.string().min(1),
+        SMTP_REQUIRE_TLS: optionalString.pipe(
+            z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' }).default(true)
+        ),
         UPLOAD_DIR: z.string().min(1),
         NEW_RECIPES_NOTIFICATION_TIME: optionalString.pipe(
             z.string().regex(TIME_OF_DAY, 'Expected a time of day as HH:mm, from 00:00 to 23:59').default('18:00')
@@ -101,7 +106,8 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
             port: parsed.SMTP_PORT,
             user: parsed.SMTP_USER,
             password: parsed.SMTP_PASSWORD,
-            from: parsed.SMTP_FROM
+            from: parsed.SMTP_FROM,
+            requireTls: parsed.SMTP_REQUIRE_TLS
         },
         uploadDir: parsed.UPLOAD_DIR,
         newRecipesNotificationTime: parsed.NEW_RECIPES_NOTIFICATION_TIME,

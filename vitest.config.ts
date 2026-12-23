@@ -23,6 +23,7 @@ export default defineConfig({
             SMTP_HOST: 'localhost',
             SMTP_PORT: '1025',
             SMTP_FROM: 'Kuchárska kniha <noreply@localhost>',
+            SMTP_REQUIRE_TLS: 'false',
             UPLOAD_DIR: join(tmpdir(), 'cookbook-vitest-uploads'),
             PASSWORD_PEPPER: 'vitest-pepper-of-at-least-32-characters'
         }
