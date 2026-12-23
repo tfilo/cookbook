@@ -8,10 +8,16 @@ const csrfMiddleware = createCsrfMiddleware({ filter: ({ handlerType }) => handl
 
 // Wraps every server function, whether the browser calls it or a page rendered on the server.
 const unexpectedErrorMiddleware = createMiddleware({ type: 'function' }).server(({ next, serverFnMeta }) =>
-    hideUnexpectedErrors(serverFnMeta.name, () => next())
+    hideUnexpectedErrors(`Server function ${serverFnMeta.name}`, () => next())
+);
+
+// What fails before the server function starts, such as an unknown function id or code that cannot be loaded, never
+// reaches the middleware above.
+const serverFnRequestMiddleware = createMiddleware().server(({ next, handlerType }) =>
+    handlerType === 'serverFn' ? hideUnexpectedErrors('Server function request', async () => next()) : next()
 );
 
 export const startInstance = createStart(() => ({
-    requestMiddleware: [csrfMiddleware],
+    requestMiddleware: [csrfMiddleware, serverFnRequestMiddleware],
     functionMiddleware: [unexpectedErrorMiddleware]
 }));

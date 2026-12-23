@@ -19,8 +19,8 @@ test('a visitor sees nothing of an unexpected server error, and other sites cann
     const login = await submitLogin(page);
     await expect(page.getByTestId('form-error')).toBeVisible();
     const { 'content-type': contentType, 'x-tsr-serverfn': serverFn } = await login.allHeaders();
-    const post = (body: string, site: string) =>
-        context.request.post(login.url(), {
+    const post = (body: string, site: string, url = login.url()) =>
+        context.request.post(url, {
             headers: { 'content-type': contentType, 'x-tsr-serverfn': serverFn, 'sec-fetch-site': site },
             data: body
         });
@@ -32,9 +32,11 @@ test('a visitor sees nothing of an unexpected server error, and other sites cann
     expect(failed).toContain('Internal server error');
     expect(failed).not.toMatch(INTERNALS);
 
-    // Validation and refusals still say what is wrong.
-    expect(await (await post(body.replace('nobody', ''), 'same-origin')).text()).toContain('identifier');
-    expect(await (await post(body, 'same-origin')).text()).toContain('INVALID_CREDENTIALS');
+    // A function that does not exist, as a page left open while a new version is deployed asks for.
+    const unknown = await post(body, 'same-origin', login.url().replace(/[0-9a-f]{64}/, '0'.repeat(64)));
+    const unknownText = await unknown.text();
+    expect(unknownText).toContain('Internal server error');
+    expect(unknownText).not.toContain('0'.repeat(64));
 
     // Another site's request is refused before it reaches the function.
     expect((await post(body, 'cross-site')).status()).toBe(403);

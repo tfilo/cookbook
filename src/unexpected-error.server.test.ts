@@ -1,5 +1,5 @@
 import { notFound, redirect } from '@tanstack/react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from './auth/session.server';
 import { loginSchema } from './auth/auth.schema';
 import { hideUnexpectedErrors } from './unexpected-error.server';
@@ -7,7 +7,7 @@ import { hideUnexpectedErrors } from './unexpected-error.server';
 /** What `run` throws once it goes through hideUnexpectedErrors. */
 async function thrownBy(run: () => Promise<unknown>): Promise<unknown> {
     try {
-        await hideUnexpectedErrors('loginFn', run);
+        await hideUnexpectedErrors('Server function loginFn', run);
     } catch (error) {
         return error;
     }
@@ -22,12 +22,9 @@ describe('hideUnexpectedErrors', () => {
     beforeEach(() => {
         log.mockReset();
     });
-    afterEach(() => {
-        log.mockReset();
-    });
 
     it('returns the value and logs nothing', async () => {
-        expect(await hideUnexpectedErrors('loginFn', async () => 42)).toBe(42);
+        expect(await hideUnexpectedErrors('Server function loginFn', async () => 42)).toBe(42);
         expect(log).not.toHaveBeenCalled();
     });
 
@@ -60,7 +57,8 @@ describe('hideUnexpectedErrors', () => {
         ['a string', 'secret'],
         ['undefined', undefined],
         ['an error whose message is JSON but no validation issue', new Error('[{"host":"10.0.0.5"}]')],
-        ['an error whose message is an empty JSON list', new Error('[]')]
+        ['an error whose message is an empty JSON list', new Error('[]')],
+        ['a ZodError the function itself threw, about data that is not its input', loginSchema.safeParse({}).error]
     ])('hides %s', async (_, thrown) => {
         expect(await thrownBy(failWith(thrown))).toEqual(new Error('Internal server error'));
         expect(log).toHaveBeenCalledOnce();

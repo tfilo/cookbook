@@ -9,7 +9,8 @@ const LOG_DEPTH = 6;
 const validationIssuesSchema = z.array(z.object({ code: z.string(), path: z.array(z.unknown()), message: z.string() })).min(1);
 
 function isValidationRefusal(error: unknown): boolean {
-    if (!(error instanceof Error)) {
+    // A plain Error only: a ZodError was thrown by the function itself, about data that is not its input.
+    if (!(error instanceof Error) || Object.getPrototypeOf(error) !== Error.prototype) {
         return false;
     }
     try {
@@ -25,11 +26,11 @@ function isMeantForBrowser(thrown: unknown): boolean {
 }
 
 /**
- * Runs the server function `functionName`. Anything unexpected it throws, such as a database error, is logged in full
+ * Runs `run`, the server function or the request `name` describes. Anything unexpected it throws, such as a database error, is logged in full
  * and replaced with a generic error, because TanStack Start sends the message of a thrown error to the browser. The log
- * names the function but not its input, which may hold a password or a token.
+ * has that name but not the input, which may hold a password or a token.
  */
-export async function hideUnexpectedErrors<T>(functionName: string, run: () => Promise<T>): Promise<T> {
+export async function hideUnexpectedErrors<T>(name: string, run: () => Promise<T>): Promise<T> {
     try {
         return await run();
     } catch (error) {
@@ -37,7 +38,7 @@ export async function hideUnexpectedErrors<T>(functionName: string, run: () => P
             throw error;
         }
         // Printed deeper than the console does by itself, which cuts off the database's own error inside Prisma's.
-        console.error(`Server function ${functionName} failed:`, inspect(error, { depth: LOG_DEPTH }));
+        console.error(`${name} failed:`, inspect(error, { depth: LOG_DEPTH }));
         // Without the original as its cause: nothing of it may leave the server.
         // eslint-disable-next-line preserve-caught-error
         throw new Error('Internal server error');
