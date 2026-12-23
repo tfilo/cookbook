@@ -15,6 +15,7 @@ export const e2eEnv = {
     SMTP_USER: '',
     SMTP_PASSWORD: '',
     SMTP_FROM: 'Kuchárska kniha <noreply@localhost>',
+    SMTP_REQUIRE_TLS: 'false',
     UPLOAD_DIR: join(tmpdir(), 'cookbook-e2e-uploads'),
     PASSWORD_PEPPER: 'e2e-pepper-of-at-least-32-characters',
     PORT: String(port)

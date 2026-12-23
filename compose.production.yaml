@@ -30,6 +30,8 @@ services:
             SMTP_USER: ${SMTP_USER:-}
             SMTP_PASSWORD: ${SMTP_PASSWORD:-}
             SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}
+            # Empty means true: email is sent only over TLS.
+            SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-}
             UPLOAD_DIR: /data/uploads
             NEW_RECIPES_NOTIFICATION_TIME: ${NEW_RECIPES_NOTIFICATION_TIME:-}
             PASSWORD_PEPPER: ${PASSWORD_PEPPER:?set PASSWORD_PEPPER}
