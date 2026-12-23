@@ -23,6 +23,7 @@ export default defineConfig({
             traceDeps: ['sharp*'],
             plugins: [
                 './src/nitro/validate-env.server.ts',
+                './src/nitro/security-headers.server.ts',
                 './src/nitro/cleanup.server.ts',
                 './src/nitro/new-recipes-notification.server.ts'
             ]

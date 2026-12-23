@@ -17,7 +17,9 @@
     "homepage": "https://github.com/tfilo/cookbook#readme",
     "version": "0.1.0",
     "type": "module",
-    "sideEffects": false,
+    "sideEffects": [
+        "./src/zod-config.ts"
+    ],
     "scripts": {
         "dev": "prisma generate && vite dev",
         "build": "prisma generate && vite build",

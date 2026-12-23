@@ -10,6 +10,7 @@ import { AppHeader } from '../components/app-header';
 import { PageArea } from '../components/page-area';
 import { AppToastContainer } from '../components/toast-container';
 import { i18n } from '../i18n';
+import { contentSecurityPolicy } from '../security-headers';
 import '../styles.css';
 
 const Devtools = import.meta.env.DEV ? lazy(() => import('../devtools')) : () => null;
@@ -39,6 +40,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             { rel: 'manifest', href: '/site.webmanifest' }
         ]
     }),
+    // Only the server has the nonce, and only its responses have headers.
+    headers: ({ ssr }) => (ssr?.nonce ? { 'Content-Security-Policy': contentSecurityPolicy(ssr.nonce) } : undefined),
     // errorComponent: RouteError, // TODO
     // notFoundComponent: NotFoundPage, // TODO
     component: RootComponent

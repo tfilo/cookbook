@@ -274,6 +274,7 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     const large = await evaPage.request.get(`/pictures/${heic}/large`);
     expect(large.status()).toBe(200);
     expect(large.headers()['content-type']).toBe('image/webp');
+    expect(large.headers()['x-content-type-options']).toBe('nosniff');
     const loggedOut = await browser.newContext();
     expect((await loggedOut.request.get(`${baseURL}/pictures/${heic}/large`)).status()).toBe(401);
     await loggedOut.close();
@@ -281,6 +282,14 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(link).toHaveAttribute('href', 'https://example.com/hribova-polievka');
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // It opens the other website in a new tab, answered here instead of over the internet.
+    await evaContext.route('https://example.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Recept' }));
+    const opened = evaContext.waitForEvent('page');
+    await link.click();
+    const website = await opened;
+    await expect(website).toHaveURL('https://example.com/hribova-polievka');
+    await expect(website.locator('body')).toHaveText('Recept');
+    await website.close();
     await expect(evaPage.getByTestId('recipe-source-1')).toHaveText('babka Mária');
     await expect(evaPage.getByTestId('recipe-source-1')).not.toHaveAttribute('href');
     await expect(evaPage.getByTestId('recipe-author')).toHaveText(/^Pridal: peter, \d{1,2}\. \d{1,2}\. \d{4} \d{2}:\d{2}$/);
