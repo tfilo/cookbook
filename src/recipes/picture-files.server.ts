@@ -1,8 +1,9 @@
 // The files of Recipe Pictures under UPLOAD_DIR, outside the public folder. Each Picture is two WebP files named after
-// its id, one for each of PICTURE_SIZES: `<id>-small.webp` and `<id>-large.webp`. Only the Recipes services call this
-// module; they decide who may upload, read and delete a Picture.
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+// its id, one for each of PICTURE_SIZES: `<id>-small.webp` and `<id>-large.webp`. Only the Recipes services
+// and the Export call this module; they decide who may upload, read and delete a Picture.
+import { mkdir, open, readFile, rm, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
@@ -121,6 +122,20 @@ export async function readPictureFile(pictureId: string, size: PictureSize): Pro
         }
         throw error;
     }
+}
+
+/** The same file as readPictureFile, as a stream that never holds all of it. Once open, it can be read even if it is deleted. */
+export async function openPictureFile(pictureId: string, size: PictureSize): Promise<Readable | null> {
+    let file: FileHandle;
+    try {
+        file = await open(picturePath(pictureId, size));
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            return null;
+        }
+        throw error;
+    }
+    return file.createReadStream();
 }
 
 /**

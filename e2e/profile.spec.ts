@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { readZip } from '../test/zip';
 import { expect, test } from './test';
 import { findLink, waitForEmail } from './maildev';
-import { PASSWORD, registerUser, submitLogin } from './users';
+import { PASSWORD, approve, registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
 
 const EMAIL = 'jana@example.com';
@@ -61,4 +63,31 @@ test('a User turns the New recipes notification off and on again on the Profile 
     await expect(latestToast(page, 'profile-notifications-done')).toHaveText('Emaily o nových receptoch budete dostávať.');
     await page.reload();
     await expect(notification).toBeChecked();
+});
+
+test('an Admin downloads the Backup on the Profile page, and a Viewer is not offered it', async ({ browser, page, baseURL }) => {
+    // The first User becomes the Admin.
+    await registerUser(page, baseURL!, { email: EMAIL, username: 'jana' });
+    await registerUser(page, baseURL!, { email: 'peter@example.com', username: 'peter' });
+    await submitLogin(page, 'jana');
+    await expect(page.getByTestId('recipes_title')).toBeVisible();
+    await page.getByTestId('header_menu_item_4').click();
+    await approve(page, 'peter');
+
+    await page.getByTestId('header_profile').click();
+    const downloading = page.waitForEvent('download');
+    await page.getByTestId('profile-export-download').click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/^cookbook-backup-\d{4}-\d{2}-\d{2}\.zip$/);
+    const files = await readZip(await readFile(await download.path()));
+    expect(JSON.parse(files.get('cookbook.json')!.content.toString('utf8'))).toMatchObject({ format: 'cookbook-backup', version: 1 });
+
+    const peterContext = await browser.newContext();
+    const peterPage = await peterContext.newPage();
+    await submitLogin(peterPage, 'peter');
+    await expect(peterPage.getByTestId('recipes_title')).toBeVisible();
+    await peterPage.getByTestId('header_profile').click();
+    await expect(peterPage.getByTestId('profile-newRecipesNotification')).toBeVisible();
+    await expect(peterPage.getByTestId('profile-export-download')).toHaveCount(0);
+    await peterContext.close();
 });

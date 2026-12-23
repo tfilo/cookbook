@@ -629,5 +629,12 @@
             "EMAIL_TOKEN_USED": "Odkaz na overenie e-mailu už bol použitý.",
             "UNEXPECTED": "Niečo sa pokazilo. Skúste to znova o chvíľu."
         }
+    },
+    "backup": {
+        "export": {
+            "title": "Export",
+            "intro": "Stiahne zálohu všetkých receptov všetkých používateľov aj s obrázkami, kategóriami, značkami a jednotkami. Záloha obsahuje e-mailové adresy autorov, preto ju uchovávajte bezpečne. Neobsahuje používateľské účty.",
+            "submit": "Stiahnuť zálohu"
+        }
     }
 }

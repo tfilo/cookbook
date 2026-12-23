@@ -4,6 +4,7 @@ import {
     canAddRecipe,
     canChangeRecipe,
     canDeleteRecipe,
+    canManageBackups,
     canManageCategories,
     canManageTags,
     canManageUnits,
@@ -29,7 +30,8 @@ describe('managing Users', () => {
 describe.each([
     ['Tags', canManageTags],
     ['Units and Unit groups', canManageUnits],
-    ['Categories', canManageCategories]
+    ['Categories', canManageCategories],
+    ['Backups', canManageBackups]
 ])('managing %s', (_, canManage) => {
     it.each([
         [Role.ADMIN, true],
