@@ -24,7 +24,7 @@ import { useRecipeBookmark } from './use-recipe-bookmark';
 export function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; onBack: () => void }>) {
     const { t } = useTranslation();
     const bookmark = useRecipeBookmark(recipe.id);
-    const { scale, scaleField, entered } = useScaleField(recipe, { remembered: bookmark.remembered, onEnter: bookmark.rememberEntry });
+    const { scale, scaleField, typed } = useScaleField(recipe, { remembered: bookmark.remembered, onEnter: bookmark.rememberEntry });
     const sources = pageSources(recipe);
 
     return (
@@ -38,7 +38,7 @@ export function RecipeView({ recipe, onBack }: Readonly<{ recipe: RecipeDetail; 
                     icon: bookmark.bookmarked ? BookmarkSlashIcon : BookmarkIcon,
                     variant: 'transparent',
                     showChildren: false,
-                    onClick: () => (bookmark.bookmarked ? bookmark.remove() : bookmark.add(entered))
+                    onClick: () => (bookmark.bookmarked ? bookmark.remove() : bookmark.add(typed))
                 }
             ]}
         >

@@ -16,15 +16,15 @@ import type { RecipeDetail } from './recipes.server';
  * `remembered` gives the portions to start with, or null for the Recipe's Servings. It is asked once, in the browser: the
  * server does not know them. `onEnter` is called with everything typed, null when it is not a number.
  *
- * `entered` is what the User typed, or null while the field shows what it does by default.
+ * `typed` is what the User typed, or null while the field shows what it does by default.
  */
 export function useScaleField(
     recipe: RecipeDetail,
     { remembered, onEnter }: { remembered: () => number | null; onEnter: (entered: number | null) => void }
-): { scale: Scale | undefined; scaleField: ReactNode; entered: number | null } {
+): { scale: Scale | undefined; scaleField: ReactNode; typed: number | null } {
     const { t } = useTranslation();
-    // The portions cooked, or the multiplier, as typed.
     const unscaled = recipe.servings ?? 1;
+    // The portions cooked, or the multiplier, as typed.
     const scaleForm = useAppForm({ defaultValues: { entered: unscaled as number | null } });
     const entered = useSelector(scaleForm.store, (state) => state.values.entered);
     const typed = entered === unscaled ? null : entered;
@@ -39,7 +39,7 @@ export function useScaleField(
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     if (!isPageScalable(recipe)) {
-        return { scale, scaleField: null, entered: typed };
+        return { scale, scaleField: null, typed };
     }
     const scaleField = (
         // The one field whose label is beside it, not above (CODING_STANDARDS.md): a narrow input for a short number.
@@ -80,5 +80,5 @@ export function useScaleField(
             </div>
         </div>
     );
-    return { scale, scaleField, entered: typed };
+    return { scale, scaleField, typed };
 }

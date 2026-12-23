@@ -3,6 +3,7 @@
 // has no such storage, and there a User has none.
 import { useMemo, useSyncExternalStore } from 'react';
 import { z } from 'zod';
+import { tabStorage } from '../tab-storage';
 import { isScaleEntry } from './recipe-scale';
 
 const KEY = 'recipes.bookmarks';
@@ -26,9 +27,6 @@ const storedSchema = z.object({
 
 type BookmarkStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The browser tab's sessionStorage; none on the server. */
-const tabStorage = (): BookmarkStorage | undefined => (typeof window === 'undefined' ? undefined : window.sessionStorage);
-
 /** Called after every change, so the page shows the Bookmarks as they are. */
 const listeners = new Set<() => void>();
 
@@ -48,12 +46,12 @@ function store(userId: string, bookmarks: Bookmark[], storage: BookmarkStorage |
 }
 
 /** The Bookmarks of the User `userId`, in the order they were added. */
-export function bookmarksOf(userId: string, storage = tabStorage()): Bookmark[] {
+export function bookmarksOf(userId: string, storage: BookmarkStorage | undefined = tabStorage()): Bookmark[] {
     return parseBookmarks(storage?.getItem(KEY) ?? null, userId);
 }
 
 /** Bookmarks the Recipe `id` with the portions already entered on its page. One bookmarked already stays as it is. */
-export function addBookmark(userId: string, id: string, entered: number | null, storage = tabStorage()): void {
+export function addBookmark(userId: string, id: string, entered: number | null, storage: BookmarkStorage | undefined = tabStorage()): void {
     const bookmarks = bookmarksOf(userId, storage);
     if (!bookmarks.some((bookmark) => bookmark.id === id)) {
         store(userId, [...bookmarks, { id, entered: isScaleEntry(entered) ? entered : null, scroll: null }], storage);
@@ -68,7 +66,7 @@ export function updateBookmark(
     userId: string,
     id: string,
     { entered, scroll }: { entered?: number | null; scroll?: number },
-    storage = tabStorage()
+    storage: BookmarkStorage | undefined = tabStorage()
 ): void {
     const bookmarks = bookmarksOf(userId, storage);
     if (!bookmarks.some((bookmark) => bookmark.id === id)) {
@@ -87,7 +85,7 @@ export function updateBookmark(
 }
 
 /** Removes the Bookmarks of the Recipes `ids`, with what they remember. */
-export function removeBookmarks(userId: string, ids: readonly string[], storage = tabStorage()): void {
+export function removeBookmarks(userId: string, ids: readonly string[], storage: BookmarkStorage | undefined = tabStorage()): void {
     const bookmarks = bookmarksOf(userId, storage);
     const kept = bookmarks.filter((bookmark) => !ids.includes(bookmark.id));
     if (kept.length < bookmarks.length) {
@@ -96,7 +94,7 @@ export function removeBookmarks(userId: string, ids: readonly string[], storage 
 }
 
 /** Removes all Bookmarks in the tab, whoever's they are. */
-export function clearBookmarks(storage = tabStorage()): void {
+export function clearBookmarks(storage: BookmarkStorage | undefined = tabStorage()): void {
     storage?.removeItem(KEY);
     listeners.forEach((listener) => listener());
 }

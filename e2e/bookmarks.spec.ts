@@ -50,6 +50,9 @@ test('a Viewer bookmarks two Recipes and switches between them while cooking', a
     await expect(soup).toHaveAttribute('aria-current', 'page');
     await expect(soup).toHaveText('V');
 
+    // She changes the portions of the bookmarked soup too: 8 are remembered from now on.
+    await portions.fill('8');
+
     // Back on Recepty no circle is the open one. She bookmarks the main dish too, which comes second.
     await page.getByTestId('recipe_back').click();
     await expect(page.getByTestId('recipes')).toBeVisible();
@@ -61,12 +64,12 @@ test('a Viewer bookmarks two Recipes and switches between them while cooking', a
     await expect(circles.nth(1)).toHaveAccessibleName('Rezeň');
     await expect(main).toHaveAttribute('aria-current', 'page');
 
-    // The soup opens with its 6 portions, the main dish with its own 2 and scrolled to where she left it.
+    // The soup opens with its 8 portions, the main dish with its own 2 and scrolled to where she left it.
     await page.evaluate(() => window.scrollTo(0, 300));
     await soup.click();
     await expect(page.getByTestId('recipe_title')).toHaveText('Vývar');
-    await expect(portions).toHaveValue('6');
-    await expect(firstIngredient).toHaveText('150 g surovina 1');
+    await expect(portions).toHaveValue('8');
+    await expect(firstIngredient).toHaveText('200 g surovina 1');
     expect(await scrolled()).toBe(0);
     await main.click();
     await expect(page.getByTestId('recipe_title')).toHaveText('Rezeň');
@@ -76,11 +79,11 @@ test('a Viewer bookmarks two Recipes and switches between them while cooking', a
 
     // A reload keeps the Bookmarks, the portions included.
     await soup.click();
-    await expect(portions).toHaveValue('6');
+    await expect(portions).toHaveValue('8');
     await page.reload();
     await expect(circles).toHaveCount(2);
-    await expect(portions).toHaveValue('6');
-    await expect(firstIngredient).toHaveText('150 g surovina 1');
+    await expect(portions).toHaveValue('8');
+    await expect(firstIngredient).toHaveText('200 g surovina 1');
 
     // However many times she switched, the browser's back button leaves the Recipes in one press.
     await page.goBack();
@@ -88,11 +91,11 @@ test('a Viewer bookmarks two Recipes and switches between them while cooking', a
 
     // Removing the soup with its title button keeps the portions on its open page only; the X removes the rest.
     await soup.click();
-    await expect(portions).toHaveValue('6');
+    await expect(portions).toHaveValue('8');
     await toggle.click();
     await expect(toggle).toHaveAccessibleName('Pridať záložku');
     await expect(circles).toHaveCount(1);
-    await expect(portions).toHaveValue('6');
+    await expect(portions).toHaveValue('8');
     await main.click();
     await expect(page.getByTestId('recipe_title')).toHaveText('Rezeň');
     await bookmarks.getByRole('button', { name: 'Odstrániť všetky záložky' }).click();
