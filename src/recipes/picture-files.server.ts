@@ -1,6 +1,6 @@
 // The files of Recipe Pictures under UPLOAD_DIR, outside the public folder. Each Picture is two WebP files named after
-// its id, one for each of PICTURE_SIZES: `<id>-small.webp` and `<id>-large.webp`. Only the Recipes services call this
-// module; they decide who may upload, read and delete a Picture.
+// its id, one for each of PICTURE_SIZES: `<id>-small.webp` and `<id>-large.webp`. Only the Recipes services
+// and the Export call this module; they decide who may upload, read and delete a Picture.
 import { mkdir, open, readFile, rm, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';

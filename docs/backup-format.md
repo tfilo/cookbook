@@ -62,6 +62,8 @@ Readers find entries by name: neither their order in the ZIP nor the name of the
 
 Every field is required. A field that may be empty takes `null` and may not be left out. Fields not listed here are refused. Any list may be empty. No text may contain the NUL character (`\u0000`). `cookbook.json` may be at most 50 MB.
 
+In this document, 1 MB is 1024 × 1024 bytes. Lengths count characters as UTF-16 code units, so most emoji count as two or more.
+
 ### Top level
 
 | Field        | Value                                                                    |

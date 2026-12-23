@@ -12,9 +12,8 @@ import { getNotificationsFn } from '../../profile/profile.functions';
 import { UsernameChangeForm } from '../../profile/username-change-form';
 import { runAction } from '../../run-action';
 
-// Profile: the logged-in User changes their own password, email and username, and which emails they get.
-// An Admin also downloads a Backup here. Opened with
-// the Header's Profile button.
+// Profile: the logged-in User changes their own password, email and username, and which emails they get. An Admin also
+// downloads a Backup here. Opened with the Header's Profile button.
 export const Route = createFileRoute('/_authenticated/profile')({
     loader: () => runAction(() => getNotificationsFn()),
     component: ProfilePage
