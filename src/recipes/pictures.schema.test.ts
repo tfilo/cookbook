@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PICTURE_BYTES, parsePictureUpload, pictureFileRefusal, pictureParamsSchema, pictureUrl } from './pictures.schema';
+import {
+    MAX_PICTURE_BYTES,
+    parsePictureUpload,
+    pictureFileRefusal,
+    pictureParamsSchema,
+    pictureRotationSchema,
+    pictureUrl
+} from './pictures.schema';
 
 const PICTURE_ID = '0193a5e2-7c1d-7000-8000-000000000006';
 
@@ -93,5 +100,24 @@ describe('pictureParamsSchema', () => {
         ['a path in the id', { pictureId: `../${PICTURE_ID}`, size: 'small' }]
     ])('refuses %s', (_, params) => {
         expect(pictureParamsSchema.safeParse(params).success).toBe(false);
+    });
+});
+
+describe('pictureRotationSchema', () => {
+    it.each([90, 180, 270])('accepts a turn by %d degrees', (degrees) => {
+        expect(pictureRotationSchema.parse({ pictureId: PICTURE_ID, degrees })).toEqual({ pictureId: PICTURE_ID, degrees });
+    });
+
+    it.each([
+        ['no turn', { pictureId: PICTURE_ID, degrees: 0 }],
+        ['a full turn', { pictureId: PICTURE_ID, degrees: 360 }],
+        ['a turn to the left as a negative number', { pictureId: PICTURE_ID, degrees: -90 }],
+        ['a skewed turn', { pictureId: PICTURE_ID, degrees: 45 }],
+        ['a turn as text', { pictureId: PICTURE_ID, degrees: '90' }],
+        ['a missing turn', { pictureId: PICTURE_ID }],
+        ['an id that is not a UUID', { pictureId: 'polievka', degrees: 90 }],
+        ['a missing id', { degrees: 90 }]
+    ])('refuses %s', (_, rotation) => {
+        expect(pictureRotationSchema.safeParse(rotation).success).toBe(false);
     });
 });

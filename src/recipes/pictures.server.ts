@@ -7,8 +7,15 @@ import { db } from '../db.server';
 import type { Prisma } from '../generated/prisma/client';
 import { canAddRecipe } from '../permissions/permissions';
 import { refusePrisma } from '../prisma-refusal.server';
-import { deletePictureFiles, makePictureFiles, readPictureFile, writePictureFiles } from './picture-files.server';
-import type { PictureSize } from './pictures.schema';
+import {
+    deletePictureFiles,
+    makePictureFiles,
+    readPictureFile,
+    rotatePictureFiles,
+    writePictureFiles,
+    type PictureFiles
+} from './picture-files.server';
+import type { PictureSize, PictureTurn } from './pictures.schema';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
 
 /** How long a pending upload waits for a Recipe that names it before deleteAbandonedPictureUploads deletes it. */
@@ -16,6 +23,21 @@ export const PENDING_UPLOAD_HOURS = 24;
 
 function pictureNotFound(): RecipeError {
     return new RecipeError(RecipeErrorCode.PICTURE_NOT_FOUND);
+}
+
+/** Stores `files` as a pending upload of the acting User, and returns its id. */
+async function storePendingUpload(actor: SessionUser, files: PictureFiles, now: string): Promise<{ id: string }> {
+    const picture = await db.picture
+        .create({ data: { uploaderId: actor.id, createdAt: toDbDateTime(now) }, select: { id: true } })
+        // The only foreign key is the uploader's: the acting User was deleted meanwhile, like having no session.
+        .catch((error: unknown) => refusePrisma(error, { P2003: () => new RecipeError(RecipeErrorCode.UNAUTHENTICATED) }));
+    try {
+        await writePictureFiles(picture.id, files);
+    } catch (error) {
+        await db.picture.deleteMany({ where: { id: picture.id } });
+        throw error;
+    }
+    return picture;
 }
 
 export const picturesService = {
@@ -28,18 +50,21 @@ export const picturesService = {
         if (!canAddRecipe(actor)) {
             throw new RecipeError(RecipeErrorCode.FORBIDDEN);
         }
-        const files = await makePictureFiles(upload);
-        const picture = await db.picture
-            .create({ data: { uploaderId: actor.id, createdAt: toDbDateTime(now) }, select: { id: true } })
-            // The only foreign key is the uploader's: the acting User was deleted meanwhile, like having no session.
-            .catch((error: unknown) => refusePrisma(error, { P2003: () => new RecipeError(RecipeErrorCode.UNAUTHENTICATED) }));
-        try {
-            await writePictureFiles(picture.id, files);
-        } catch (error) {
-            await db.picture.deleteMany({ where: { id: picture.id } });
-            throw error;
+        return storePendingUpload(actor, await makePictureFiles(upload), now);
+    },
+
+    /**
+     * Stores a copy of a Picture turned clockwise by `degrees` as a pending upload of the acting User, and returns its
+     * id for the Recipe form to name instead. The Picture itself stays as it is: the Recipe keeps it until it is saved
+     * without it, and browsers keep a Picture's file for good, so it must never change. Refused for a Viewer
+     * (FORBIDDEN), and for a Picture the User may not see or that does not exist (PICTURE_NOT_FOUND).
+     */
+    async rotate(actor: SessionUser, pictureId: string, degrees: PictureTurn, now: string): Promise<{ id: string }> {
+        if (!canAddRecipe(actor)) {
+            throw new RecipeError(RecipeErrorCode.FORBIDDEN);
         }
-        return picture;
+        const large = await picturesService.read(actor, pictureId, 'large');
+        return storePendingUpload(actor, await rotatePictureFiles(large, degrees), now);
     },
 
     /**

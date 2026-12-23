@@ -105,8 +105,8 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
     /** Back and Cancel return to Recepty as the User left it. */
     const leave = useBackToRecipes();
     const [deleting, setDeleting] = useState(false);
-    /** How many pictures are still being uploaded: the Recipe is not saved until they are added. */
-    const uploadingPictures = useRef(0);
+    /** How many pictures are still being uploaded or rotated: the Recipe is not saved until they are done. */
+    const pendingPictures = useRef(0);
 
     /** Deletes the Recipe being changed, as it was saved, and returns to Recepty. */
     const remove = async (edited: EditedRecipe) => {
@@ -133,7 +133,7 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
             onChange: recipeFormSchemaFor(options.units)
         },
         onSubmit: async ({ value, formApi }) => {
-            if (uploadingPictures.current > 0) {
+            if (pendingPictures.current > 0) {
                 showToast('warning', t('recipes.fields.waitForPictures'), { testId: 'recipe-form-uploading' });
                 return;
             }
@@ -446,12 +446,13 @@ export function RecipeForm({ options, recipe }: Readonly<{ options: RecipeFormOp
                         {(pictures) => (
                             <RecipePictures
                                 pictureIds={pictures.state.value}
-                                currentCount={() => form.getFieldValue('pictureIds').length}
+                                currentIds={() => form.getFieldValue('pictureIds')}
                                 onAdd={(pictureId) => pictures.pushValue(pictureId)}
                                 onMove={(from, to) => pictures.moveValue(from, to)}
                                 onRemove={(index) => pictures.removeValue(index)}
-                                onUploading={(count) => {
-                                    uploadingPictures.current = count;
+                                onReplace={(index, pictureId) => pictures.replaceValue(index, pictureId)}
+                                onPending={(count) => {
+                                    pendingPictures.current = count;
                                 }}
                             />
                         )}

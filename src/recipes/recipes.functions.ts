@@ -4,6 +4,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { runForActor, type ActionResult } from '../action-result';
 import type { SessionUser } from '../auth/auth.types';
 import { wallClockNow } from '../wall-clock';
+import { pictureRotationSchema } from './pictures.schema';
+import { picturesService } from './pictures.server';
 import { recipeSearchSchema } from './recipe-search.schema';
 import { isRecipeError, RecipeError, RecipeErrorCode, type IngredientPosition } from './recipes.errors';
 import { recipeFormSchema, recipeIdSchema, recipeIdsSchema, recipeUpdateSchema, relatedRecipeSearchSchema } from './recipes.schema';
@@ -65,6 +67,11 @@ export const getRecipeForEditFn = createServerFn({ method: 'GET' })
 export const updateRecipeFn = createServerFn({ method: 'POST' })
     .validator(recipeUpdateSchema)
     .handler(({ data: { id, ...input } }) => run((actor) => recipesService.update(actor, id, input, wallClockNow())));
+
+/** Makes a turned copy of a Picture, for the Recipe form to name instead of it. */
+export const rotatePictureFn = createServerFn({ method: 'POST' })
+    .validator(pictureRotationSchema)
+    .handler(({ data }) => run((actor) => picturesService.rotate(actor, data.pictureId, data.degrees, wallClockNow())));
 
 export const deleteRecipeFn = createServerFn({ method: 'POST' })
     .validator(recipeIdSchema)

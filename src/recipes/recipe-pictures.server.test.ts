@@ -150,6 +150,20 @@ describe('changing the Pictures of a Recipe', () => {
         expect(await storedPictures()).toEqual([first, third, added].sort());
     });
 
+    it('replaces a Picture with the turned copy of it, made by an Admin from the Recipe of someone else', async () => {
+        const { admin, peter, soups } = await setUp();
+        const [first, second] = await upload(peter, 2);
+        const { id } = await recipesService.create(peter, recipe(soups.id, [first, second]), NOW);
+        const turned = await picturesService.rotate(admin, first, 90, LATER);
+        // Until the Recipe is saved, it keeps the Picture as it was.
+        expect((await recipesService.get(id)).pictures).toEqual([first, second]);
+
+        await recipesService.update(admin, id, recipe(soups.id, [turned.id, second]), LATER);
+
+        expect((await recipesService.get(id)).pictures).toEqual([turned.id, second]);
+        expect(await storedPictures()).toEqual([second, turned.id].sort());
+    });
+
     it('removes every Picture, and the card shows the placeholder again', async () => {
         const { peter, soups } = await setUp();
         const ids = await upload(peter, 2);
