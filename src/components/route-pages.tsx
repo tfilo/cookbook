@@ -1,4 +1,4 @@
-// What the root route shows in place of a page that cannot be shown.
+// What the router shows in place of a page that cannot be shown.
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Notice } from '@tfilo/tope-ui';
 import { useTranslation } from 'react-i18next';

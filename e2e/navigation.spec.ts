@@ -51,6 +51,14 @@ test('a User gets a page of the app for a wrong address and for a page that fail
         await expect(page.getByTestId('route-error')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('lang', 'sk');
     });
+    // A page whose own loader fails has the app's error page already in the server's answer, not the router's default.
+    await withMissingTable('EmailVerificationToken', async () => {
+        const failed = await page.request.get('/verify-email?token=made-up');
+        expect(failed.status()).toBe(500);
+        const html = await failed.text();
+        expect(html).toContain('data-testid="route-error"');
+        expect(html).not.toContain('Something went wrong!');
+    });
     await page.getByTestId('route-error-retry').click();
     await expect(page.getByTestId('users_action_0')).toBeVisible();
     await expect(page).toHaveURL('/users');
