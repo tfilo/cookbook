@@ -246,6 +246,8 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await expect(lightbox).toBeVisible();
     await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
     await expect(lightboxImage).toHaveAccessibleName('Obrázok 2 receptu Hríbová polievka');
+    // Its small file is behind it, seen while the large one loads.
+    await expect(evaPage.getByTestId('picture-lightbox-placeholder')).toHaveAttribute('src', `/pictures/${soup}/small`);
     // Focus is in the lightbox. The next one ahead of the last is the first.
     await expect(previous).toBeFocused();
     await expect.poll(() => largeLoaded).toEqual([soup, heic]);

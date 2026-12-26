@@ -3,6 +3,7 @@ import { Button, type Icon } from '@tfilo/tope-ui';
 import { useEffect, useRef, type TouchEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keyStep, largeFilesToLoad, stepTo, swipeStep, type Step } from './picture-lightbox-navigation';
+import { pictureUrl } from './pictures.schema';
 
 type PictureLightboxProps = {
     pictureIds: readonly string[];
@@ -21,7 +22,7 @@ type PictureLightboxProps = {
  * A Recipe's Pictures full screen, one at a time in their large size, in a modal dialog: the page behind it is inert and
  * focus stays inside. Previous and next buttons, ArrowLeft and ArrowRight, and swiping move between them, going round
  * from the last to the first and back; Escape and the close button close it. It loads only the large file of the
- * Picture shown and, ahead, of the next one.
+ * Picture shown and, ahead, of the next one. Until a large file has loaded, the Picture's small one is shown.
  *
  * A native dialog rather than tope-ui's Modal, which has a title, a confirm button and a width limit.
  */
@@ -118,6 +119,15 @@ function LightboxContent({ pictureIds, pictureNames, index, onIndexChange, onClo
             }}
             className='relative size-full'
         >
+            {/* The small file, usually loaded by the gallery already, seen until the large one has loaded over it. */}
+            <img
+                key={pictureIds[index]}
+                data-testid='picture-lightbox-placeholder'
+                src={pictureUrl(pictureIds[index], 'small')}
+                alt=''
+                draggable={false}
+                className='absolute inset-none size-full object-contain'
+            />
             <img
                 // A new element per Picture, so the last one is not left on screen while the next loads.
                 key={shown}
@@ -125,7 +135,7 @@ function LightboxContent({ pictureIds, pictureNames, index, onIndexChange, onClo
                 src={shown}
                 alt={pictureNames[index]}
                 draggable={false}
-                className='size-full object-contain'
+                className='relative size-full object-contain'
             />
             {/* The next Picture's large file, loaded ahead so moving on shows it at once. */}
             {ahead !== undefined && (
