@@ -280,6 +280,30 @@ test('a Creator adds a Recipe and a Viewer opens it from its card', async ({ bro
     await evaPage.getByTestId('picture-lightbox-close').click();
     await expect(lightbox).toBeHidden();
     await expect(evaPage.getByTestId('recipe-picture-0')).toBeFocused();
+
+    // On a slow connection the small file is seen until the large one has loaded in full. Reloaded, so none is loaded yet.
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await evaPage.route('**/pictures/*/large', async (route) => {
+        await released;
+        await route.continue();
+    });
+    await evaPage.reload();
+    await evaPage.getByTestId('recipe-picture-0').click();
+    await expect(evaPage.getByTestId('picture-lightbox-placeholder')).toBeVisible();
+    await expect(lightboxImage).toHaveCSS('opacity', '0');
+    release();
+    await expect(lightboxImage).toHaveCSS('opacity', '1');
+    await next.click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${soup}/large`);
+    await expect(lightboxImage).toHaveCSS('opacity', '1');
+    await previous.click();
+    await expect(lightboxImage).toHaveAttribute('src', `/pictures/${heic}/large`);
+    await expect(lightboxImage).toHaveCSS('opacity', '1');
+    await evaPage.keyboard.press('Escape');
+    await expect(lightbox).toBeHidden();
     // Only logged-in Users get the files.
     const large = await evaPage.request.get(`/pictures/${heic}/large`);
     expect(large.status()).toBe(200);

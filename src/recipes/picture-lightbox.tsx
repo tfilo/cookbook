@@ -1,6 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import { Button, type Icon } from '@tfilo/tope-ui';
-import { useEffect, useRef, type TouchEvent } from 'react';
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keyStep, largeFilesToLoad, stepTo, swipeStep, type Step } from './picture-lightbox-navigation';
 import { pictureUrl } from './pictures.schema';
@@ -71,6 +71,8 @@ function LightboxContent({ pictureIds, pictureNames, index, onIndexChange, onClo
 
     const targetOf = (delta: Step) => stepTo(index, pictureIds.length, delta);
     const [shown, ahead] = largeFilesToLoad(pictureIds, index);
+    // The large file last loaded in full; the shown one is hidden until it is this one.
+    const [loaded, setLoaded] = useState<string | null>(null);
 
     const step = (delta: Step) => {
         const target = targetOf(delta);
@@ -119,7 +121,7 @@ function LightboxContent({ pictureIds, pictureNames, index, onIndexChange, onClo
             }}
             className='relative size-full'
         >
-            {/* The small file, usually loaded by the gallery already, seen until the large one has loaded over it. */}
+            {/* The small file, usually loaded by the gallery already, seen until the large one has loaded in full. */}
             <img
                 key={pictureIds[index]}
                 data-testid='picture-lightbox-placeholder'
@@ -135,7 +137,10 @@ function LightboxContent({ pictureIds, pictureNames, index, onIndexChange, onClo
                 src={shown}
                 alt={pictureNames[index]}
                 draggable={false}
-                className='relative size-full object-contain'
+                onLoad={() => setLoaded(shown)}
+                // Transparent while it loads, as the browser would draw it line by line over the small one. Not
+                // `invisible`, which would hide its name from screen readers too.
+                className={`relative size-full object-contain ${loaded === shown ? '' : 'opacity-0'}`}
             />
             {/* The next Picture's large file, loaded ahead so moving on shows it at once. */}
             {ahead !== undefined && (
