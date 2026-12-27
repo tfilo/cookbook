@@ -183,9 +183,9 @@ describe('search', () => {
             expect(await names({ sort, order })).toEqual(expected);
         });
 
-        it('sorts by the changed time, newest first, by default', async () => {
+        it('sorts by the added time, newest first, by default', async () => {
             await addFour(await setUp());
-            expect(await names()).toEqual(['Cesnaková polievka', 'Čokoládová torta', 'Chlieb', 'Hrachová polievka']);
+            expect(await names()).toEqual(['Hrachová polievka', 'Čokoládová torta', 'Cesnaková polievka', 'Chlieb']);
         });
 
         it.each([

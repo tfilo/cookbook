@@ -17,8 +17,8 @@ const OTHER_TAG_ID = '0193a5e2-7c1d-7000-8000-000000000003';
 const parse = (search: Record<string, unknown>) => recipeSearchSchema.parse(search);
 
 describe('recipeSearchSchema', () => {
-    it('gives the default for an empty address: everything, the last changed first, page 1', () => {
-        expect(parse({})).toEqual({ q: '', category: '', tags: [], sort: 'updated', order: 'desc', page: 1 });
+    it('gives the default for an empty address: everything, the last added first, page 1', () => {
+        expect(parse({})).toEqual({ q: '', category: '', tags: [], sort: 'created', order: 'desc', page: 1 });
         expect(DEFAULT_RECIPE_SEARCH).toEqual(parse({}));
     });
 
@@ -36,8 +36,8 @@ describe('recipeSearchSchema', () => {
         expect(parse({ order }).order).toBe(order);
     });
 
-    it.each([['author'], ['Name'], [''], [1], [null], [['name']]])('falls back to the changed time for the unknown sort %j', (sort) => {
-        expect(parse({ sort, order: 'asc' })).toMatchObject({ sort: 'updated', order: 'asc' });
+    it.each([['author'], ['Name'], [''], [1], [null], [['name']]])('falls back to the added time for the unknown sort %j', (sort) => {
+        expect(parse({ sort, order: 'asc' })).toMatchObject({ sort: 'created', order: 'asc' });
     });
 
     it.each([['up'], ['ASC'], [''], [0], [null]])('falls back to newest first for the unknown direction %j', (order) => {

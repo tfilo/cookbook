@@ -18,7 +18,7 @@ export type RecipeSort = (typeof RECIPE_SORTS)[number];
 export const SORT_ORDERS = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
-/** Recepty with no search or filter: every Recipe, the last changed first, on page 1. */
+/** Recepty with no search or filter: every Recipe, the last added first, on page 1. */
 export const DEFAULT_RECIPE_SEARCH: Readonly<{
     q: string;
     category: string;
@@ -26,7 +26,7 @@ export const DEFAULT_RECIPE_SEARCH: Readonly<{
     sort: RecipeSort;
     order: SortOrder;
     page: number;
-}> = { q: '', category: '', tags: [], sort: 'updated', order: 'desc', page: 1 };
+}> = { q: '', category: '', tags: [], sort: 'created', order: 'desc', page: 1 };
 
 // Each value is optional in the address (default) and falls back to its default when it is not valid (catch).
 const { q, category, tags, sort, order, page } = DEFAULT_RECIPE_SEARCH;

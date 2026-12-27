@@ -11,7 +11,7 @@ async function pick(page: Page, dropdown: string, option: string) {
 }
 
 test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the earlier list', async ({ page, baseURL }) => {
-    // Jana, the Admin, has 16 desserts and 2 soups, the soups changed last. Eva is approved as a Viewer.
+    // Jana, the Admin, has 16 desserts and 2 soups, the soups added last. Eva is approved as a Viewer.
     await registerUser(page, baseURL!, { email: 'jana@example.com', username: 'jana' });
     await registerUser(page, baseURL!, { email: 'eva@example.com', username: 'eva' });
     const desserts: SeededRecipe[] = Array.from({ length: 16 }, (_, i) => ({
@@ -43,7 +43,7 @@ test('a Viewer searches, filters, sorts and pages Recepty, and goes back to the 
     await expect(latestToast(page, 'users-notice')).toHaveText('Účet eva bol schválený.');
     await page.getByTestId('header_logout').click();
 
-    // Eva sees the last changed first, 16 a page.
+    // Eva sees the last added first, 16 a page.
     await submitLogin(page, 'eva');
     // A card's text is its name, then its short description; only Kapustnica has one.
     const names = page.getByTestId(/^recipes-card-[0-9a-f-]+$/);
