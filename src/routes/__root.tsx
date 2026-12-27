@@ -1,13 +1,14 @@
 /* eslint-disable react-refresh/only-export-components */
 // src/routes/__root.tsx
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Outlet, createRootRouteWithContext, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
+import { createRootRouteWithContext, HeadContent, Scripts, ClientOnly } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 
 import { getCurrentUser } from '../auth/auth.functions';
 import { AppHeader } from '../components/app-header';
 import { PageArea } from '../components/page-area';
+import { NotFoundPage } from '../components/route-pages';
 import { AppToastContainer } from '../components/toast-container';
 import { i18n } from '../i18n';
 import { contentSecurityPolicy } from '../security-headers';
@@ -42,18 +43,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     }),
     // Only the server has the nonce, and only its responses have headers.
     headers: ({ ssr }) => (ssr?.nonce ? { 'Content-Security-Policy': contentSecurityPolicy(ssr.nonce) } : undefined),
-    // errorComponent: RouteError, // TODO
-    // notFoundComponent: NotFoundPage, // TODO
-    component: RootComponent
+    // The shell, not the component, so the not-found page and the router's error page are shown inside the document too.
+    shellComponent: RootDocument,
+    notFoundComponent: NotFoundPage
 });
-
-function RootComponent() {
-    return (
-        <RootDocument>
-            <Outlet />
-        </RootDocument>
-    );
-}
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     return (
