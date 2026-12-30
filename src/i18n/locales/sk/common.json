@@ -621,11 +621,15 @@
             "submit": "Zmeniť meno",
             "done": "Používateľské meno bolo zmenené na {{username}}."
         },
-        "notifications": {
-            "title": "Upozornenia",
+        "settings": {
+            "title": "Osobné nastavenia",
             "newRecipes": "Dostávať emaily o nových receptoch",
-            "on": "Emaily o nových receptoch budete dostávať.",
-            "off": "Emaily o nových receptoch už nebudete dostávať."
+            "newRecipesOn": "Emaily o nových receptoch budete dostávať.",
+            "newRecipesOff": "Emaily o nových receptoch už nebudete dostávať.",
+            "compactCards": "Kompaktné karty receptov na mobile",
+            "compactCardsHint": "Na malých obrazovkách sa recepty zobrazia ako nízke karty s malým obrázkom vľavo. Po vypnutí budú mať karty veľký obrázok.",
+            "compactCardsOn": "Karty receptov budú na mobile kompaktné.",
+            "compactCardsOff": "Karty receptov budú na mobile veľké."
         },
         "verifyEmail": {
             "title": "Zmena e-mailu",

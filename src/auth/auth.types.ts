@@ -6,4 +6,6 @@ export type SessionUser = {
     username: string;
     email: string;
     role: Role;
+    /** Whether Recepty shows them Compact cards on a small screen. */
+    compactCards: boolean;
 };

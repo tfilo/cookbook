@@ -97,6 +97,11 @@ What an **Ingredient** is measured in, such as gram. It has a name, an abbreviat
 A set of **Units** of one kind, such as Hmotnosť or Dĺžka. It only organises them; amounts are never converted.
 _Avoid_: Unit category
 
+## Display
+
+**Compact cards** (kompaktné karty):
+**Recipes** listed on a small screen as low cards with a small cover beside the name, instead of large ones with the cover on top. A **User** can turn them off in their profile.
+
 ## Notifications
 
 **New recipes notification** (upozornenie na nové recepty):

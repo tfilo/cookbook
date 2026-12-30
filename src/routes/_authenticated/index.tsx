@@ -95,6 +95,7 @@ function RecipesPage() {
                                 <RecipeCard
                                     key={recipe.id}
                                     recipe={recipe}
+                                    compact={user.compactCards}
                                     onOpen={() => router.navigate({ to: '/recipes/$recipeId', params: { recipeId: recipe.id } })}
                                     // Only those who may change it see the button; the server refuses everyone else too.
                                     onEdit={
@@ -139,9 +140,14 @@ function LoadError({ error }: Readonly<{ error: Parameters<typeof recipeErrorKey
 /**
  * A Recipe's card: its cover, the small first Picture, or a placeholder when it has none, its name and short
  * description. Clicking it opens the Recipe; with `onEdit`, a pencil button in its top right corner opens the form that
- * changes it.
+ * changes it. With `compact`, it is a Compact card on a small screen.
  */
-function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardData; onOpen: () => void; onEdit?: () => void }>) {
+function RecipeCard({
+    recipe,
+    compact,
+    onOpen,
+    onEdit
+}: Readonly<{ recipe: RecipeCardData; compact: boolean; onOpen: () => void; onEdit?: () => void }>) {
     const { t } = useTranslation();
     return (
         <Card
@@ -149,6 +155,7 @@ function RecipeCard({ recipe, onOpen, onEdit }: Readonly<{ recipe: RecipeCardDat
             title={recipe.name}
             description={recipe.description ?? undefined}
             imageUrl={recipe.coverId === null ? undefined : pictureUrl(recipe.coverId, 'small')}
+            compactOnMobile={compact}
             onClick={onOpen}
             onAction={onEdit}
             actionIcon={PencilIcon}

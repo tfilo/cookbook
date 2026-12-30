@@ -8,14 +8,14 @@ import type { SessionUser } from '../auth/auth.types';
 import { wallClockNow } from '../wall-clock';
 import { getMailDeps } from '../mail/mailer.server';
 import { ProfileError, ProfileErrorCode, isProfileError } from './profile.errors';
-import { emailChangeSchema, notificationsSchema, passwordChangeSchema, usernameChangeSchema } from './profile.schema';
+import { emailChangeSchema, passwordChangeSchema, personalSettingsChangeSchema, usernameChangeSchema } from './profile.schema';
 import {
-    changeNotifications,
     changePassword,
+    changePersonalSettings,
     changeUsername,
     checkEmailChangeToken,
     confirmEmailChange,
-    getNotifications,
+    getPersonalSettings,
     requestEmailChange
 } from './profile.server';
 
@@ -38,11 +38,11 @@ export const changeUsernameFn = createServerFn({ method: 'POST' })
     .validator(usernameChangeSchema)
     .handler(({ data }) => run((actor) => changeUsername(actor, data, wallClockNow())));
 
-export const getNotificationsFn = createServerFn({ method: 'GET' }).handler(() => run((actor) => getNotifications(actor)));
+export const getPersonalSettingsFn = createServerFn({ method: 'GET' }).handler(() => run((actor) => getPersonalSettings(actor)));
 
-export const changeNotificationsFn = createServerFn({ method: 'POST' })
-    .validator(notificationsSchema)
-    .handler(({ data }) => run((actor) => changeNotifications(actor, data, wallClockNow())));
+export const changePersonalSettingsFn = createServerFn({ method: 'POST' })
+    .validator(personalSettingsChangeSchema)
+    .handler(({ data }) => run((actor) => changePersonalSettings(actor, data, wallClockNow())));
 
 export const checkEmailChangeTokenFn = createServerFn({ method: 'GET' })
     .validator(linkTokenSchema)

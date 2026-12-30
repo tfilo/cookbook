@@ -21,7 +21,13 @@ describe('login', () => {
         const { token } = await login({ identifier: 'jana', password: PASSWORD }, NOW);
 
         const session = await resolveSession(token, NOW);
-        expect(session?.user).toEqual({ id: user.id, username: 'jana', email: 'jana@example.com', role: Role.ADMIN });
+        expect(session?.user).toEqual({
+            id: user.id,
+            username: 'jana',
+            email: 'jana@example.com',
+            role: Role.ADMIN,
+            compactCards: true
+        });
     });
 
     it('accepts the email instead of the username, ignoring letter case', async () => {
