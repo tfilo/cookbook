@@ -16,7 +16,13 @@ import { EmailVerificationPurpose, UserState, type Prisma } from '../generated/p
 import type { MailDeps } from '../mail/mailer.types';
 import { ProfileError, ProfileErrorCode } from './profile.errors';
 import { lockAndFindTakenIdentity } from '../users/user-identity.server';
-import type { EmailChangeInput, NotificationsInput, PasswordChangeInput, UsernameChangeInput } from './profile.schema';
+import type {
+    EmailChangeInput,
+    PasswordChangeInput,
+    PersonalSettings,
+    PersonalSettingsChange,
+    UsernameChangeInput
+} from './profile.schema';
 
 const EMAIL_TOKEN_REFUSALS: LinkTokenRefusals = {
     invalid: () => new ProfileError(ProfileErrorCode.EMAIL_TOKEN_INVALID),
@@ -77,11 +83,11 @@ export async function changeUsername(actor: SessionUser, input: UsernameChangeIn
     });
 }
 
-/** Which emails the Active User has chosen to get. */
-export async function getNotifications(actor: SessionUser): Promise<NotificationsInput> {
+/** The personal settings of the Active User. */
+export async function getPersonalSettings(actor: SessionUser): Promise<PersonalSettings> {
     const user = await db.user.findFirst({
         where: { id: actor.id, state: UserState.ACTIVE },
-        select: { newRecipesNotification: true }
+        select: { newRecipesNotification: true, compactCards: true }
     });
     if (!user) {
         throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
@@ -89,12 +95,16 @@ export async function getNotifications(actor: SessionUser): Promise<Notification
     return user;
 }
 
-/** Turns the User's New recipes notification on or off. */
-export async function changeNotifications(actor: SessionUser, input: NotificationsInput, now: string): Promise<void> {
+/** Turns the User's personal settings on or off. Those not in `change` stay as they are. */
+export async function changePersonalSettings(actor: SessionUser, change: PersonalSettingsChange, now: string): Promise<void> {
     // updateMany, not update: the User may have been deleted or disabled since the session was read.
     const updated = await db.user.updateMany({
         where: { id: actor.id, state: UserState.ACTIVE },
-        data: { newRecipesNotification: input.newRecipesNotification, updatedAt: toDbDateTime(now) }
+        data: {
+            newRecipesNotification: change.newRecipesNotification,
+            compactCards: change.compactCards,
+            updatedAt: toDbDateTime(now)
+        }
     });
     if (updated.count === 0) {
         throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);

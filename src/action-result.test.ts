@@ -19,7 +19,13 @@ class Refusal extends Error {
 }
 const isRefusal = (error: unknown): error is Refusal => error instanceof Refusal;
 
-const USER: SessionUser = { id: '0193a5e2-7c1d-7000-8000-000000000001', username: 'jana', email: 'jana@example.com', role: Role.ADMIN };
+const USER: SessionUser = {
+    id: '0193a5e2-7c1d-7000-8000-000000000001',
+    username: 'jana',
+    email: 'jana@example.com',
+    role: Role.ADMIN,
+    compactCards: true
+};
 
 describe('toResult', () => {
     it('returns the value', async () => {

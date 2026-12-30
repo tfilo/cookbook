@@ -14,12 +14,12 @@ import { login, resolveSession } from '../auth/session.server';
 import { disableUser } from '../users/users.server';
 import { ProfileErrorCode } from './profile.errors';
 import {
-    changeNotifications,
     changePassword,
+    changePersonalSettings,
     changeUsername,
     checkEmailChangeToken,
     confirmEmailChange,
-    getNotifications,
+    getPersonalSettings,
     requestEmailChange
 } from './profile.server';
 
@@ -268,16 +268,29 @@ describe('changeUsername', () => {
     });
 });
 
-describe('notifications', () => {
-    it('has the New recipes notification on for a new User, and turns it off and on again', async () => {
-        const user = await createTestUser('jana', NOW);
-        expect(await getNotifications(user)).toEqual({ newRecipesNotification: true });
+describe('personal settings', () => {
+    it.each(['newRecipesNotification', 'compactCards'] as const)(
+        'has %s on for a new User, and turns it off and on again without changing the other setting',
+        async (setting) => {
+            const allOn = { newRecipesNotification: true, compactCards: true };
+            const user = await createTestUser('jana', NOW);
+            expect(await getPersonalSettings(user)).toEqual(allOn);
 
-        await changeNotifications(user, { newRecipesNotification: false }, LATER);
-        expect(await getNotifications(user)).toEqual({ newRecipesNotification: false });
+            await changePersonalSettings(user, { [setting]: false }, LATER);
+            expect(await getPersonalSettings(user)).toEqual({ ...allOn, [setting]: false });
 
-        await changeNotifications(user, { newRecipesNotification: true }, LATER);
-        expect(await getNotifications(user)).toEqual({ newRecipesNotification: true });
+            await changePersonalSettings(user, { [setting]: true }, LATER);
+            expect(await getPersonalSettings(user)).toEqual(allOn);
+        }
+    );
+
+    it('gives the session the Compact cards setting as it is now', async () => {
+        const user = await createTestUser('jana', NOW, { password: OLD_PASSWORD });
+        const token = await logIn('jana');
+
+        await changePersonalSettings(user, { compactCards: false }, LATER);
+
+        expect((await resolveSession(token, LATER))?.user.compactCards).toBe(false);
     });
 
     it.each([
@@ -287,8 +300,8 @@ describe('notifications', () => {
         const user = await createTestUser('jana', NOW);
         await change(user.id);
 
-        await expect(getNotifications(user)).rejects.toMatchObject({ code: ProfileErrorCode.UNAUTHENTICATED });
-        await expect(changeNotifications(user, { newRecipesNotification: false }, LATER)).rejects.toMatchObject({
+        await expect(getPersonalSettings(user)).rejects.toMatchObject({ code: ProfileErrorCode.UNAUTHENTICATED });
+        await expect(changePersonalSettings(user, { newRecipesNotification: false }, LATER)).rejects.toMatchObject({
             code: ProfileErrorCode.UNAUTHENTICATED
         });
     });

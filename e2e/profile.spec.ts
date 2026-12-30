@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { readZip } from '../test/zip';
 import { expect, test } from './test';
+import { seedRecipes } from './database';
 import { findLink, waitForEmail } from './maildev';
 import { PASSWORD, approve, registerUser, submitLogin } from './users';
 import { latestToast } from './toasts';
@@ -55,14 +56,43 @@ test('a User turns the New recipes notification off and on again on the Profile 
     await expect(notification).toBeChecked();
 
     await page.getByTestId('profile-newRecipesNotification_switch').click();
-    await expect(latestToast(page, 'profile-notifications-done')).toHaveText('Emaily o nových receptoch už nebudete dostávať.');
+    await expect(latestToast(page, 'profile-settings-done')).toHaveText('Emaily o nových receptoch už nebudete dostávať.');
     await page.reload();
     await expect(notification).not.toBeChecked();
 
     await page.getByTestId('profile-newRecipesNotification_switch').click();
-    await expect(latestToast(page, 'profile-notifications-done')).toHaveText('Emaily o nových receptoch budete dostávať.');
+    await expect(latestToast(page, 'profile-settings-done')).toHaveText('Emaily o nových receptoch budete dostávať.');
     await page.reload();
     await expect(notification).toBeChecked();
+});
+
+test('a User turns Compact cards off on the Profile page and sees large cards on a phone', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerUser(page, baseURL!, { email: EMAIL, username: 'jana' });
+    await seedRecipes('jana', [{ name: 'Kapustnica', category: 'Polievky', updatedAt: '2026-12-02 10:00:00' }]);
+    await submitLogin(page, 'jana');
+    const card = page.getByTestId(/^recipes-card-[0-9a-f-]+$/);
+    await expect(card).toBeVisible();
+    const cardHeight = async () => (await card.boundingBox())!.height;
+    // A large card is at least as high as its square cover, which is nearly as wide as the screen.
+    expect(await cardHeight()).toBeLessThan(200);
+
+    await page.getByTestId('header_profile').click();
+    const compactCards = page.getByTestId('profile-compactCards');
+    await expect(compactCards).toBeChecked();
+    await page.getByTestId('profile-compactCards_switch').click();
+    await expect(latestToast(page, 'profile-settings-done')).toHaveText('Karty receptov budú na mobile veľké.');
+    // Back to Recepty without a reload.
+    await page.goBack();
+    await expect(card).toBeVisible();
+    await expect.poll(cardHeight).toBeGreaterThan(300);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect.poll(cardHeight).toBeGreaterThan(300);
+
+    await page.goto('/profile');
+    await expect(compactCards).not.toBeChecked();
+    await expect(page.getByTestId('profile-newRecipesNotification')).toBeChecked();
 });
 
 test('an Admin downloads the Backup on the Profile page, and a Viewer is offered neither it nor the Import', async ({

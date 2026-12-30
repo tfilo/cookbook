@@ -44,6 +44,8 @@ model User {
   state                  UserState                @default(PENDING)
   // Whether the User gets the daily New recipes notification. On for every User until they turn it off in their profile.
   newRecipesNotification Boolean                  @default(true)
+  // Whether Recepty shows Compact cards on a small screen. On for every User until they turn it off in their profile.
+  compactCards           Boolean                  @default(true)
   createdAt              DateTime                 @db.Timestamp(0)
   updatedAt              DateTime                 @db.Timestamp(0)
   sessions               Session[]

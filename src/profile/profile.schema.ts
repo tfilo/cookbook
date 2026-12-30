@@ -15,10 +15,20 @@ export const emailChangeSchema = z.object({ email: emailSchema, currentPassword:
 /** The new username. */
 export const usernameChangeSchema = z.object({ username: usernameSchema });
 
-/** Whether the User gets the daily New recipes notification. */
-export const notificationsSchema = z.object({ newRecipesNotification: z.boolean() });
+const personalSettingsSchema = z.object({
+    /** Whether the User gets the daily New recipes notification. */
+    newRecipesNotification: z.boolean(),
+    /** Whether Recepty shows them Compact cards on a small screen. */
+    compactCards: z.boolean()
+});
+
+/** The settings the User turned on or off, at least one; those left out stay as they are. */
+export const personalSettingsChangeSchema = personalSettingsSchema
+    .partial()
+    .refine((change) => Object.values(change).some((value) => value !== undefined));
 
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 export type EmailChangeInput = z.infer<typeof emailChangeSchema>;
 export type UsernameChangeInput = z.infer<typeof usernameChangeSchema>;
-export type NotificationsInput = z.infer<typeof notificationsSchema>;
+export type PersonalSettings = z.infer<typeof personalSettingsSchema>;
+export type PersonalSettingsChange = z.infer<typeof personalSettingsChangeSchema>;

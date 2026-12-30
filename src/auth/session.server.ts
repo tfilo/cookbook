@@ -13,7 +13,7 @@ import { lockUserRow } from './user-lock.server';
 export const SESSION_DAYS = 30;
 
 /** The User columns a SessionUser is read from. */
-export const sessionUserSelect = { id: true, username: true, email: true, role: true } as const;
+export const sessionUserSelect = { id: true, username: true, email: true, role: true, compactCards: true } as const;
 
 /** Throws unless the User is Active: a Pending or Disabled User can neither log in nor set a new password. */
 export function assertUserActive(state: UserState): void {

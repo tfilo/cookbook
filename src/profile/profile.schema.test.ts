@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailChangeSchema, passwordChangeSchema, usernameChangeSchema, notificationsSchema } from './profile.schema';
+import { emailChangeSchema, passwordChangeSchema, personalSettingsChangeSchema, usernameChangeSchema } from './profile.schema';
 
 const REQUIRED = 'Toto pole je povinné.';
 const NEW_PASSWORD = 'Zyxwvutsrq98';
@@ -114,12 +114,18 @@ describe('usernameChangeSchema', () => {
     });
 });
 
-describe('notificationsSchema', () => {
-    it.each([true, false])('accepts %s', (value) => {
-        expect(notificationsSchema.parse({ newRecipesNotification: value })).toEqual({ newRecipesNotification: value });
+describe('personalSettingsChangeSchema', () => {
+    describe.each(['newRecipesNotification', 'compactCards'])('%s', (setting) => {
+        it.each([true, false])('accepts %s on its own', (value) => {
+            expect(personalSettingsChangeSchema.parse({ [setting]: value })).toEqual({ [setting]: value });
+        });
+
+        it.each([undefined, null, 'true', 1])('rejects %j', (value) => {
+            expect(personalSettingsChangeSchema.safeParse({ [setting]: value }).success).toBe(false);
+        });
     });
 
-    it.each([undefined, null, 'true', 1])('rejects %j', (value) => {
-        expect(notificationsSchema.safeParse({ newRecipesNotification: value }).success).toBe(false);
+    it.each([{}, { unknown: true }])('rejects %j, which changes no setting', (change) => {
+        expect(personalSettingsChangeSchema.safeParse(change).success).toBe(false);
     });
 });
