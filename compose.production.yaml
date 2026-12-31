@@ -1,6 +1,7 @@
 # Example production stack. Copy it to the server together with a `.env` beside it holding the variables
 # from README.md "Environment variables" (Compose reads that `.env` to fill in the ${...} below), then run
 # `docker compose -f compose.production.yaml up -d`. The PostgreSQL database is external: DATABASE_URL points at it.
+# Before the first start, read README.md "First run": whoever registers first becomes the Admin.
 # On every start `migrate` applies any new migrations and exits; the app starts only after it succeeded.
 name: cookbook
 
@@ -40,7 +41,8 @@ services:
         restart: unless-stopped
         environment:
             <<: *database
-            # Set it to true for the first run, so the first User can register and become the Admin.
+            # Set it to true for the first run, so you can register. Whoever registers first becomes the Admin, so first
+            # let the reverse proxy accept only your own address: README.md "First run".
             REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:?set REGISTRATION_ENABLED}
             APP_URL: ${APP_URL:?set APP_URL}
             SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
