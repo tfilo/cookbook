@@ -54,7 +54,7 @@ The app reads the variables described in [Environment variables](#environment-va
 
 ### Reverse proxy and login rate limiting
 
-Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. Limit the size of request bodies in the proxy to 11 MB (nginx `client_max_body_size 11m`), except for the [Import](#import): a recipe picture may be up to 10 MB, and the app itself refuses an upload above that, with a little room for the form around it, before reading it. The proxy's limit stops a larger body even before it reaches the app.
+Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. Limit the size of request bodies in the proxy to 11 MB (nginx `client_max_body_size 11m`), except for the [Import](#import): a recipe picture may be up to 10 MB, and the app itself refuses an upload above that, with a little room for the form around it, before reading it. Forms need far less: the app reads at most 2 MB of any other request and answers a larger one with `413`, so give `/_serverFn/` a limit of 2 MB in the proxy too. The proxy's limits stop a larger body even before it reaches the app.
 
 The app does no rate limiting of its own. The proxy limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
 
@@ -75,6 +75,8 @@ server {
     add_header Strict-Transport-Security "max-age=31536000" always;
 
     location /_serverFn/ {
+        # As the app's own limit.
+        client_max_body_size 2m;
         limit_req zone=forms burst=20 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:3000;
