@@ -278,7 +278,9 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin, whoever that is, so on a server follow the steps in [First run](#first-run). Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
 
-> **Raising the Argon2 parameters applies to passwords set from then on.** Every stored hash keeps the parameters it was made with, so existing passwords keep working.
+> **Changing the Argon2 parameters reaches an existing password at its User's next login.** Every stored hash keeps the parameters it was made with, so existing passwords keep working. A successful login then hashes the same password again with the current parameters, which nobody notices: sessions, password links and a pending email change stay. A password set or changed after the change gets them at once.
+>
+> **Until a User has logged in again, the time of a refused login can reveal that they exist:** their old hash is checked with the old parameters, but an unknown username or email costs as much as the current ones. A User who does not log in, for example one whose session is still valid, keeps the old hash. To close the gap for an Active User, have them log out and log in again, or set a new password; one an Admin created who has no password of their own yet can only set one. For a Pending or Disabled User it stays open until they are approved or enabled and then do the same.
 
 > **Serve the app over HTTPS.** The session cookie is `Secure`, so browsers send it only over HTTPS (and to `http://localhost` during development). Without HTTPS nobody can stay logged in.
 

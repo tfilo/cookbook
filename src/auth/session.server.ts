@@ -5,9 +5,9 @@ import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { verifyAgainstDummyHash, verifyPassword } from './password.server';
+import { lockCheckedUser, retryWhenHashReplaced } from './password-check.server';
+import { hashPassword, hasCurrentParameters, verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
-import { lockUserRow } from './user-lock.server';
 
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
@@ -28,37 +28,48 @@ export function assertUserActive(state: UserState): void {
 /**
  * Checks a username or email and a password, and starts a session for an Active User.
  * Returns the token for the session cookie; only its hash is stored.
+ * A stored password hash made with other Argon2 parameters than the configured ones is replaced on the way.
  */
 export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
-    // username and email are citext, so both matches ignore letter case.
-    const user = await db.user.findFirst({ where: { OR: [{ username: input.identifier }, { email: input.identifier }] } });
-    const passwordMatches = user ? await verifyPassword(input.password, user.passwordHash) : await verifyAgainstDummyHash(input.password);
-    if (!user || !passwordMatches) {
-        throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
-    }
-
-    const token = generateToken();
-    const expiresAt = addDays(now, SESSION_DAYS);
-    await db.$transaction(async (tx) => {
-        // The User may have been disabled or given a new password while theirs was checked. Both end the User's sessions
-        // under this lock, so a session started from what was read before it would outlive them.
-        const locked = await lockUserRow(tx, user.id);
-        if (locked?.passwordHash !== user.passwordHash) {
+    return retryWhenHashReplaced(async () => {
+        // username and email are citext, so both matches ignore letter case.
+        const user = await db.user.findFirst({ where: { OR: [{ username: input.identifier }, { email: input.identifier }] } });
+        const passwordMatches = user
+            ? await verifyPassword(input.password, user.passwordHash)
+            : await verifyAgainstDummyHash(input.password);
+        if (!user || !passwordMatches) {
             throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
         }
-        // The User's state is revealed only to someone who knows the password.
-        assertUserActive(locked.state);
-        await tx.session.create({
-            data: {
-                tokenHash: hashToken(token),
-                userId: user.id,
-                expiresAt: toDbDateTime(expiresAt),
-                lastUsedAt: toDbDateTime(now),
-                createdAt: toDbDateTime(now)
+        // Hashing runs before the transaction opens, so the transaction stays short.
+        const renewedHash = hasCurrentParameters(user.passwordHash) ? undefined : await hashPassword(input.password);
+
+        const token = generateToken();
+        const expiresAt = addDays(now, SESSION_DAYS);
+        await db.$transaction(async (tx) => {
+            // The User may have been disabled or given a new password while theirs was checked. Both end the User's sessions
+            // under this lock, so a session started from what was read before it would outlive them.
+            const locked = await lockCheckedUser(tx, user.id, user.passwordHash);
+            if (!locked) {
+                throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
             }
+            // The User's state is revealed only to someone who knows the password.
+            assertUserActive(locked.state);
+            if (renewedHash !== undefined) {
+                // Not `setNewPassword`: the password is the same, so nothing that follows from a new one applies.
+                await tx.user.update({ where: { id: user.id }, data: { passwordHash: renewedHash } });
+            }
+            await tx.session.create({
+                data: {
+                    tokenHash: hashToken(token),
+                    userId: user.id,
+                    expiresAt: toDbDateTime(expiresAt),
+                    lastUsedAt: toDbDateTime(now),
+                    createdAt: toDbDateTime(now)
+                }
+            });
         });
+        return { token, expiresAt };
     });
-    return { token, expiresAt };
 }
 
 /**
