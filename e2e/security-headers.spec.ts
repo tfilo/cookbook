@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { APIResponse, Response } from '@playwright/test';
 import { withMissingTable } from './database';
 import { solidPicture } from '../test/pictures';
+import { captureLoginCall, TOO_LARGE } from './server-functions';
 import { expect, test } from './test';
 import { registerUser, submitLogin } from './users';
 
@@ -61,27 +62,15 @@ test('static files, Pictures and server functions forbid guessing the content ty
 });
 
 test('answers of server functions are never kept in a cache, refusals and errors included', async ({ page }) => {
-    const answer = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
-    await submitLogin(page, 'nobody');
-    const refusal = await answer;
-    expect(refusal.headers()['cache-control']).toBe(NEVER_KEPT);
+    const login = await captureLoginCall(page);
+    expect(login.answer.headers()['cache-control']).toBe(NEVER_KEPT);
 
-    const { 'content-type': contentType, 'x-tsr-serverfn': serverFn } = await refusal.request().allHeaders();
-    const post = (url: string, body: string, site = 'same-origin') =>
-        page.request.post(url, {
-            headers: { 'content-type': contentType, 'x-tsr-serverfn': serverFn, 'sec-fetch-site': site },
-            data: body
-        });
-    const url = refusal.url();
-    const body = refusal.request().postData()!;
     const answers = {
-        // PostgreSQL refuses a null byte in a text.
-        'unexpected error': await post(url, body.replace('nobody', 'no\\u0000body')),
-        'unknown function': await post(url.replace(/[0-9a-f]{64}/, '0'.repeat(64)), body),
-        'from another site': await post(url, body, 'cross-site'),
-        'too large': await post(url, JSON.stringify('a'.repeat(2 * 1024 * 1024 + 1))),
-        // TanStack Start decodes the path, so this is the same function.
-        'percent-encoded': await post(url.replace('/_serverFn/', '/%5FserverFn/'), body)
+        'unexpected error': await login.replay({ body: login.failingBody }),
+        'unknown function': await login.replay({ url: login.unknownUrl }),
+        'from another site': await login.replay({ site: 'cross-site' }),
+        'too large': await login.replay({ body: JSON.stringify('a'.repeat(TOO_LARGE)) }),
+        'percent-encoded': await login.replay({ url: login.encodedUrl })
     };
     for (const [name, response] of Object.entries(answers)) {
         expect(response.headers()['cache-control'], name).toBe(NEVER_KEPT);
