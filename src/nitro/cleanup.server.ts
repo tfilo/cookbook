@@ -1,5 +1,6 @@
 import { definePlugin } from 'nitro';
 import { deleteLongExpiredVerificationLinks } from '../auth/link-token.server';
+import { deleteOldLoginFailures } from '../auth/login-limit.server';
 import { deleteLongExpiredPasswordLinks } from '../auth/password-reset.server';
 import { deleteExpiredSessions } from '../auth/session.server';
 import { deleteAbandonedPictureUploads } from '../recipes/pictures.server';
@@ -13,6 +14,7 @@ const CLEANUPS: [description: string, deleteRows: (now: string) => Promise<numbe
     ['expired sessions', deleteExpiredSessions],
     ['long-expired email verification links', deleteLongExpiredVerificationLinks],
     ['long-expired password links', deleteLongExpiredPasswordLinks],
+    ['old counts of failed logins', deleteOldLoginFailures],
     ['abandoned picture uploads', deleteAbandonedPictureUploads]
 ];
 

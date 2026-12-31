@@ -467,6 +467,7 @@
             "USERNAME_TAKEN": "Toto používateľské meno už niekto používa.",
             "EMAIL_TAKEN": "K tejto e-mailovej adrese už existuje účet.",
             "INVALID_CREDENTIALS": "Nesprávne používateľské meno, e-mail alebo heslo.",
+            "LOGIN_LIMITED": "Príliš veľa neúspešných prihlásení. Skúste to znova neskôr alebo si nastavte nové heslo cez „Zabudnuté heslo“.",
             "USER_PENDING": "Váš účet ešte čaká na schválenie správcom.",
             "USER_DISABLED": "Váš účet je deaktivovaný. Obráťte sa na správcu.",
             "RESET_TOKEN_INVALID": "Odkaz na nastavenie hesla je neplatný. Požiadajte o nový.",

@@ -5,6 +5,7 @@ import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
+import { clearLoginFailures, logReachedLimit, reserveLoginAttempt, type LoginAttempt } from './login-limit.server';
 import { lockCheckedUser, retryWhenHashReplaced } from './password-check.server';
 import { hashPassword, hasCurrentParameters, verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
@@ -25,19 +26,40 @@ export function assertUserActive(state: UserState): void {
     }
 }
 
+// username and email are citext, so both matches ignore letter case.
+const findUserToLogIn = (identifier: string) => db.user.findFirst({ where: { OR: [{ username: identifier }, { email: identifier }] } });
+
 /**
  * Checks a username or email and a password, and starts a session for an Active User.
  * Returns the token for the session cookie; only its hash is stored.
  * A stored password hash made with other Argon2 parameters than the configured ones is replaced on the way.
+ * Every refusal counts as one failed login, and too many of them make the next logins wait (`login-limit.server.ts`).
  */
 export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
+    const user = await findUserToLogIn(input.identifier);
+    // Once for the whole login: checking the password may run again.
+    const attempt = await reserveLoginAttempt(input.identifier, user?.id, now);
+    try {
+        return await checkPasswordAndStartSession(input, attempt, now);
+    } catch (error) {
+        logReachedLimit(attempt);
+        throw error;
+    }
+}
+
+async function checkPasswordAndStartSession(
+    input: LoginInput,
+    attempt: LoginAttempt,
+    now: string
+): Promise<{ token: string; expiresAt: string }> {
     return retryWhenHashReplaced(async () => {
-        // username and email are citext, so both matches ignore letter case.
-        const user = await db.user.findFirst({ where: { OR: [{ username: input.identifier }, { email: input.identifier }] } });
+        const user = await findUserToLogIn(input.identifier);
         const passwordMatches = user
             ? await verifyPassword(input.password, user.passwordHash)
             : await verifyAgainstDummyHash(input.password);
-        if (!user || !passwordMatches) {
+        // Another User than the one the attempt was counted for has just taken this username or email: not counted for them.
+        const isCounted = user?.id === attempt.userId;
+        if (!user || !passwordMatches || !isCounted || attempt.refused) {
             throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
         }
         // Hashing runs before the transaction opens, so the transaction stays short.
@@ -67,6 +89,7 @@ export async function login(input: LoginInput, now: string): Promise<{ token: st
                     createdAt: toDbDateTime(now)
                 }
             });
+            await clearLoginFailures(tx, { id: user.id, username: locked.username, email: locked.email });
         });
         return { token, expiresAt };
     });
