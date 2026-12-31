@@ -9,10 +9,14 @@ import { AuthError, AuthErrorCode } from './auth.errors';
 // The limit on guessing the password of one User from many addresses, which the proxy's limit per address does not stop.
 //
 // Every attempt is counted twice: for the identifier as typed, and for the User it belongs to. Only the first count is
-// ever told to the visitor (LOGIN_LIMITED), and it depends on nothing but what was typed, so it is the same for an
-// identifier nobody has. The second one joins a User's username and email, and is the one that protects the User. When
-// only that one is reached, the login is refused as a wrong password, after the same work: "try again later" would
-// reveal that the two belong together. An unknown identifier gets a second count too, so that it costs the same.
+// ever told to the visitor (LOGIN_LIMITED), and failures add to it in the same way for an identifier nobody has. The
+// second one joins a User's username and email, and is the one that protects the User. When only that one is reached,
+// the login is refused as a wrong password, after the same work: "try again later" would reveal that the two belong
+// together. An unknown identifier gets a second count too, so that it costs the same.
+//
+// A successful login or a new password clears the User's count and those of their username and email. Accepted: a
+// stranger who is guessing at that moment can notice that the counts were cleared, so that the User exists and that the
+// two identifiers belong together. That follows from the rule that success clears the count.
 
 /** The limit is reached when this many logins have failed within FAILURE_WINDOW_MINUTES. */
 const FAILURES_ALLOWED = 10;
@@ -25,7 +29,7 @@ const LONGEST_WAIT_MINUTES = 15;
  * How many counts that belong to no User are kept, two for each typed identifier. Those that would expire first are
  * deleted above it. The counts of Users are not among them, so made-up identifiers cannot push those out.
  */
-export const MAX_TYPED_COUNTS = 20_000;
+export const MAX_COUNTS_OF_NO_USER = 20_000;
 
 /** A login that has been counted as failed in advance, before its password is checked. */
 export type LoginAttempt = {
@@ -33,7 +37,7 @@ export type LoginAttempt = {
     userId: string | undefined;
     /** Whether to refuse it as a wrong password, whatever the password, because its User's limit is reached. */
     refused: boolean;
-    /** When the wait ends that starts if this attempt fails, or null when it starts none. */
+    /** When the wait ends that this attempt starts if it fails, for either count (the later one), or null when it starts none. */
     startsWaitUntil: string | null;
 };
 
@@ -69,6 +73,21 @@ function addFailure(count: Count | undefined, now: string) {
     return { failedAt: [], waits: earlierWaits + 1, waitUntil: toDbDateTime(waitUntil), expiresAt: expiryAfter(waitUntil) };
 }
 
+async function storeCount(
+    tx: Prisma.TransactionClient,
+    key: string,
+    forUser: boolean,
+    count: ReturnType<typeof addFailure>
+): Promise<void> {
+    await tx.loginFailureCount.upsert({ where: { key }, create: { key, forUser, ...count }, update: count });
+}
+
+/** The later end of the waits these counts have just started, or null when they started none. */
+function latestWaitEnd(...counts: Count[]): string | null {
+    const ends = counts.flatMap(({ waitUntil }) => (waitUntil ? [fromDbDateTime(waitUntil)] : []));
+    return ends.sort().at(-1) ?? null;
+}
+
 /** When a count means nothing any more, if nothing fails after `moment`: its last failure, or the end of its wait. */
 const expiryAfter = (moment: string) => toDbDateTime(addMinutes(moment, FAILURE_WINDOW_MINUTES));
 
@@ -94,31 +113,23 @@ export async function reserveLoginAttempt(identifier: string, userId: string | u
             throw new AuthError(AuthErrorCode.LOGIN_LIMITED);
         }
         const typedAfter = addFailure(typed, now);
-        await tx.loginFailureCount.upsert({
-            where: { key: typedKey },
-            create: { key: typedKey, forUser: false, ...typedAfter },
-            update: typedAfter
-        });
+        await storeCount(tx, typedKey, false, typedAfter);
         if (owner && isWaiting(owner, now)) {
             // Written unchanged, so that this takes as long as counting a failure.
             await tx.loginFailureCount.upsert({ where: { key: ownerKey }, create: owner, update: { waits: owner.waits } });
-            return { userId, refused: true, startsWaitUntil: null };
+            return { userId, refused: true, startsWaitUntil: latestWaitEnd(typedAfter) };
         }
         const ownerAfter = addFailure(owner, now);
-        await tx.loginFailureCount.upsert({
-            where: { key: ownerKey },
-            create: { key: ownerKey, forUser: userId !== undefined, ...ownerAfter },
-            update: ownerAfter
-        });
-        return { userId, refused: false, startsWaitUntil: ownerAfter.waitUntil && fromDbDateTime(ownerAfter.waitUntil) };
+        await storeCount(tx, ownerKey, userId !== undefined, ownerAfter);
+        return { userId, refused: false, startsWaitUntil: latestWaitEnd(typedAfter, ownerAfter) };
     });
-    await deleteExcessTypedCounts();
+    await deleteExcessCountsOfNoUser();
     return attempt;
 }
 
 /**
- * Logs that a failed attempt has reached the limit: at most one line for each wait. It does not repeat what was typed,
- * which may be a password in the wrong field, or made up to forge lines of the log.
+ * Logs that a failed attempt has started a wait, of either count: at most one line for each attempt, and none for those
+ * refused with LOGIN_LIMITED. It does not repeat what was typed, which may be a password in the wrong field, or made up to forge lines of the log.
  */
 export function logReachedLimit({ userId, startsWaitUntil }: LoginAttempt): void {
     if (startsWaitUntil !== null) {
@@ -140,14 +151,14 @@ export async function clearLoginFailures(
     await tx.loginFailureCount.deleteMany({ where: { key: { in: keys } } });
 }
 
-/** Keeps the MAX_TYPED_COUNTS counts of no User that expire last. Rows in use are skipped, so this never waits or deadlocks. */
-async function deleteExcessTypedCounts(): Promise<void> {
+/** Keeps the MAX_COUNTS_OF_NO_USER counts of no User that expire last. Rows in use are skipped, so this never waits or deadlocks. */
+async function deleteExcessCountsOfNoUser(): Promise<void> {
     await db.$executeRaw`
         DELETE FROM "LoginFailureCount" WHERE key IN (
             SELECT key FROM "LoginFailureCount"
             WHERE NOT "forUser" AND ("expiresAt", key) <= (
                 SELECT "expiresAt", key FROM "LoginFailureCount" WHERE NOT "forUser"
-                ORDER BY "expiresAt" DESC, key DESC OFFSET ${MAX_TYPED_COUNTS} LIMIT 1
+                ORDER BY "expiresAt" DESC, key DESC OFFSET ${MAX_COUNTS_OF_NO_USER} LIMIT 1
             )
             FOR UPDATE SKIP LOCKED
         )`;

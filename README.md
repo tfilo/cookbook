@@ -102,7 +102,7 @@ The app reads the variables described in [Environment variables](#environment-va
 
 Put the app behind a reverse proxy that terminates HTTPS: the session cookie is `Secure`, so without HTTPS nobody can stay logged in. Set `APP_URL` to the public `https://` address. Limit the size of request bodies in the proxy to 11 MB (nginx `client_max_body_size 11m`), except for the [Import](#import): a recipe picture may be up to 10 MB, and the app itself refuses an upload above that, with a little room for the form around it, before reading it. Forms need far less: the app reads at most 2 MB of any other request and answers a larger one with `413`, so give `/_serverFn/` a limit of 2 MB in the proxy too. The proxy's limits stop a larger body even before it reaches the app.
 
-The app itself limits only failed logins to one account (see [below](#limit-on-failed-logins)). Everything else is up to the proxy: it limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
+The app itself limits only failed logins of one User (see [below](#limit-on-failed-logins)). Everything else is up to the proxy: it limits how often one address may send forms (login, Registration, "Zabudnuté heslo"), and fail2ban bans addresses that keep hitting that limit. Every form is a `POST` to `/_serverFn/…` (the function ids change with every build), so the limit applies to `POST` requests under that path. An nginx example:
 
 ```nginx
 # In the http block: one bucket per client address, for POST requests only.
@@ -165,14 +165,15 @@ Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms sta
 
 The proxy's limit does not stop someone who guesses one User's password from many addresses, so the app slows that down itself. It counts failed logins for each username or email, whether or not such a User exists:
 
-- After 10 failures within 15 minutes, further logins are refused for 1 minute, even with the right password. Each further failure doubles the wait, up to 15 minutes. Logins refused during a wait do not make it longer, and 15 minutes after a wait without another failure the count starts again from zero.
-- Every refused login counts, also one of a Pending or Disabled User with the right password.
-- Letter case makes no difference, and a User's username and email share one limit. During a wait caused by one of them, a login with the other is refused as a wrong password, even when the password is right: a message about waiting would tell a stranger that the two belong together.
-- A successful login clears the count, and so does a new password. "Zabudnuté heslo" works during a wait, so a User whom a stranger keeps out this way can set a new password and log in at once.
+- After 10 failures within 15 minutes, further logins are refused for 1 minute, even with the right password. Each further failure doubles the wait, up to 15 minutes. A login refused with the message to try again later does not make the wait longer. 15 minutes after a wait without another failure the count starts again from zero.
+- Every other refused login counts, also one of a Pending or Disabled User with the right password.
+- Letter case makes no difference, and a User's username and email share one limit. During a wait caused by one of them, a login with the other is refused as a wrong password, even when the password is right: a message about waiting would tell a stranger that the two belong together. Such a login still counts for what was typed, so a User who keeps retrying under the other name can be made to wait longer; "Zabudnuté heslo" gets them in.
+- A successful login clears the count, and so does a new password. "Zabudnuté heslo" works during a wait, so a User whom a stranger keeps out this way can set a new password and log in at once. Someone who is guessing at that moment can notice that the count was cleared, and so that the User exists and that the username and email belong together. This is accepted.
+- When the clocks go back during a wait, it lasts an hour longer, because times are wall-clock times (ADR-0001).
 
 The counts are kept in the database, so they survive a restart. What was typed is stored only as a hash keyed with `PASSWORD_PEPPER`, and the counts that belong to no User are limited to 20,000 rows. The numbers are constants in `src/auth/login-limit.server.ts`.
 
-The app logs a warning for each wait that starts, such as `Too many failed logins of User <id>: refused until 2026-12-08T10:01:00`. For an identifier nobody has, it says `an unknown username or email`, without repeating what was typed.
+The app logs a warning when a failed login starts a wait, whether for the User or only for the identifier typed, such as `Too many failed logins of User <id>: refused until 2026-12-08T10:01:00`. For an identifier nobody has, it says `an unknown username or email`, without repeating what was typed.
 
 ### First run
 

@@ -1,13 +1,14 @@
 import { argon2 } from 'node:crypto';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
+import { connectionsWaitingForLock, raceForLoginCount } from '../../test/race';
 import { createTestUser, createTestUserWithOldHash } from '../../test/test-user';
 import { getEnv } from '../config/env.server';
 import { db } from '../db.server';
 import { UserState } from '../generated/prisma/client';
 import { changePassword, changeUsername } from '../profile/profile.server';
 import { AuthErrorCode } from './auth.errors';
-import { deleteOldLoginFailures, MAX_TYPED_COUNTS } from './login-limit.server';
+import { deleteOldLoginFailures, MAX_COUNTS_OF_NO_USER } from './login-limit.server';
 import { requestPasswordReset, resetPassword } from './password-reset.server';
 import { login } from './session.server';
 
@@ -326,6 +327,39 @@ describe('simultaneous logins', () => {
     });
 });
 
+describe('a login that overlaps another change', () => {
+    it('does not log in a User who takes the identifier after the attempt was counted for another one', async () => {
+        const jana = await createTestUser('jana', NOW);
+        const peter = await createTestUser('peter', NOW, { password: PASSWORD });
+
+        // The attempt is counted for the first User, but waits to be stored until the second one has the username.
+        const loggingIn = await db.$transaction(async (tx) => {
+            await tx.$executeRaw`LOCK TABLE "LoginFailureCount" IN ACCESS EXCLUSIVE MODE`;
+            const outcome = outcomeOf('jana', PASSWORD);
+            await vi.waitFor(async () => expect(await connectionsWaitingForLock()).toBe(1));
+            await changeUsername(jana, { username: 'jana.nova' }, NOW);
+            await changeUsername(peter, { username: 'jana' }, NOW);
+            // Wrapped: a promise returned from here would be waited for before the lock is released.
+            return { outcome };
+        });
+
+        expect(await loggingIn.outcome).toBe(INVALID_CREDENTIALS);
+        expect(await outcomeOf('jana', PASSWORD)).toBe('ok');
+    });
+
+    it('does not deadlock with a new password that clears the same counts', async () => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        const change = { currentPassword: PASSWORD, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+
+        const outcomes = await raceForLoginCount(user.id, [
+            () => changePassword(user, 'own-session', change, NOW),
+            () => login({ identifier: 'jana', password: WRONG_PASSWORD }, NOW)
+        ]);
+
+        expect(outcomes).toMatchObject([{ status: 'fulfilled' }, { status: 'rejected', reason: { code: INVALID_CREDENTIALS } }]);
+    });
+});
+
 describe('clearing the count', () => {
     async function resetLinkToken(identifier: string) {
         const { mailer, deps } = mailSetup();
@@ -393,6 +427,27 @@ describe('the log', () => {
         expect(log.mock.calls).toEqual([[`Too many failed logins of User ${user.id}: refused until 2026-12-08T10:01:00`]]);
     });
 
+    it('tells of a wait that only the typed identifier has reached, as when its User was created between the failures', async () => {
+        await failTimes(5, 'jana');
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+
+        await failTimes(5, 'jana');
+
+        expect(await guess('jana')).toBe(LOGIN_LIMITED);
+        expect(log.mock.calls).toEqual([[`Too many failed logins of User ${user.id}: refused until 2026-12-08T10:01:00`]]);
+    });
+
+    it('tells of a wait of the typed identifier that starts while its User is limited under their other name', async () => {
+        const user = await createTestUser('jana', NOW, { password: PASSWORD });
+        await failTimes(10, 'jana');
+        log.mockClear();
+
+        await failTimes(10, 'jana@example.com', '2026-12-08T10:00:30');
+
+        expect(await guess('jana@example.com', '2026-12-08T10:00:30')).toBe(LOGIN_LIMITED);
+        expect(log.mock.calls).toEqual([[`Too many failed logins of User ${user.id}: refused until 2026-12-08T10:01:30`]]);
+    });
+
     it('does not repeat what was typed for an unknown identifier, which may hold line breaks or a password', async () => {
         await failTimes(10, 'peter\nToo many failed logins');
 
@@ -433,17 +488,45 @@ describe('the stored counts', () => {
         expect(await db.loginFailureCount.count()).toBe(0);
     });
 
+    it('are deleted without waiting for a row in use, which is left for the next run', async () => {
+        await failTimes(1, 'peter');
+        const later = '2026-12-08T10:15:00';
+
+        await db.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT key FROM "LoginFailureCount" WHERE key LIKE 'typed:%' FOR UPDATE`;
+            expect(await deleteOldLoginFailures(later)).toBe(1);
+        });
+
+        expect(await deleteOldLoginFailures(later)).toBe(1);
+    });
+
+    it('stay limited in number without a login waiting for a row in use', async () => {
+        await db.$executeRaw`
+            INSERT INTO "LoginFailureCount" (key, "forUser", "failedAt", waits, "expiresAt")
+            SELECT 'made-up:' || i, false, '{}', 0, '2026-12-08T10:10:00' FROM generate_series(1, ${MAX_COUNTS_OF_NO_USER}::int) AS i`;
+
+        await db.$transaction(async (tx) => {
+            // The two that would be deleted first.
+            await tx.$queryRaw`SELECT key FROM "LoginFailureCount" ORDER BY "expiresAt", key LIMIT 2 FOR UPDATE`;
+            expect(await guess('peter')).toBe(INVALID_CREDENTIALS);
+        });
+        expect(await db.loginFailureCount.count()).toBe(MAX_COUNTS_OF_NO_USER + 2);
+
+        await guess('peter');
+        expect(await db.loginFailureCount.count()).toBe(MAX_COUNTS_OF_NO_USER);
+    });
+
     it('stay limited in number, and made-up identifiers do not push out the count of a User', async () => {
         await createTestUser('jana', NOW, { password: PASSWORD });
         await failTimes(10, 'jana');
         await db.$executeRaw`
             INSERT INTO "LoginFailureCount" (key, "forUser", "failedAt", waits, "waitUntil", "expiresAt")
             SELECT 'made-up:' || i, false, '{}', 5, '2026-12-08T10:15:00', '2026-12-08T10:30:00'
-            FROM generate_series(1, ${MAX_TYPED_COUNTS + 5}::int) AS i`;
+            FROM generate_series(1, ${MAX_COUNTS_OF_NO_USER + 5}::int) AS i`;
 
         await guess('peter');
 
-        expect(await db.loginFailureCount.count({ where: { forUser: false } })).toBe(MAX_TYPED_COUNTS);
+        expect(await db.loginFailureCount.count({ where: { forUser: false } })).toBe(MAX_COUNTS_OF_NO_USER);
         // The count of the typed username is gone, so the answer is that of a wrong password, but the User's own holds.
         expect(await outcomeOf('jana', PASSWORD)).toBe(INVALID_CREDENTIALS);
         expect(await outcomeOf('jana', PASSWORD, '2026-12-08T10:01:00')).toBe('ok');
