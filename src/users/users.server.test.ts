@@ -763,6 +763,7 @@ describe('deleteUser', () => {
     it.each([
         ['another username', 'fero'],
         ['an empty username', ''],
+        ['only the start of the username', 'pete'],
         ['the username in other letter case', 'Peter'],
         ['the username with surrounding spaces', ' peter ']
     ])('refuses a confirmation with %s, and deletes nothing', async (_, typed) => {
