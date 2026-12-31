@@ -3,7 +3,7 @@ name: Docker
 # Publishing a GitHub release builds both production images and pushes them to one Docker Hub repository,
 # <DOCKER_USER>/cookbook, tagged with the release's tag and `latest`; the migrate image's tags end in `-migrations`.
 # Needs the repository secrets DOCKER_USER and DOCKER_PASSWORD (a Docker Hub access token; README.md
-# "Images" says with which permissions).
+# "Docker Hub access token" says with which permissions).
 on:
     release:
         types: [published]

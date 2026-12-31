@@ -28,7 +28,7 @@ Publishing a GitHub release builds both images and pushes them to one Docker Hub
 Never use the account's password as `DOCKER_PASSWORD`. Create a token only for this workflow, so that it can be revoked on its own, and give it an expiration date:
 
 - **Personal account:** a personal access token with the **Repo Read & Write** permission. The workflow never deletes anything, so do not choose **Repo Read, Write, Delete**. Such a token can push to every repository of the account; it cannot be limited to `cookbook`.
-- **Organization:** an organization access token with **Read public repositories** and, on the `cookbook` repository only, **Image Push**.
+- **Organization:** an organization access token with **Read public repositories** and, on the `cookbook` repository only, **Image Push**. Set `DOCKER_USER` to the organization's name, and create the `cookbook` repository first, because this token cannot create it.
 
 #### Deploying by digest
 
