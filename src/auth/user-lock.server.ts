@@ -22,7 +22,7 @@ export type LockedUserRow = {
  *  2. the User's row (this function);
  *  3. their emailed links;
  *  4. their sessions;
- *  5. the counts of their failed logins (`clearLoginFailures`).
+ *  5. their counts of failed logins (`clearLoginLimits`).
  * What was read before this lock, such as a link or a password hash, may be out of date: check it again under the lock.
  */
 export async function lockUserRow(tx: Prisma.TransactionClient, userId: string): Promise<LockedUserRow | null> {
