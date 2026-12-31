@@ -1,16 +1,6 @@
 import { request as httpRequest } from 'node:http';
-import type { Page } from '@playwright/test';
+import { captureLoginCall, TOO_LARGE } from './server-functions';
 import { expect, test } from './test';
-import { submitLogin } from './users';
-
-const TOO_LARGE = 2 * 1024 * 1024 + 1;
-
-/** Opens the login page, submits it and returns the address of the server function it called. */
-async function loginFunctionUrl(page: Page): Promise<string> {
-    const answer = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
-    await submitLogin(page, 'nobody');
-    return (await answer).url();
-}
 
 /** Posts `body` without a cookie and returns the status; without a Content-Length when `chunked`, which Playwright cannot do. */
 function post(url: string, contentType: string, body: Buffer, chunked: boolean): Promise<number> {
@@ -31,7 +21,7 @@ function post(url: string, contentType: string, body: Buffer, chunked: boolean):
 }
 
 test('a server function refuses a body over 2 MB, whatever its type and with or without a Content-Length', async ({ page }) => {
-    const url = await loginFunctionUrl(page);
+    const { url, encodedUrl } = await captureLoginCall(page);
     const text = 'a'.repeat(TOO_LARGE);
     const bodies = {
         'application/json': JSON.stringify(text),
@@ -43,7 +33,5 @@ test('a server function refuses a body over 2 MB, whatever its type and with or 
             expect(await post(url, contentType, Buffer.from(body), chunked), `${contentType}, chunked: ${chunked}`).toBe(413);
         }
     }
-    // TanStack Start decodes the path, so this is the same function.
-    const encoded = url.replace('/_serverFn/', '/%5FserverFn/');
-    expect(await post(encoded, 'application/json', Buffer.from(bodies['application/json']), true)).toBe(413);
+    expect(await post(encodedUrl, 'application/json', Buffer.from(bodies['application/json']), true)).toBe(413);
 });

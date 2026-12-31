@@ -1,45 +1,25 @@
-import type { Page, Request } from '@playwright/test';
 import { withMissingTable } from './database';
+import { captureLoginCall } from './server-functions';
 import { expect, test } from './test';
 
 /** Anything that names the database, the query or a file of the server. */
 const INTERNALS = /prisma|postgres|invocation|database|relation|0x00|node_modules|\.mjs:/i;
 
-/** Submits the login form and returns the server function request it made. */
-async function submitLogin(page: Page): Promise<Request> {
-    await page.goto('/login');
-    await page.getByTestId('login-identifier').fill('nobody');
-    await page.getByTestId('login-password').fill('Heslo-123456');
-    const request = page.waitForRequest((candidate) => candidate.method() === 'POST' && candidate.url().includes('/_serverFn/'));
-    await page.getByTestId('login-submit').click();
-    return request;
-}
-
 test('a visitor sees nothing of an unexpected server error, and other sites cannot call the server', async ({ page, context }) => {
-    const login = await submitLogin(page);
+    const login = await captureLoginCall(page);
     await expect(page.getByTestId('form-error')).toBeVisible();
-    const { 'content-type': contentType, 'x-tsr-serverfn': serverFn } = await login.allHeaders();
-    const post = (body: string, site: string, url = login.url()) =>
-        context.request.post(url, {
-            headers: { 'content-type': contentType, 'x-tsr-serverfn': serverFn, 'sec-fetch-site': site },
-            data: body
-        });
 
-    // PostgreSQL refuses a null byte in a text.
-    const body = login.postData()!;
-    expect(body).toContain('nobody');
-    const failed = await (await post(body.replace('nobody', 'no\\u0000body'), 'same-origin')).text();
+    expect(login.body).toContain('nobody');
+    const failed = await (await login.replay({ body: login.failingBody })).text();
     expect(failed).toContain('Internal server error');
     expect(failed).not.toMatch(INTERNALS);
 
-    // A function that does not exist, as a page left open while a new version is deployed asks for.
-    const unknown = await post(body, 'same-origin', login.url().replace(/[0-9a-f]{64}/, '0'.repeat(64)));
-    const unknownText = await unknown.text();
+    const unknownText = await (await login.replay({ url: login.unknownUrl })).text();
     expect(unknownText).toContain('Internal server error');
     expect(unknownText).not.toContain('0'.repeat(64));
 
     // Another site's request is refused before it reaches the function.
-    expect((await post(body, 'cross-site')).status()).toBe(403);
+    expect((await login.replay({ site: 'cross-site' })).status()).toBe(403);
 
     // A page rendered while the database fails.
     await withMissingTable('Session', async () => {
