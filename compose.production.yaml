@@ -16,6 +16,7 @@ x-hardening: &hardening
     # "Resource limits" says when to raise them. memswap_limit equal to mem_limit means no swap on top of it.
     pids_limit: 256
 
+# In production, set both images by digest (<user>/cookbook:1.0.0@sha256:...): README.md "Deploying by digest".
 services:
     migrate:
         <<: *hardening
