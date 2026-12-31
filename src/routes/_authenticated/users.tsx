@@ -62,6 +62,12 @@ function UsersPage() {
     const [deleting, setDeleting] = useState<UserListItem | null>(null);
     const [changingRole, setChangingRole] = useState<UserListItem | null>(null);
 
+    // The open delete modal follows the reloaded list, and keeps the User it last knew when the list no longer has them.
+    const listedDeleting = result.ok ? result.value.find(({ id }) => id === deleting?.id) : undefined;
+    if (listedDeleting && listedDeleting !== deleting) {
+        setDeleting(listedDeleting);
+    }
+
     /**
      * Runs an action on a User, then reloads the list in every case: a refusal usually means another Admin acted first.
      * After the Admin disables themselves, the reload also takes them off this page.
@@ -274,6 +280,7 @@ function UsersPage() {
                 <DeleteUserModal
                     user={deleting}
                     onCancel={() => setDeleting(null)}
+                    onRefused={() => router.invalidate()}
                     onDeleted={async (user) => {
                         setDeleting(null);
                         showOutcome('users', { kind: 'success', message: t('users.deleted', { username: user.username }) });
