@@ -67,9 +67,11 @@ const BACKUP_MAX_MB_LIMIT = 10_000;
 
 const envSchema = z
     .object({
-        DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+        DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'Expected a valid URL starting with postgres:// or postgresql://' }),
         REGISTRATION_ENABLED: strictBoolean,
-        APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+        APP_URL: z
+            .url({ protocol: /^https?$/, error: 'Expected a valid URL starting with http:// or https://' })
+            .transform((value) => value.replace(/\/+$/, '')),
         SMTP_HOST: z.string().min(1),
         SMTP_PORT: positiveInteger(`Expected a whole number from 1 to ${MAX_PORT}`, MAX_PORT),
         SMTP_USER: optionalString,

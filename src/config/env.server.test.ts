@@ -87,12 +87,17 @@ describe('parseEnv', () => {
             }
         );
 
-        it.each([undefined, '', 'cookbook', 'mysql://cookbook:cookbook@localhost:3306/cookbook'])(
-            'rejects %j, naming the variable',
-            (value) => {
-                expect(() => parseEnv({ ...validSource, DATABASE_URL: value })).toThrow(/DATABASE_URL/);
-            }
-        );
+        it.each([
+            undefined,
+            '',
+            'cookbook',
+            'mysql://cookbook:cookbook@localhost:3306/cookbook',
+            'postgresql://cookbook:cookbook@localhost:99999/cookbook'
+        ])('rejects %j with an error naming the variable and the allowed protocols', (value) => {
+            expect(() => parseEnv({ ...validSource, DATABASE_URL: value })).toThrow(
+                /Expected a valid URL starting with postgres:\/\/ or postgresql:\/\/[^✖]*DATABASE_URL/
+            );
+        });
     });
 
     describe('APP_URL', () => {
@@ -104,9 +109,14 @@ describe('parseEnv', () => {
             expect(parseEnv({ ...validSource, APP_URL: 'https://cookbook.example.com/' }).appUrl).toBe('https://cookbook.example.com');
         });
 
-        it.each([undefined, '', 'cookbook', 'ftp://cookbook.example.com'])('rejects %j, naming the variable', (value) => {
-            expect(() => parseEnv({ ...validSource, APP_URL: value })).toThrow(/APP_URL/);
-        });
+        it.each([undefined, '', 'cookbook', 'ftp://cookbook.example.com', 'https://cookbook.example.com:99999'])(
+            'rejects %j with an error naming the variable and the allowed protocols',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, APP_URL: value })).toThrow(
+                    /Expected a valid URL starting with http:\/\/ or https:\/\/[^✖]*APP_URL/
+                );
+            }
+        );
     });
 
     describe('SMTP_PORT', () => {
