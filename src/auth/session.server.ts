@@ -5,7 +5,7 @@ import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { lockCheckedUser, withCheckedPassword } from './password-check.server';
+import { lockCheckedUser, retryWhenHashReplaced } from './password-check.server';
 import { hashPassword, hasCurrentParameters, verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
 
@@ -31,7 +31,7 @@ export function assertUserActive(state: UserState): void {
  * A stored password hash made with other Argon2 parameters than the configured ones is replaced on the way.
  */
 export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
-    return withCheckedPassword(async () => {
+    return retryWhenHashReplaced(async () => {
         // username and email are citext, so both matches ignore letter case.
         const user = await db.user.findFirst({ where: { OR: [{ username: input.identifier }, { email: input.identifier }] } });
         const passwordMatches = user

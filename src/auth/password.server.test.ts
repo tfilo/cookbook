@@ -56,7 +56,8 @@ describe('password hashing', () => {
         expect(await verifyPassword(PASSWORD, hash)).toBe(false);
     });
 
-    it('never matches a malformed hash', async () => {
+    it('never matches a malformed hash, nor takes it for one with the current parameters', async () => {
         expect(await verifyPassword(PASSWORD, 'not-a-real-hash')).toBe(false);
+        expect(hasCurrentParameters('not-a-real-hash')).toBe(false);
     });
 });

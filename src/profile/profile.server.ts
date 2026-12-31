@@ -7,7 +7,7 @@ import {
     type LinkTokenRefusals
 } from '../auth/link-token.server';
 import { setNewPassword } from '../auth/new-password.server';
-import { lockCheckedUser, withCheckedPassword } from '../auth/password-check.server';
+import { lockCheckedUser, retryWhenHashReplaced } from '../auth/password-check.server';
 import { hashPassword, verifyPassword } from '../auth/password.server';
 import { lockUserRow } from '../auth/user-lock.server';
 import { db } from '../db.server';
@@ -51,7 +51,7 @@ async function assertCurrentPassword(actor: SessionUser, currentPassword: string
  * (`setNewPassword`). The session that made the change stays.
  */
 export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
-    await withCheckedPassword(async () => {
+    await retryWhenHashReplaced(async () => {
         const currentHash = await assertCurrentPassword(actor, input.currentPassword);
         // Hashing runs before the transaction opens, so the transaction stays short.
         const passwordHash = await hashPassword(input.password);
@@ -125,7 +125,7 @@ export async function changePersonalSettings(actor: SessionUser, change: Persona
  */
 export async function requestEmailChange(deps: MailDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
-    const currentUser = await withCheckedPassword(async () => {
+    const currentUser = await retryWhenHashReplaced(async () => {
         // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
         const currentHash = await assertCurrentPassword(actor, input.currentPassword);
         return db.$transaction(async (tx) => {

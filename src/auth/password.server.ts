@@ -30,34 +30,48 @@ export async function hashPassword(password: string): Promise<string> {
     return `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$${toBase64(salt)}$${toBase64(hash)}`;
 }
 
+/** The parts of a stored hash, or null when it is malformed. */
+function parseHash(storedHash: string) {
+    const match = PHC.exec(storedHash);
+    if (!match) {
+        return null;
+    }
+    const [, memory, passes, parallelism, salt, hash] = match;
+    return {
+        memory: Number(memory),
+        passes: Number(passes),
+        parallelism: Number(parallelism),
+        salt: Buffer.from(salt, 'base64'),
+        hash: Buffer.from(hash, 'base64')
+    };
+}
+
 /**
  * Checks a password against a stored hash in constant time, with the parameters stored in the hash and the current
  * pepper. A malformed hash never matches.
  */
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
-    const match = PHC.exec(storedHash);
-    if (!match) {
+    const stored = parseHash(storedHash);
+    if (!stored) {
         return false;
     }
-    const [, memory, passes, parallelism, salt, expected] = match;
-    const expectedBytes = Buffer.from(expected, 'base64');
     const actual = await argon2Async('argon2id', {
         message: password,
-        nonce: Buffer.from(salt, 'base64'),
+        nonce: stored.salt,
         secret: getEnv().passwordHashing.pepper,
-        memory: Number(memory),
-        passes: Number(passes),
-        parallelism: Number(parallelism),
-        tagLength: expectedBytes.length
+        memory: stored.memory,
+        passes: stored.passes,
+        parallelism: stored.parallelism,
+        tagLength: stored.hash.length
     });
-    return timingSafeEqual(actual, expectedBytes);
+    return timingSafeEqual(actual, stored.hash);
 }
 
 /** Whether a stored hash was made with the configured parameters. If not, the next login replaces it. */
 export function hasCurrentParameters(storedHash: string): boolean {
     const { memory, passes, parallelism } = getEnv().passwordHashing;
-    const match = PHC.exec(storedHash);
-    return match !== null && Number(match[1]) === memory && Number(match[2]) === passes && Number(match[3]) === parallelism;
+    const stored = parseHash(storedHash);
+    return stored?.memory === memory && stored.passes === passes && stored.parallelism === parallelism;
 }
 
 // A hash of a random password, checked when a login names no existing user,
