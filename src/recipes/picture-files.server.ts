@@ -4,9 +4,9 @@
 import { mkdir, open, readFile, rename, rm, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
-import decodeHeic from 'heic-decode';
 import sharp, { type Metadata, type SharpOptions } from 'sharp';
 import { getEnv } from '../config/env.server';
+import { UnreadableHeicError, withHeicPixels } from './heic-decoder.server';
 import { MAX_PICTURE_BYTES, PICTURE_SIZE_NAMES, PICTURE_SIZES, type PictureSize, type PictureTurn } from './pictures.schema';
 import { RecipeError, RecipeErrorCode } from './recipes.errors';
 
@@ -33,11 +33,13 @@ function unsupported(): RecipeError {
 }
 
 /**
- * Recognises the upload by its content, whatever its name or stated type says. JPEG, PNG and WebP go to sharp as they
- * are. A HEIC photo (HEIF with HEVC) is decoded first, because sharp's prebuilt binaries cannot decode HEVC; the
- * decoder applies its rotation and mirroring and returns bare pixels, so no metadata survives (ADR 0003).
+ * Gives `handle` the uploaded picture in a form sharp can read, and returns what it returns. The upload is recognised by
+ * its content, whatever its name or stated type says. JPEG, PNG and WebP go to sharp as they are. A HEIC photo (HEIF
+ * with HEVC) is decoded first, because sharp's prebuilt binaries cannot decode HEVC; the decoder applies its rotation
+ * and mirroring and returns bare pixels, so no metadata survives. The next HEIC photo waits until `handle` is done
+ * (ADR 0003).
  */
-async function decode(upload: Buffer): Promise<Decoded> {
+async function withDecoded<T>(upload: Buffer, handle: (decoded: Decoded) => Promise<T>): Promise<T> {
     let metadata: Metadata;
     try {
         // sharp refuses an empty buffer as soon as it is given one, so this awaits inside the try.
@@ -49,17 +51,16 @@ async function decode(upload: Buffer): Promise<Decoded> {
         throw new RecipeError(RecipeErrorCode.PICTURE_TOO_MANY_PIXELS);
     }
     if (metadata.format === 'jpeg' || metadata.format === 'png' || metadata.format === 'webp') {
-        return { input: upload, options: { failOn: 'warning', limitInputPixels: MAX_PIXELS } };
+        return handle({ input: upload, options: { failOn: 'warning', limitInputPixels: MAX_PIXELS } });
     }
     if (metadata.format === 'heif' && metadata.compression === 'hevc') {
-        let heic: Awaited<ReturnType<typeof decodeHeic>>;
         try {
-            heic = await decodeHeic({ buffer: upload });
-        } catch {
-            throw unsupported();
+            return await withHeicPixels(upload, ({ width, height, data }) =>
+                handle({ input: data, options: { raw: { width, height, channels: 4 }, limitInputPixels: MAX_PIXELS } })
+            );
+        } catch (error) {
+            throw error instanceof UnreadableHeicError ? unsupported() : error;
         }
-        const { width, height, data } = heic;
-        return { input: data, options: { raw: { width, height, channels: 4 }, limitInputPixels: MAX_PIXELS } };
     }
     throw unsupported();
 }
@@ -96,9 +97,10 @@ export async function makePictureFiles(upload: Blob): Promise<PictureFiles> {
     if (upload.size > MAX_PICTURE_BYTES) {
         throw new RecipeError(RecipeErrorCode.PICTURE_TOO_LARGE);
     }
-    const decoded = await decode(Buffer.from(await upload.arrayBuffer()));
-    const [small, large] = await Promise.all([toWebp(decoded, PICTURE_SIZES.small), toWebp(decoded, PICTURE_SIZES.large)]);
-    return { small, large };
+    return withDecoded(Buffer.from(await upload.arrayBuffer()), async (decoded) => {
+        const [small, large] = await Promise.all([toWebp(decoded, PICTURE_SIZES.small), toWebp(decoded, PICTURE_SIZES.large)]);
+        return { small, large };
+    });
 }
 
 /** The files of a stored Picture, whose large file is `large`, turned clockwise by `degrees`. */
