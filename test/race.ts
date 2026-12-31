@@ -59,10 +59,9 @@ export async function raceForRecipe(recipeId: string, calls: (() => Promise<unkn
     return raceForRows([Prisma.sql`SELECT id FROM "Recipe" WHERE id = ${recipeId}::uuid FOR UPDATE`], calls, options);
 }
 
-/** Runs service calls that use the count of one User's failed logins so that they overlap, by keeping it locked (`raceForRows`). */
-export async function raceForLoginCount(userId: string, calls: (() => Promise<unknown>)[], options: RaceOptions = {}) {
-    const lock = `cookbook:login:user:${userId}`;
-    return raceForRows([Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))::text`], calls, options);
+/** Runs logins so that they overlap, by keeping every count of failed logins stored so far locked (`raceForRows`). */
+export async function raceForLoginLimits(calls: (() => Promise<unknown>)[], options: RaceOptions = {}) {
+    return raceForRows([Prisma.sql`SELECT id FROM "LoginLimit" FOR UPDATE`], calls, options);
 }
 
 /** Fails the test unless the call succeeded or was refused with this domain error: never, say, with a database error. */

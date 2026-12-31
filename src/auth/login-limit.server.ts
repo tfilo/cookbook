@@ -1,176 +1,160 @@
+// Slows down guessing one User's password, beside the reverse proxy's limit per address. MAX_FAILURES failed logins within
+// WINDOW_MINUTES start a wait, in which every login is refused, even with the right password. The first failure after a wait
+// starts one twice as long, up to LONGEST_WAIT_MINUTES. A successful login or a new password clears the count. It also
+// ends on its own, WINDOW_MINUTES after the last wait or, before there is one, after the last failure.
+//
+// Every attempt is counted twice:
+//  - for the typed identifier, whether or not such a User exists. Only this count decides whether the visitor is told to
+//    wait, so what they see depends only on what they typed.
+//  - for the User it names, whether by username or by email. This count decides whether a right password is accepted.
+// While only the User's count is in its wait, a login is refused as if the password were wrong. Saying "try again later"
+// there would tell whoever used up the attempts of a username which email belongs to it.
 import { createHmac } from 'node:crypto';
-import { addMinutes, secondsBetween } from '../calendar-date';
+import { addMinutes } from '../calendar-date';
 import { getEnv } from '../config/env.server';
-import { fromDbDateTime, isReached, toDbDateTime } from '../date-time.server';
+import { isReached, toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
-import type { LoginFailureCount, Prisma } from '../generated/prisma/client';
-import { AuthError, AuthErrorCode } from './auth.errors';
+import { Prisma, type LoginLimit } from '../generated/prisma/client';
 
-// The limit on guessing the password of one User from many addresses, which the proxy's limit per address does not stop.
-//
-// Every attempt is counted twice: for the identifier as typed, and for the User it belongs to. Only the first count is
-// ever told to the visitor (LOGIN_LIMITED), and failures add to it in the same way for an identifier nobody has. The
-// second one joins a User's username and email, and is the one that protects the User. When only that one is reached,
-// the login is refused as a wrong password, after the same work: "try again later" would reveal that the two belong
-// together. An unknown identifier gets a second count too, so that it costs the same.
-//
-// A successful login or a new password clears the User's count and those of their username and email. Accepted: a
-// stranger who is guessing at that moment can notice that the counts were cleared, so that the User exists and that the
-// two identifiers belong together. That follows from the rule that success clears the count.
-
-/** The limit is reached when this many logins have failed within FAILURE_WINDOW_MINUTES. */
-const FAILURES_ALLOWED = 10;
-const FAILURE_WINDOW_MINUTES = 15;
-
-/** The first wait takes 1 minute, and each further failure doubles it up to this many. */
+const MAX_FAILURES = 10;
+const WINDOW_MINUTES = 15;
+const FIRST_WAIT_MINUTES = 1;
 const LONGEST_WAIT_MINUTES = 15;
 
+/** Attempts read the clock before they wait for each other's locks, so one may come this much before a wait it finds. */
+const CLOCK_TOLERANCE_MINUTES = 1;
+
 /**
- * How many counts that belong to no User are kept, two for each typed identifier. Those that would expire first are
- * deleted above it. The counts of Users are not among them, so made-up identifiers cannot push those out.
+ * Typed identifiers are counted in this many groups, chosen by their hash, so made-up ones can never fill more than two
+ * rows per group. That is about 130 MB in all, and a few times that during a flood, until vacuum removes the dead rows.
+ * Nothing is evicted to make room, which would let a flood of made-up identifiers erase a count. Two identifiers in one
+ * group share a count: for 20 of them (10 Users), the chance that any two do is under 0.1 %. Existing identifiers are
+ * grouped like all others, or a shared count would tell them apart.
  */
-export const MAX_COUNTS_OF_NO_USER = 20_000;
+const IDENTIFIER_GROUPS = 2 ** 18;
 
-/** A login that has been counted as failed in advance, before its password is checked. */
-export type LoginAttempt = {
-    /** The User the attempt is counted for: the only one it may log in. */
-    userId: string | undefined;
-    /** Whether to refuse it as a wrong password, whatever the password, because its User's limit is reached. */
-    refused: boolean;
-    /** When the wait ends that this attempt starts if it fails, for either count (the later one), or null when it starts none. */
-    startsWaitUntil: string | null;
-};
+/**
+ * The group of a username or email, in lower case because both are matched regardless of it. The hash is keyed with the
+ * password pepper, so nobody without it can work out which identifiers share a group, or test guesses of what was typed
+ * against the stored groups. When the pepper changes, the running counts of typed identifiers start from zero.
+ */
+function identifierGroup(identifier: string): number {
+    const { pepper } = getEnv().passwordHashing;
+    const digest = createHmac('sha256', pepper).update(`login-limit:${identifier.toLowerCase()}`).digest();
+    return digest.readUInt32BE(0) % IDENTIFIER_GROUPS;
+}
 
+const identifierKey = (identifier: string) => `identifier:${identifierGroup(identifier)}`;
 const userKey = (userId: string) => `user:${userId}`;
 
-/** A keyed hash, so whoever reads the database cannot find out what was typed by hashing likely emails or passwords. */
-function identifierKey(kind: 'typed' | 'unknown', identifier: string): string {
-    const hash = createHmac('sha256', getEnv().passwordHashing.pepper).update(`login:${identifier.toLowerCase()}`).digest('hex');
-    return `${kind}:${hash}`;
+/**
+ * Locks the counts with these keys for the rest of the transaction, creating the missing ones, and returns them by key.
+ * They are always locked in the order of their keys, so calls that overlap wait for each other instead of deadlocking.
+ */
+async function lockLimits(tx: Prisma.TransactionClient, keys: string[], now: string): Promise<Map<string, LoginLimit>> {
+    const sortedKeys = [...new Set(keys)].sort();
+    // DO UPDATE, although it changes nothing, because DO NOTHING would not lock a row that exists.
+    await tx.$executeRaw`
+        INSERT INTO "LoginLimit" (key, "failedAt", "expiresAt")
+        VALUES ${Prisma.join(sortedKeys.map((key) => Prisma.sql`(${key}, '{}', ${now}::timestamp)`))}
+        ON CONFLICT (key) DO UPDATE SET key = EXCLUDED.key`;
+    const limits = await tx.loginLimit.findMany({ where: { key: { in: sortedKeys } } });
+    return new Map(limits.map((limit) => [limit.key, limit]));
 }
 
-/** Lets one transaction at a time work with these counts, including those not stored yet. In one order, so none deadlock. */
-async function lockCounts(tx: Prisma.TransactionClient, keys: string[]): Promise<void> {
-    for (const key of [...keys].sort()) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cookbook:login:${key}`}, 0))`;
+/**
+ * Whether the wait of this count is running at `now`. Its end alone does not tell: wall-clock time goes back an hour when
+ * daylight saving ends, and a wait from before that would last the extra hour. So one that starts later than
+ * CLOCK_TOLERANCE_MINUTES after `now` does not count. In the repeated hour a wait may then hold once more, when the clock
+ * reaches its time again.
+ */
+function isWaiting({ refusedUntil, waitMinutes }: LoginLimit, now: string): boolean {
+    if (refusedUntil === null || waitMinutes === null || isReached(refusedUntil, now)) {
+        return false;
     }
+    return isReached(refusedUntil, addMinutes(now, waitMinutes + CLOCK_TOLERANCE_MINUTES));
 }
-
-type Count = Pick<LoginFailureCount, 'failedAt' | 'waits' | 'waitUntil'>;
-
-const isWaiting = (count: Count | undefined, now: string) => !!count?.waitUntil && !isReached(count.waitUntil, now);
 
 /** The count after one more failure at `now`, which is not during a wait. */
-function addFailure(count: Count | undefined, now: string) {
-    const failedAt = [...(count?.failedAt ?? []).map(fromDbDateTime), now].filter(
-        (at) => secondsBetween(at, now) < FAILURE_WINDOW_MINUTES * 60
-    );
-    const earlierWaits = count?.waits ?? 0;
-    if (earlierWaits === 0 && failedAt.length < FAILURES_ALLOWED) {
-        return { failedAt: failedAt.map(toDbDateTime), waits: 0, waitUntil: null, expiresAt: expiryAfter(now) };
+function withFailure(limit: LoginLimit, now: string) {
+    const previousWait = isReached(limit.expiresAt, now) ? null : limit.waitMinutes;
+    const windowStart = addMinutes(now, -WINDOW_MINUTES);
+    const failedAt = [...limit.failedAt.filter((moment) => !isReached(moment, windowStart)), toDbDateTime(now)];
+    if (previousWait === null && failedAt.length < MAX_FAILURES) {
+        return { failedAt, waitMinutes: null, refusedUntil: null, expiresAt: toDbDateTime(addMinutes(now, WINDOW_MINUTES)) };
     }
-    const waitUntil = addMinutes(now, Math.min(2 ** earlierWaits, LONGEST_WAIT_MINUTES));
-    return { failedAt: [], waits: earlierWaits + 1, waitUntil: toDbDateTime(waitUntil), expiresAt: expiryAfter(waitUntil) };
+    const waitMinutes = previousWait === null ? FIRST_WAIT_MINUTES : Math.min(previousWait * 2, LONGEST_WAIT_MINUTES);
+    return {
+        failedAt: [],
+        waitMinutes,
+        refusedUntil: toDbDateTime(addMinutes(now, waitMinutes)),
+        // Kept past the wait, so waiting it out does not give MAX_FAILURES new attempts at once.
+        expiresAt: toDbDateTime(addMinutes(now, waitMinutes + WINDOW_MINUTES))
+    };
 }
 
-async function storeCount(
-    tx: Prisma.TransactionClient,
-    key: string,
-    forUser: boolean,
-    count: ReturnType<typeof addFailure>
-): Promise<void> {
-    await tx.loginFailureCount.upsert({ where: { key }, create: { key, forUser, ...count }, update: count });
-}
-
-/** The later end of the waits these counts have just started, or null when they started none. */
-function latestWaitEnd(...counts: Count[]): string | null {
-    const ends = counts.flatMap(({ waitUntil }) => (waitUntil ? [fromDbDateTime(waitUntil)] : []));
-    return ends.sort().at(-1) ?? null;
-}
-
-/** When a count means nothing any more, if nothing fails after `moment`: its last failure, or the end of its wait. */
-const expiryAfter = (moment: string) => toDbDateTime(addMinutes(moment, FAILURE_WINDOW_MINUTES));
+export type LoginAttempt =
+    /** The typed identifier is in its wait: refuse without checking the password, and say so. */
+    | { refused: true }
+    | {
+          refused: false;
+          /** The User is in their own wait: check the password all the same, then refuse as if it were wrong. */
+          userWaiting: boolean;
+          /**
+           * The wait in minutes that starts if this attempt fails, of either count (the longer one), or null for none.
+           * Meant for the log, with nothing about whose wait it is: what was typed may be a password in the wrong field.
+           */
+          startsWaitMinutes: number | null;
+      };
 
 /**
- * Counts a login as failed before its password is checked, so simultaneous attempts cannot get past the limit while
- * the slow check of the others runs. `clearLoginFailures` takes it back when the login succeeds. No lock or connection
- * is held after this returns.
- * Throws LOGIN_LIMITED during the wait of the typed identifier. An attempt refused during a wait is not counted by the
- * count that refused it, so it does not make the wait longer.
+ * Counts a login as failed before its password is checked, which takes long: attempts made at the same moment then cannot
+ * all pass before the first of them is counted. A login that succeeds clears the count again (`clearLoginLimits`).
+ * Does the same work whether or not the identifier names a User: one that names none has a second count of its own.
  */
-export async function reserveLoginAttempt(identifier: string, userId: string | undefined, now: string): Promise<LoginAttempt> {
-    const typedKey = identifierKey('typed', identifier);
-    const ownerKey = userId === undefined ? identifierKey('unknown', identifier) : userKey(userId);
-
-    const attempt = await db.$transaction(async (tx) => {
-        await lockCounts(tx, [typedKey, ownerKey]);
-        const stored = await tx.loginFailureCount.findMany({
-            where: { key: { in: [typedKey, ownerKey] }, expiresAt: { gt: toDbDateTime(now) } }
-        });
-        const typed = stored.find(({ key }) => key === typedKey);
-        const owner = stored.find(({ key }) => key === ownerKey);
+export async function countLoginAttempt(identifier: string, userId: string | undefined, now: string): Promise<LoginAttempt> {
+    const typedKey = identifierKey(identifier);
+    const ownKey = userId === undefined ? `no-user:${identifierGroup(identifier)}` : userKey(userId);
+    return db.$transaction(async (tx) => {
+        const limits = await lockLimits(tx, [typedKey, ownKey], now);
+        const typed = limits.get(typedKey)!;
+        const own = limits.get(ownKey)!;
         if (isWaiting(typed, now)) {
-            throw new AuthError(AuthErrorCode.LOGIN_LIMITED);
+            return { refused: true };
         }
-        const typedAfter = addFailure(typed, now);
-        await storeCount(tx, typedKey, false, typedAfter);
-        if (owner && isWaiting(owner, now)) {
-            // Written unchanged, so that this takes as long as counting a failure.
-            await tx.loginFailureCount.upsert({ where: { key: ownerKey }, create: owner, update: { waits: owner.waits } });
-            return { userId, refused: true, startsWaitUntil: latestWaitEnd(typedAfter) };
-        }
-        const ownerAfter = addFailure(owner, now);
-        await storeCount(tx, ownerKey, userId !== undefined, ownerAfter);
-        return { userId, refused: false, startsWaitUntil: latestWaitEnd(typedAfter, ownerAfter) };
+        const typedAfter = withFailure(typed, now);
+        await tx.loginLimit.update({ where: { key: typedKey }, data: typedAfter });
+        const userWaiting = isWaiting(own, now);
+        // An attempt during the User's wait is refused whatever the password, so it guesses nothing and does not make the
+        // wait longer. The row is written all the same, so that the answer takes as long.
+        const { failedAt, waitMinutes, refusedUntil, expiresAt } = userWaiting ? own : withFailure(own, now);
+        await tx.loginLimit.update({ where: { key: ownKey }, data: { failedAt, waitMinutes, refusedUntil, expiresAt } });
+        const ownWaitStarted = userWaiting ? null : waitMinutes;
+        return { refused: false, userWaiting, startsWaitMinutes: Math.max(typedAfter.waitMinutes ?? 0, ownWaitStarted ?? 0) || null };
     });
-    await deleteExcessCountsOfNoUser();
-    return attempt;
 }
 
 /**
- * Logs that a failed attempt has started a wait, of either count: at most one line for each attempt, and none for those
- * refused with LOGIN_LIMITED. It does not repeat what was typed, which may be a password in the wrong field, or made up to forge lines of the log.
+ * Clears the counts of a User and of the identifiers they can log in with, attempts still being checked included.
+ * The caller holds the lock on the User's row (`lockUserRow`).
  */
-export function logReachedLimit({ userId, startsWaitUntil }: LoginAttempt): void {
-    if (startsWaitUntil !== null) {
-        const whose = userId === undefined ? 'an unknown username or email' : `User ${userId}`;
-        console.warn(`Too many failed logins of ${whose}: refused until ${startsWaitUntil}`);
-    }
-}
-
-/**
- * Forgets a User's failed logins, under their username and their email: they have logged in or have a new password.
- * The caller holds the lock on the User's row (`lockUserRow`); these counts are locked after it.
- */
-export async function clearLoginFailures(
+export async function clearLoginLimits(
     tx: Prisma.TransactionClient,
-    user: { id: string; username: string; email: string }
+    user: { id: string; username: string; email: string },
+    now: string
 ): Promise<void> {
-    const keys = [userKey(user.id), identifierKey('typed', user.username), identifierKey('typed', user.email)];
-    await lockCounts(tx, keys);
-    await tx.loginFailureCount.deleteMany({ where: { key: { in: keys } } });
-}
-
-/** Keeps the MAX_COUNTS_OF_NO_USER counts of no User that expire last. Rows in use are skipped, so this never waits or deadlocks. */
-async function deleteExcessCountsOfNoUser(): Promise<void> {
-    await db.$executeRaw`
-        DELETE FROM "LoginFailureCount" WHERE key IN (
-            SELECT key FROM "LoginFailureCount"
-            WHERE NOT "forUser" AND ("expiresAt", key) <= (
-                SELECT "expiresAt", key FROM "LoginFailureCount" WHERE NOT "forUser"
-                ORDER BY "expiresAt" DESC, key DESC OFFSET ${MAX_COUNTS_OF_NO_USER} LIMIT 1
-            )
-            FOR UPDATE SKIP LOCKED
-        )`;
+    const keys = [userKey(user.id), identifierKey(user.username), identifierKey(user.email)];
+    await lockLimits(tx, keys, now);
+    await tx.loginLimit.deleteMany({ where: { key: { in: keys } } });
 }
 
 /**
- * Deletes the counts of failed logins that mean nothing any more at `now`. Returns how many were deleted. Rows in use are
- * skipped and left for the next run, so this never waits for a login or deadlocks with one.
+ * Deletes the counts that no longer have any effect at `now`. Returns how many were deleted; running it again, or at the
+ * same time, only finds fewer. A count that a login is using at that moment is skipped, so the two cannot deadlock.
  */
-export async function deleteOldLoginFailures(now: string): Promise<number> {
+export async function deleteExpiredLoginLimits(now: string): Promise<number> {
     return db.$executeRaw`
-        DELETE FROM "LoginFailureCount" WHERE key IN (
-            SELECT key FROM "LoginFailureCount" WHERE "expiresAt" <= ${now}::timestamp FOR UPDATE SKIP LOCKED
+        DELETE FROM "LoginLimit" WHERE id IN (
+            SELECT id FROM "LoginLimit" WHERE "expiresAt" <= ${now}::timestamp FOR UPDATE SKIP LOCKED
         )`;
 }

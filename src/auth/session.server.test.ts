@@ -1,14 +1,15 @@
 import { argon2 } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryMailer, linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
-import { expectSucceededOrRefused, raceForUser } from '../../test/race';
+import { expectSucceededOrRefused, raceForLoginLimits, raceForUser } from '../../test/race';
 import { createTestUser, createTestUserWithOldHash } from '../../test/test-user';
 import { toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
 import { Role, UserState } from '../generated/prisma/client';
-import { changePassword, confirmEmailChange, requestEmailChange } from '../profile/profile.server';
+import { changePassword, changeUsername, confirmEmailChange, requestEmailChange } from '../profile/profile.server';
 import { disableUser, enableUser } from '../users/users.server';
 import { AuthErrorCode } from './auth.errors';
+import { hashPassword } from './password.server';
 import { resetPassword, sendPasswordLink } from './password-reset.server';
 import { deleteExpiredSessions, login, logout, resolveSession } from './session.server';
 import { hashToken } from './token.server';
@@ -131,6 +132,28 @@ describe('login at the same moment as a change that logs the User out', () => {
     });
 });
 
+describe('login at the same moment as its username goes to another User', () => {
+    it('does not log in the other User, for whom the attempt was not counted', async () => {
+        const jana = await createTestUser('jana', NOW, { password: NEW_PASSWORD });
+        const peter = await createTestUser('peter', NOW, { password: PASSWORD });
+        const logIn = () => login({ identifier: 'jana', password: PASSWORD }, NOW);
+        // The race keeps the count of this failure locked, so the login stops at counting its attempt.
+        await expect(logIn()).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+
+        const [loggedIn, handedOver] = await raceForLoginLimits([
+            logIn,
+            async () => {
+                await changeUsername(jana, { username: 'jana.nova' }, NOW);
+                await changeUsername(peter, { username: 'jana' }, NOW);
+            }
+        ]);
+
+        expect(handedOver.status).toBe('fulfilled');
+        expect(loggedIn).toMatchObject({ status: 'rejected', reason: { code: AuthErrorCode.INVALID_CREDENTIALS } });
+        await expect(logIn()).resolves.toBeDefined();
+    });
+});
+
 describe('login after the Argon2 parameters have changed', () => {
     const CURRENT_PARAMETERS = /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/;
     const WRONG_PASSWORD = 'Abcdefghij13';
@@ -228,6 +251,30 @@ describe('login after the Argon2 parameters have changed', () => {
         expect(await db.session.count()).toBe(0);
         await expect(logIn(NEW_PASSWORD)).resolves.toBeDefined();
         await expect(logIn()).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+    });
+
+    it('counts as one failed login when it checks the password twice because the hash was replaced', async () => {
+        const user = await createTestUserWithOldHash('jana', NOW, { password: PASSWORD, state: UserState.DISABLED });
+        const failTimes = async (times: number) => {
+            for (let i = 0; i < times; i++) {
+                await expect(logIn(WRONG_PASSWORD)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+            }
+        };
+        await failTimes(8);
+        // The stored hash is replaced by another one of the same password while the login checks it.
+        const passwordHash = await hashPassword(PASSWORD);
+        const original = vi.mocked(argon2).getMockImplementation()!;
+        vi.mocked(argon2).mockClear();
+        vi.mocked(argon2).mockImplementationOnce((algorithm, parameters, callback) => {
+            void db.user.update({ where: { id: user.id }, data: { passwordHash } }).then(() => original(algorithm, parameters, callback));
+        });
+
+        await expect(logIn()).rejects.toMatchObject({ code: AuthErrorCode.USER_DISABLED });
+
+        // Checked against the old hash and hashed again, then checked against the new one.
+        expect(argon2).toHaveBeenCalledTimes(3);
+        await failTimes(1);
+        await expect(logIn(WRONG_PASSWORD)).rejects.toMatchObject({ code: AuthErrorCode.TOO_MANY_FAILED_LOGINS });
     });
 
     it('does the same Argon2 work for a wrong password as for an unknown username, once the hash is replaced', async () => {

@@ -3,15 +3,18 @@ import { addDays } from '../calendar-date';
 import { isReached, toDbDateTime } from '../date-time.server';
 import { UserState } from '../generated/prisma/client';
 import type { LoginInput } from './auth.schema';
-import { AuthError, AuthErrorCode } from './auth.errors';
+import { AuthError, AuthErrorCode, isAuthError } from './auth.errors';
 import type { SessionUser } from './auth.types';
-import { clearLoginFailures, logReachedLimit, reserveLoginAttempt, type LoginAttempt } from './login-limit.server';
+import { clearLoginLimits, countLoginAttempt } from './login-limit.server';
 import { lockCheckedUser, retryWhenHashReplaced } from './password-check.server';
 import { hashPassword, hasCurrentParameters, verifyAgainstDummyHash, verifyPassword } from './password.server';
 import { generateToken, hashToken } from './token.server';
 
 /** A session ends this many days after it was last used. */
 export const SESSION_DAYS = 30;
+
+/** What a login returns: the token for the session cookie, and when the session ends. */
+type StartedSession = { token: string; expiresAt: string };
 
 /** The User columns a SessionUser is read from. */
 export const sessionUserSelect = { id: true, username: true, email: true, role: true, compactCards: true } as const;
@@ -33,33 +36,47 @@ const findUserToLogIn = (identifier: string) => db.user.findFirst({ where: { OR:
  * Checks a username or email and a password, and starts a session for an Active User.
  * Returns the token for the session cookie; only its hash is stored.
  * A stored password hash made with other Argon2 parameters than the configured ones is replaced on the way.
- * Every refusal counts as one failed login, and too many of them make the next logins wait (`login-limit.server.ts`).
+ *
+ * Repeated failures are slowed down (login-limit.server.ts). Every login that starts no session is a failure, so the
+ * right password of a Pending or Disabled User counts as one too. One whose password is right succeeds, and clears the
+ * count, when it was within the limit as it started, even if others failing meanwhile have reached it.
  */
-export async function login(input: LoginInput, now: string): Promise<{ token: string; expiresAt: string }> {
+export async function login(input: LoginInput, now: string): Promise<StartedSession> {
     const user = await findUserToLogIn(input.identifier);
-    // Once for the whole login: checking the password may run again.
-    const attempt = await reserveLoginAttempt(input.identifier, user?.id, now);
+    // Once for the whole login, although checking the password may run again.
+    const attempt = await countLoginAttempt(input.identifier, user?.id, now);
+    if (attempt.refused) {
+        throw new AuthError(AuthErrorCode.TOO_MANY_FAILED_LOGINS);
+    }
     try {
-        return await checkPasswordAndStartSession(input, attempt, now);
+        return await startSession(input, user?.id, attempt.userWaiting, now);
     } catch (error) {
-        logReachedLimit(attempt);
+        if (isAuthError(error) && attempt.startsWaitMinutes !== null) {
+            // Names nobody, and does not say whether a User has what was typed. That may be a password in the wrong field.
+            console.warn(`Too many failed logins: refusing more of the same for ${attempt.startsWaitMinutes} min`);
+        }
         throw error;
     }
 }
 
-async function checkPasswordAndStartSession(
+/**
+ * The part of `login` after its attempt was counted for the User with `countedUserId`, or for nobody: checks the password
+ * and starts the session. With `userWaiting`, even the right password is refused as a wrong one, after the same work.
+ */
+async function startSession(
     input: LoginInput,
-    attempt: LoginAttempt,
+    countedUserId: string | undefined,
+    userWaiting: boolean,
     now: string
-): Promise<{ token: string; expiresAt: string }> {
+): Promise<StartedSession> {
     return retryWhenHashReplaced(async () => {
         const user = await findUserToLogIn(input.identifier);
         const passwordMatches = user
             ? await verifyPassword(input.password, user.passwordHash)
             : await verifyAgainstDummyHash(input.password);
-        // Another User than the one the attempt was counted for has just taken this username or email: not counted for them.
-        const isCounted = user?.id === attempt.userId;
-        if (!user || !passwordMatches || !isCounted || attempt.refused) {
+        // Another User may have just taken this username or email. The attempt was not counted for them, so it is refused.
+        const isCounted = user?.id === countedUserId;
+        if (!user || !passwordMatches || !isCounted || userWaiting) {
             throw new AuthError(AuthErrorCode.INVALID_CREDENTIALS);
         }
         // Hashing runs before the transaction opens, so the transaction stays short.
@@ -89,7 +106,7 @@ async function checkPasswordAndStartSession(
                     createdAt: toDbDateTime(now)
                 }
             });
-            await clearLoginFailures(tx, { id: user.id, username: locked.username, email: locked.email });
+            await clearLoginLimits(tx, { ...locked, id: user.id }, now);
         });
         return { token, expiresAt };
     });

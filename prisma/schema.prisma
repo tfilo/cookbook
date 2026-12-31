@@ -108,24 +108,21 @@ model Session {
   @@index([expiresAt])
 }
 
-// The recent failed logins of one typed username or email, or of one User, for the limit on guessing passwords
-// (src/auth/login-limit.server.ts). It is not related to User: a foreign key would lock the User's row on every attempt.
-model LoginFailureCount {
-  // Names the User by id. A typed username or email is only a keyed hash: it may be a stranger's address, or a password
-  // typed into the wrong field.
-  key       String     @id
-  // Whether it counts for a User. The others are for anything anybody types, so only so many of them are kept.
-  forUser   Boolean
-  // The failures of the last 15 minutes, until they reach the limit. Empty from then on.
-  failedAt  DateTime[] @db.Timestamp(0)
-  // How many waits in a row the failures have led to. Each is twice as long as the one before, up to 15 minutes.
-  waits     Int
-  // Attempts are refused until then. Null while the limit has not been reached.
-  waitUntil DateTime?  @db.Timestamp(0)
-  // From then on the row means nothing and is deleted (deleteOldLoginFailures).
-  expiresAt DateTime   @db.Timestamp(0)
-
-  @@index([forUser, expiresAt, key])
+// Failed logins, counted to slow down guessing one User's password (src/auth/login-limit.server.ts has the rules). A row
+// never holds what was typed, which may be a password: `key` names a group of typed identifiers, or a User by their id.
+// The number of groups is fixed, so made-up identifiers can take only so much storage.
+model LoginLimit {
+  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key          String     @unique
+  // The latest failures, while there are too few of them for a wait. Empty once there is a wait.
+  failedAt     DateTime[] @db.Timestamp(0)
+  // The latest wait, from the first time the limit is reached. The next failure doubles it.
+  waitMinutes  Int?
+  // When that wait ends. Until then every attempt is refused, unless the clock was set back since (`isWaiting`).
+  refusedUntil DateTime?  @db.Timestamp(0)
+  // From then on the row counts for nothing and is deleted (deleteExpiredLoginLimits). Not indexed: the hourly delete
+  // can read the whole table, and an index would have to be written with every failed login.
+  expiresAt    DateTime   @db.Timestamp(0)
 }
 
 // The main kind of dish a Recipe is, such as Polievky. Its name is unique whatever its letter case (citext) and sorts
