@@ -53,11 +53,18 @@ export async function verifyPassword(password: string, storedHash: string): Prom
     return timingSafeEqual(actual, expectedBytes);
 }
 
+/** Whether a stored hash was made with the configured parameters. If not, the next login replaces it. */
+export function hasCurrentParameters(storedHash: string): boolean {
+    const { memory, passes, parallelism } = getEnv().passwordHashing;
+    const match = PHC.exec(storedHash);
+    return match !== null && Number(match[1]) === memory && Number(match[2]) === passes && Number(match[3]) === parallelism;
+}
+
 // A hash of a random password, checked when a login names no existing user,
 // so the answer takes as long as for a real user and does not reveal which usernames exist.
 let dummyHash: Promise<string> | undefined;
 
-/** Spends the same time as `verifyPassword` and always fails. */
+/** Spends the same time as `verifyPassword` for a hash with the current parameters and always fails. */
 export async function verifyAgainstDummyHash(password: string): Promise<false> {
     dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
     await verifyPassword(password, await dummyHash);

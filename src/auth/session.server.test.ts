@@ -1,14 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { createInMemoryMailer } from '../../test/in-memory-mailer';
+import { argon2 } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { createInMemoryMailer, linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
 import { expectSucceededOrRefused, raceForUser } from '../../test/race';
-import { createTestUser } from '../../test/test-user';
+import { createTestUser, createTestUserWithOldHash } from '../../test/test-user';
+import { toDbDateTime } from '../date-time.server';
 import { db } from '../db.server';
 import { Role, UserState } from '../generated/prisma/client';
-import { changePassword } from '../profile/profile.server';
+import { changePassword, confirmEmailChange, requestEmailChange } from '../profile/profile.server';
 import { disableUser, enableUser } from '../users/users.server';
 import { AuthErrorCode } from './auth.errors';
 import { resetPassword, sendPasswordLink } from './password-reset.server';
 import { deleteExpiredSessions, login, logout, resolveSession } from './session.server';
+import { hashToken } from './token.server';
+
+// The real argon2, recorded, so a test can compare how much work two logins did.
+vi.mock('node:crypto', async (importOriginal) => {
+    const original = await importOriginal<typeof import('node:crypto')>();
+    return { ...original, argon2: vi.fn(original.argon2) };
+});
 
 const NOW = '2026-12-08T10:00:00';
 const PASSWORD = 'Abcdefghij12';
@@ -119,6 +128,130 @@ describe('login at the same moment as a change that logs the User out', () => {
         expect(changed.status).toBe('fulfilled');
         expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
         expect(await db.session.count()).toBe(0);
+    });
+});
+
+describe('login after the Argon2 parameters have changed', () => {
+    const CURRENT_PARAMETERS = /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/;
+    const WRONG_PASSWORD = 'Abcdefghij13';
+
+    const logIn = (password = PASSWORD) => login({ identifier: 'jana', password }, NOW);
+    const storedUser = () => db.user.findUniqueOrThrow({ where: { username: 'jana' } });
+
+    it('stores a hash with the current parameters, and the same password still works', async () => {
+        await createTestUserWithOldHash('jana', NOW, { password: PASSWORD });
+        expect((await storedUser()).passwordHash).not.toMatch(CURRENT_PARAMETERS);
+
+        await logIn();
+
+        expect((await storedUser()).passwordHash).toMatch(CURRENT_PARAMETERS);
+        await expect(logIn()).resolves.toBeDefined();
+        await expect(logIn(WRONG_PASSWORD)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+    });
+
+    it('does not write a new hash when the parameters are unchanged', async () => {
+        await createTestUser('jana', NOW, { password: PASSWORD });
+        const before = await storedUser();
+
+        await logIn();
+
+        expect(await storedUser()).toEqual(before);
+    });
+
+    it.each([
+        ['a wrong password', UserState.ACTIVE, WRONG_PASSWORD, AuthErrorCode.INVALID_CREDENTIALS],
+        ['a Pending User', UserState.PENDING, PASSWORD, AuthErrorCode.USER_PENDING],
+        ['a Disabled User', UserState.DISABLED, PASSWORD, AuthErrorCode.USER_DISABLED]
+    ])('keeps the stored hash when the login fails for %s', async (_, state, password, code) => {
+        await createTestUserWithOldHash('jana', NOW, { password: PASSWORD, state });
+        const before = await storedUser();
+
+        await expect(logIn(password)).rejects.toMatchObject({ code });
+
+        expect(await storedUser()).toEqual(before);
+    });
+
+    it('keeps other sessions, password links, a pending email change and when the password was set', async () => {
+        const user = await createTestUserWithOldHash('jana', NOW, { password: PASSWORD, createdAt: '2026-11-01T08:00:00' });
+        const before = await storedUser();
+        const otherSession = 'other-session';
+        await db.session.create({
+            data: {
+                tokenHash: hashToken(otherSession),
+                userId: user.id,
+                expiresAt: toDbDateTime('2027-01-01T10:00:00'),
+                lastUsedAt: toDbDateTime(NOW),
+                createdAt: toDbDateTime(NOW)
+            }
+        });
+        const passwordMail = mailSetup();
+        await sendPasswordLink(passwordMail.deps, user, 'password-reset', NOW);
+        const emailMail = mailSetup();
+        await requestEmailChange(emailMail.deps, user, { email: 'jana.nova@example.com', currentPassword: PASSWORD }, NOW);
+
+        await logIn();
+
+        const after = await storedUser();
+        expect(after).toEqual({ ...before, passwordHash: after.passwordHash });
+        expect(after.passwordHash).not.toBe(before.passwordHash);
+        expect(await resolveSession(otherSession, NOW)).not.toBeNull();
+        const verification = emailMail.mailer.sent.find((email) => email.to === 'jana.nova@example.com')!;
+        await expect(confirmEmailChange(linkTokenOf(verification, 'email-change-verification'), NOW)).resolves.toBeUndefined();
+        const token = linkTokenOf(passwordMail.mailer.sent[0], 'password-reset');
+        await expect(resetPassword({ token, password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD }, NOW)).resolves.toBeUndefined();
+    });
+
+    it('lets two simultaneous logins in while the hash is being replaced', async () => {
+        const user = await createTestUserWithOldHash('jana', NOW, { password: PASSWORD });
+
+        const outcomes = await raceForUser(user.id, [() => logIn(), () => logIn()]);
+
+        expect(outcomes).toMatchObject([{ status: 'fulfilled' }, { status: 'fulfilled' }]);
+        expect(await db.session.count()).toBe(2);
+        expect((await storedUser()).passwordHash).toMatch(CURRENT_PARAMETERS);
+        await expect(logIn()).resolves.toBeDefined();
+    });
+
+    it.each([
+        ['the reset comes first', false],
+        ['the login comes first', true]
+    ])('keeps the new password when it is reset from a link at the same moment and %s', async (_, lastFirst) => {
+        const user = await createTestUserWithOldHash('jana', NOW, { password: PASSWORD });
+        const { mailer, deps } = mailSetup();
+        await sendPasswordLink(deps, user, 'password-reset', NOW);
+        const reset = { token: linkTokenOf(mailer.sent[0], 'password-reset'), password: NEW_PASSWORD, passwordConfirmation: NEW_PASSWORD };
+
+        const [changed, loggedIn] = await raceForUser(user.id, [() => resetPassword(reset, NOW), () => logIn()], { lastFirst });
+
+        expect(changed.status).toBe('fulfilled');
+        expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
+        expect(await db.session.count()).toBe(0);
+        await expect(logIn(NEW_PASSWORD)).resolves.toBeDefined();
+        await expect(logIn()).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+    });
+
+    it('does the same Argon2 work for a wrong password as for an unknown username, once the hash is replaced', async () => {
+        await createTestUserWithOldHash('jana', NOW, { password: PASSWORD });
+        await logIn();
+        const refused = (identifier: string) =>
+            expect(login({ identifier, password: WRONG_PASSWORD }, NOW)).rejects.toMatchObject({ code: AuthErrorCode.INVALID_CREDENTIALS });
+        // The first login with an unknown username also makes the hash that all of them are checked against.
+        await refused('peter');
+        const workOf = async (identifier: string) => {
+            vi.mocked(argon2).mockClear();
+            await refused(identifier);
+            return vi
+                .mocked(argon2)
+                .mock.calls.map(([algorithm, { memory, passes, parallelism, tagLength }]) => [
+                    algorithm,
+                    { memory, passes, parallelism, tagLength }
+                ]);
+        };
+
+        const wrongPassword = await workOf('jana');
+
+        expect(wrongPassword).toEqual([['argon2id', { memory: 65536, passes: 3, parallelism: 1, tagLength: 32 }]]);
+        expect(await workOf('peter')).toEqual(wrongPassword);
     });
 });
 

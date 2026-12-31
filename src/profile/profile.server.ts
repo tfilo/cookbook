@@ -7,6 +7,7 @@ import {
     type LinkTokenRefusals
 } from '../auth/link-token.server';
 import { setNewPassword } from '../auth/new-password.server';
+import { lockCheckedUser, withCheckedPassword } from '../auth/password-check.server';
 import { hashPassword, verifyPassword } from '../auth/password.server';
 import { lockUserRow } from '../auth/user-lock.server';
 import { db } from '../db.server';
@@ -32,7 +33,7 @@ const EMAIL_TOKEN_REFUSALS: LinkTokenRefusals = {
 
 /**
  * Throws unless the password is the Active User's current one. Returns the hash it matched, so a change can make sure
- * the password was not changed meanwhile.
+ * under the lock that it is still the stored one (`lockCheckedUser`).
  */
 async function assertCurrentPassword(actor: SessionUser, currentPassword: string): Promise<string> {
     const user = await db.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true, state: true } });
@@ -50,18 +51,20 @@ async function assertCurrentPassword(actor: SessionUser, currentPassword: string
  * (`setNewPassword`). The session that made the change stays.
  */
 export async function changePassword(actor: SessionUser, sessionToken: string, input: PasswordChangeInput, now: string): Promise<void> {
-    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
-    // Hashing runs before the transaction opens, so the transaction stays short.
-    const passwordHash = await hashPassword(input.password);
+    await withCheckedPassword(async () => {
+        const currentHash = await assertCurrentPassword(actor, input.currentPassword);
+        // Hashing runs before the transaction opens, so the transaction stays short.
+        const passwordHash = await hashPassword(input.password);
 
-    await db.$transaction(async (tx) => {
-        // Comparing the hash under the lock lets only the first of two simultaneous changes through: the second one's
-        // current password is no longer the User's.
-        const user = await lockUserRow(tx, actor.id);
-        if (user?.state !== UserState.ACTIVE || user.passwordHash !== currentHash) {
-            throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
-        }
-        await setNewPassword(tx, { userId: actor.id, passwordHash, now, keepSessionToken: sessionToken });
+        await db.$transaction(async (tx) => {
+            // Comparing the hash under the lock lets only the first of two simultaneous changes through: the second one's
+            // current password is checked again, and is no longer the User's.
+            const user = await lockCheckedUser(tx, actor.id, currentHash);
+            if (user?.state !== UserState.ACTIVE) {
+                throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
+            }
+            await setNewPassword(tx, { userId: actor.id, passwordHash, now, keepSessionToken: sessionToken });
+        });
     });
 }
 
@@ -121,40 +124,40 @@ export async function changePersonalSettings(actor: SessionUser, change: Persona
  * visitor could not learn.
  */
 export async function requestEmailChange(deps: MailDeps, actor: SessionUser, input: EmailChangeInput, now: string): Promise<void> {
-    // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
-    const currentHash = await assertCurrentPassword(actor, input.currentPassword);
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/verify-email');
-    const currentUser = await db.$transaction(async (tx) => {
-        // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
-        // token that points at it is stored.
-        const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
-        const user = await lockUserRow(tx, actor.id);
-        if (user?.state !== UserState.ACTIVE) {
-            throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
-        }
-        // The password was changed since it was checked: a change asked for with the old one must not be left waiting.
-        if (user.passwordHash !== currentHash) {
-            throw new ProfileError(ProfileErrorCode.WRONG_PASSWORD);
-        }
-        // Compared exactly: the User may change only the letter case of their own email.
-        if (input.email === user.email) {
-            throw new ProfileError(ProfileErrorCode.EMAIL_UNCHANGED);
-        }
-        if (taken) {
-            throw new ProfileError(ProfileErrorCode[taken]);
-        }
-        await cancelPendingEmailChange(tx, actor.id);
-        await tx.emailVerificationToken.create({
-            data: {
-                tokenHash,
-                email: input.email,
-                purpose: EmailVerificationPurpose.EMAIL_CHANGE,
-                userId: actor.id,
-                expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
-                createdAt: toDbDateTime(now)
+    const currentUser = await withCheckedPassword(async () => {
+        // Checked before the transaction opens, so the deliberately slow hashing does not hold the locks.
+        const currentHash = await assertCurrentPassword(actor, input.currentPassword);
+        return db.$transaction(async (tx) => {
+            // The identity lock first, as everywhere else, then the User's row: locked, it cannot be deleted before the
+            // token that points at it is stored.
+            const taken = await lockAndFindTakenIdentity(tx, { email: input.email }, actor.id);
+            // If the password was changed since it was checked, it is checked again: a change asked for with the old one must
+            // not be left waiting.
+            const user = await lockCheckedUser(tx, actor.id, currentHash);
+            if (user?.state !== UserState.ACTIVE) {
+                throw new ProfileError(ProfileErrorCode.UNAUTHENTICATED);
             }
+            // Compared exactly: the User may change only the letter case of their own email.
+            if (input.email === user.email) {
+                throw new ProfileError(ProfileErrorCode.EMAIL_UNCHANGED);
+            }
+            if (taken) {
+                throw new ProfileError(ProfileErrorCode[taken]);
+            }
+            await cancelPendingEmailChange(tx, actor.id);
+            await tx.emailVerificationToken.create({
+                data: {
+                    tokenHash,
+                    email: input.email,
+                    purpose: EmailVerificationPurpose.EMAIL_CHANGE,
+                    userId: actor.id,
+                    expiresAt: toDbDateTime(addHours(now, VERIFICATION_LINK_HOURS)),
+                    createdAt: toDbDateTime(now)
+                }
+            });
+            return user;
         });
-        return user;
     });
     // The current address is told first: if that email cannot be sent, no link goes out either.
     await deps.mailer.send({

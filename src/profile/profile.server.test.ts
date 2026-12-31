@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { APP_URL, linkTokenOf, mailSetup } from '../../test/in-memory-mailer';
 import { expectOneSucceeded, expectSucceededOrRefused, raceForUser } from '../../test/race';
-import { createTestUser } from '../../test/test-user';
+import { createTestUser, createTestUserWithOldHash } from '../../test/test-user';
 import { db } from '../db.server';
 import { toDbDateTime } from '../date-time.server';
 import { EmailVerificationPurpose, Role, UserState } from '../generated/prisma/client';
@@ -231,6 +231,40 @@ describe('changePassword', () => {
                 expect(mailer.sent).toEqual([]);
             }
         });
+    });
+});
+
+describe.each([
+    ['the login comes first', false],
+    ['the login comes second', true]
+])('at the same moment as a login that replaces the hash of an old password, when %s', (_, lastFirst) => {
+    it('changes the password, and only the new one works', async () => {
+        const user = await createTestUserWithOldHash('jana', NOW, { password: OLD_PASSWORD });
+
+        const [loggedIn, changed] = await raceForUser(user.id, [() => logIn('jana'), () => change(user, 'own-session')], { lastFirst });
+
+        expect(changed).toMatchObject({ status: 'fulfilled' });
+        expectSucceededOrRefused(loggedIn, AuthErrorCode.INVALID_CREDENTIALS);
+        expect(await db.session.count()).toBe(0);
+        expect(await workingPasswords()).toEqual([NEW_PASSWORD]);
+    });
+
+    it('lets the User ask for an email change', async () => {
+        const user = await createTestUserWithOldHash('jana', NOW, { password: OLD_PASSWORD });
+        const { mailer, deps } = mailSetup();
+
+        const outcomes = await raceForUser(
+            user.id,
+            [
+                () => logIn('jana'),
+                () => requestEmailChange(deps, user, { email: 'jana.nova@example.com', currentPassword: OLD_PASSWORD }, NOW)
+            ],
+            { lastFirst }
+        );
+
+        expect(outcomes).toMatchObject([{ status: 'fulfilled' }, { status: 'fulfilled' }]);
+        expect(mailer.sent).toHaveLength(2);
+        await expect(confirmEmailChange(tokenOf(mailer.sent), LATER)).resolves.toBeUndefined();
     });
 });
 
