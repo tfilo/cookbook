@@ -21,7 +21,34 @@ docker build --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN --target migrate -t
 
 The images are built for the platform they are built on; add `--platform linux/arm64` (or `linux/amd64`) to build for another one.
 
-Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/cookbook`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub access token. The same account also pulls the `dhi.io` base images. Create the `cookbook` repository on Docker Hub first, or let the first push create them, depending on the account's settings.
+Publishing a GitHub release builds both images and pushes them to one Docker Hub repository, `<DOCKER_USER>/cookbook`: the runtime image tagged with the release's tag and `latest` (for example `1.0.0`), the migration image with the same tags ending in `-migrations` (for example `1.0.0-migrations` and `latest-migrations`) (`.github/workflows/docker.yaml`, `linux/amd64` only). The workflow needs two repository secrets: `DOCKER_USER`, the Docker Hub user, and `DOCKER_PASSWORD`, a Docker Hub [access token](#docker-hub-access-token). The same account also pulls the `dhi.io` base images. Create the `cookbook` repository on Docker Hub first, or let the first push create them, depending on the account's settings.
+
+#### Docker Hub access token
+
+Never use the account's password as `DOCKER_PASSWORD`. Create a token only for this workflow, so that it can be revoked on its own, and give it an expiration date:
+
+- **Personal account:** a personal access token with the **Repo Read & Write** permission. The workflow never deletes anything, so do not choose **Repo Read, Write, Delete**. Such a token can push to every repository of the account; it cannot be limited to `cookbook`.
+- **Organization:** an organization access token with **Read public repositories** and, on the `cookbook` repository only, **Image Push**. Set `DOCKER_USER` to the organization's name, and create the `cookbook` repository first, because this token cannot create it.
+
+#### Deploying by digest
+
+Anyone who holds the Docker Hub token can overwrite a tag, `1.0.0` as well as `latest`. A digest names the exact content of an image, so with one the server never runs anything else. In production, set both images by digest in the `.env` beside `compose.production.yaml`:
+
+```sh
+COOKBOOK_IMAGE=<user>/cookbook:1.0.0@sha256:<digest of the runtime image>
+COOKBOOK_MIGRATE_IMAGE=<user>/cookbook:1.0.0-migrations@sha256:<digest of the migration image>
+```
+
+Docker then pulls by the digest alone; the tag only tells people which release it is. The two images have different digests, and both must come from the same release.
+
+Take the digests from the release's own run of the Docker workflow (the repository's Actions tab): the "Build and push" step of each of its two jobs, `runtime` and `migrate`, prints the digest it pushed under "Digest". You can also ask Docker Hub, but that shows what the tag points at now, so compare it with the run:
+
+```sh
+docker buildx imagetools inspect <user>/cookbook:1.0.0 --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect <user>/cookbook:1.0.0-migrations --format '{{.Manifest.Digest}}'
+```
+
+Do not use `latest` in production: it changes with every release, so you cannot tell which version runs, and the app and its migrations may come from different releases.
 
 ### Health check
 
@@ -37,7 +64,7 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
 - Both services run with only the access they need: a read-only root filesystem (`read_only`), no Linux capabilities (`cap_drop: [ALL]`) and no way to gain new privileges (`no-new-privileges`). The app writes only to the `uploads` volume and `migrate` only to the database, so neither has a writable `/tmp`. If you change an image so that it needs scratch space, add `tmpfs: [/tmp]` to that service.
 - Both services have a memory, CPU and process limit, so neither can take down the rest of the host. See [Resource limits](#resource-limits).
-- `COOKBOOK_IMAGE` and `COOKBOOK_MIGRATE_IMAGE` choose the images (default `cookbook` and `cookbook-migrate`), for example `<user>/cookbook:1.0.0` and `<user>/cookbook:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
+- `COOKBOOK_IMAGE` and `COOKBOOK_MIGRATE_IMAGE` choose the images (default `cookbook` and `cookbook-migrate`), for example `<user>/cookbook:1.0.0@sha256:…` and `<user>/cookbook:1.0.0-migrations@sha256:…` from Docker Hub (see [Deploying by digest](#deploying-by-digest)). Build or pull both from the same commit or release, so the migrations match the app.
 
 #### Resource limits
 
@@ -297,6 +324,8 @@ One job on Ubuntu with Node.js 26 runs these steps in order. Each check is its o
 When the e2e step fails, the Playwright report and test results (traces included) are uploaded as the `playwright-report` artifact.
 
 The pre-commit hook runs ESLint and Prettier on staged files only. The typecheck, the tests and the build run in CI. Images are published by a separate workflow when a release is published; see [Images](#images).
+
+Both workflows pin every action to a full commit SHA, with its version in a comment, because a tag can be moved to other code. Take the SHA of a new action from the action's own repository. Dependabot (`.github/dependabot.yml`) checks weekly for new versions and opens pull requests that update the SHA and the comment, once a version is 7 days old.
 
 ### Naming conventions
 

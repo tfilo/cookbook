@@ -1,0 +1,10 @@
+version: 2
+updates:
+    # The workflows pin every action to a commit SHA. Dependabot raises the SHA and the version comment beside it.
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+      # A compromised release is usually found within days, so do not take one on the day it appears.
+      cooldown:
+          default-days: 7
