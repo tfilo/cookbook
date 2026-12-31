@@ -46,12 +46,12 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 | `app`     | `COOKBOOK_MEMORY_LIMIT`, 2560 MB (`2560m`) | `COOKBOOK_CPU_LIMIT`, 1 by default | 256                   |
 | `migrate` | 256 MB                                     | 1                                  | 256                   |
 
-When the app needs more memory than its limit, only its container is stopped, and `restart: unless-stopped` starts it again. An Import or an upload running at that moment is lost and has to be repeated.
+The memory limit includes swap. When the app needs more, only its container is stopped, and `restart: unless-stopped` starts it again. An Import or an upload running at that moment is lost and has to be repeated.
 
 The app's default leaves room for an Import of a 500 MB Backup while Users log in and upload several of the largest HEIC photos: together they needed up to about 1.9 GB. One HEIC photo of 64 megapixels alone needs over 1 GB, so do not set the limit lower unless nobody uploads such photos. Set the limits in `.env`, for example `COOKBOOK_MEMORY_LIMIT=4g` and `COOKBOOK_CPU_LIMIT=2`, and run `up -d` again:
 
 - **Raise the memory limit when you raise `ARGON2_MEMORY`.** Up to 4 passwords are hashed at once, each with that much memory, so add 4 times the increase: for `ARGON2_MEMORY=262144` (256 MiB instead of 64), 768 MB.
-- **Raising `BACKUP_MAX_MB` may need more memory too.** The ZIP itself is kept on disk and its pictures are processed one at a time, but all its Recipes are held in memory at once.
+- **Raising `BACKUP_MAX_MB` may need more memory too**, because a larger Backup usually holds more Recipes, and the Import keeps all of them in memory. Pictures matter less: the ZIP stays on disk, and they are processed one at a time. The default was enough for 8,000 Recipes of about 4 KB each; 13,000, close to the 50 MB that `cookbook.json` may have, needed about 3 GB, so set `4g` for a Backup that large.
 - **Raise the memory limit when the app is stopped for lack of memory:** `docker inspect` then shows a growing `RestartCount`, and the host's kernel log an `oom-kill`.
 - **Raise the CPU limit** for faster picture processing and logins when many Users are active. Docker refuses to start the app with more CPUs than the host has.
 
