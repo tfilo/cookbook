@@ -15,6 +15,7 @@ test('the first person registers, verifies the email, logs in as Admin and logs 
     await page.getByTestId('register-email').fill(EMAIL);
     await page.getByTestId('register-submit').click();
     await expect(latestToast(page, 'register-email-sent')).toContainText(EMAIL);
+    await expect(latestToast(page, 'register-email-sent')).toContainText('Odkaz platí 24 hodín');
 
     const email = await waitForEmail(EMAIL);
     expect(email.subject).toBe('Overenie e-mailovej adresy');

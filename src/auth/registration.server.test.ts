@@ -32,7 +32,11 @@ describe('startRegistration', () => {
         await startRegistration(deps, { email: 'jana@example.com' }, NOW);
 
         expect(mailer.sent).toHaveLength(1);
-        expect(mailer.sent[0]).toMatchObject({ to: 'jana@example.com', template: 'registration-verification' });
+        expect(mailer.sent[0]).toMatchObject({
+            to: 'jana@example.com',
+            template: 'registration-verification',
+            variables: { validHours: 24 }
+        });
         expect(linkOf(mailer.sent[0], 'registration-verification')).toMatch(
             /^https:\/\/cookbook\.example\.com\/register\/verify\?token=[A-Za-z0-9_-]{43}$/
         );
