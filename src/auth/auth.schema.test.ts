@@ -7,6 +7,7 @@ import {
     passwordResetSchema,
     passwordSchema,
     registrationCompleteSchema,
+    registrationStartSchema,
     linkTokenSchema,
     usernameSchema
 } from './auth.schema';
@@ -109,12 +110,18 @@ describe('loginSchema', () => {
         expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field], message: 'Toto pole je povinné.' }]);
     });
 
-    it.each([
-        [{ identifier: 'jana', password: 'a'.repeat(129) }, 'password'],
-        [{ identifier: 42, password: 'x' }, 'identifier'],
-        [{ identifier: 'jana' }, 'password']
-    ])('rejects %j for its %s', (value, field) => {
-        expect(loginSchema.safeParse(value).error?.issues).toMatchObject([{ path: [field] }]);
+    it.each([undefined, null, 42])('rejects the non-text value %s as a required field, for the identifier and the password', (value) => {
+        expect(loginSchema.safeParse({ identifier: value, password: value }).error?.issues).toMatchObject([
+            { path: ['identifier'], message: 'Toto pole je povinné.' },
+            { path: ['password'], message: 'Toto pole je povinné.' }
+        ]);
+    });
+
+    it('rejects a password longer than 128 characters', () => {
+        expect(errorsOf(loginSchema, { identifier: 'jana', password: 'a'.repeat(128) })).toEqual([]);
+        expect(loginSchema.safeParse({ identifier: 'jana', password: 'a'.repeat(129) }).error?.issues).toMatchObject([
+            { path: ['password'], message: 'Heslo môže mať najviac 128 znakov.' }
+        ]);
     });
 
     it('accepts an identifier of 254 characters and rejects a longer one', () => {
@@ -130,8 +137,13 @@ describe('linkTokenSchema', () => {
         expect(errorsOf(linkTokenSchema, { token: 'abc_DEF-123' })).toEqual([]);
     });
 
-    it.each([{ token: '' }, { token: 'a'.repeat(201) }, { token: 42 }, {}])('rejects %j', (value) => {
-        expect(errorsOf(linkTokenSchema, value)).not.toEqual([]);
+    it.each([undefined, null, 42, ''])('rejects the missing or non-text token %j as a required field', (token) => {
+        expect(errorsOf(linkTokenSchema, { token })).toEqual(['Toto pole je povinné.']);
+    });
+
+    it('accepts a token of 200 characters and rejects a longer one', () => {
+        expect(errorsOf(linkTokenSchema, { token: 'a'.repeat(200) })).toEqual([]);
+        expect(errorsOf(linkTokenSchema, { token: 'a'.repeat(201) })).toEqual(['Neplatný odkaz.']);
     });
 });
 
@@ -155,8 +167,8 @@ describe('passwordResetRequestSchema', () => {
         ]);
     });
 
-    it.each([{}, { identifier: 42 }])('rejects the malformed input %j', (value) => {
-        expect(errorsOf(passwordResetRequestSchema, value)).not.toEqual([]);
+    it.each([undefined, null, 42])('rejects the non-text value %s as a required field', (identifier) => {
+        expect(errorsOf(passwordResetRequestSchema, { identifier })).toEqual(['Toto pole je povinné.']);
     });
 });
 
@@ -180,10 +192,43 @@ describe('passwordResetSchema', () => {
     });
 
     it.each([
-        { ...valid, token: '' },
-        { ...valid, token: 'a'.repeat(201) },
-        { password: valid.password, passwordConfirmation: valid.password }
-    ])('rejects a missing or malformed token in %j', (value) => {
-        expect(errorsOf(passwordResetSchema, value)).not.toEqual([]);
+        ['', 'Toto pole je povinné.'],
+        [undefined, 'Toto pole je povinné.'],
+        ['a'.repeat(201), 'Neplatný odkaz.']
+    ])('rejects the missing or malformed token %j', (token, message) => {
+        expect(passwordResetSchema.safeParse({ ...valid, token }).error?.issues).toMatchObject([{ path: ['token'], message }]);
+    });
+});
+
+describe.each([
+    ['registrationCompleteSchema', registrationCompleteSchema],
+    ['passwordResetSchema', passwordResetSchema]
+])('the new password of %s', (_name, schema) => {
+    const valid = { token: 'abc', username: 'jana', password: 'Abcdefghij12', passwordConfirmation: 'Abcdefghij12' };
+
+    it.each([
+        ['password', undefined],
+        ['password', null],
+        ['password', 42],
+        ['passwordConfirmation', undefined],
+        ['passwordConfirmation', null],
+        ['passwordConfirmation', 42]
+    ])('rejects a %s with the non-text value %s as a required field', (field, value) => {
+        expect(schema.safeParse({ ...valid, [field]: value }).error?.issues).toMatchObject([
+            { path: [field], message: 'Toto pole je povinné.' }
+        ]);
+    });
+});
+
+describe.each([
+    ['registrationStartSchema', registrationStartSchema],
+    ['linkTokenSchema', linkTokenSchema],
+    ['registrationCompleteSchema', registrationCompleteSchema],
+    ['passwordResetRequestSchema', passwordResetRequestSchema],
+    ['passwordResetSchema', passwordResetSchema],
+    ['loginSchema', loginSchema]
+])('%s', (_name, schema) => {
+    it.each([undefined, null, 'jana'])('rejects the input %j, which has no fields', (value) => {
+        expect(errorsOf(schema, value)).toEqual(['Toto pole je povinné.']);
     });
 });

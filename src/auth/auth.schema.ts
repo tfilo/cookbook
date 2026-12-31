@@ -27,10 +27,18 @@ export const passwordSchema = z
     .regex(/[0-9]/, { error: translated('validation.password.digit') });
 
 /** Step 1 of Registration: the email to verify. */
-export const registrationStartSchema = z.object({ email: emailSchema });
+export const registrationStartSchema = z.object({ email: emailSchema }, { error: translated('validation.required') });
 
 /** The token from an emailed link: a verification link or a password reset link. */
-export const linkTokenSchema = z.object({ token: z.string().min(1).max(200) });
+export const linkTokenSchema = z.object(
+    {
+        token: z
+            .string({ error: translated('validation.required') })
+            .min(1, { error: translated('validation.required') })
+            .max(200, { error: translated('validation.token.invalid') })
+    },
+    { error: translated('validation.required') }
+);
 
 /** A new password that follows the password rules, typed twice. */
 export const newPasswordShape = { password: passwordSchema, passwordConfirmation: z.string({ error: translated('validation.required') }) };
@@ -47,13 +55,13 @@ export const registrationCompleteSchema = withMatchingPasswords(linkTokenSchema.
 
 /** A username or an email, as typed on the login and "Zabudnuté heslo" forms. */
 const identifierSchema = z
-    .string()
+    .string({ error: translated('validation.required') })
     .trim()
     .min(1, { error: translated('validation.required') })
     .max(254, { error: translated('validation.identifier.tooLong') });
 
 /** "Zabudnuté heslo": the username or email of the User who wants a reset link. */
-export const passwordResetRequestSchema = z.object({ identifier: identifierSchema });
+export const passwordResetRequestSchema = z.object({ identifier: identifierSchema }, { error: translated('validation.required') });
 
 /** Setting a new password from a reset link. */
 export const passwordResetSchema = withMatchingPasswords(linkTokenSchema.extend(newPasswordShape));
@@ -68,7 +76,10 @@ export const currentPasswordSchema = z
     .max(128, { error: translated('validation.password.tooLong') });
 
 /** Login with a username or an email. */
-export const loginSchema = z.object({ identifier: identifierSchema, password: currentPasswordSchema });
+export const loginSchema = z.object(
+    { identifier: identifierSchema, password: currentPasswordSchema },
+    { error: translated('validation.required') }
+);
 
 export type RegistrationStartInput = z.infer<typeof registrationStartSchema>;
 export type RegistrationCompleteInput = z.infer<typeof registrationCompleteSchema>;
