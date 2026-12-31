@@ -354,6 +354,9 @@
             "digit": "Heslo musí obsahovať aspoň jednu číslicu.",
             "mismatch": "Heslá sa nezhodujú."
         },
+        "token": {
+            "invalid": "Neplatný odkaz."
+        },
         "id": {
             "invalid": "Neplatný identifikátor."
         },
