@@ -12,11 +12,17 @@ x-hardening: &hardening
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    # With each service's memory and CPU limits, keeps it from taking down the rest of the host. README.md
+    # "Resource limits" says when to raise them. memswap_limit equal to mem_limit means no swap on top of it.
+    pids_limit: 256
 
 services:
     migrate:
         <<: *hardening
         image: ${COOKBOOK_MIGRATE_IMAGE:-cookbook-migrate}
+        mem_limit: 256m
+        memswap_limit: 256m
+        cpus: 1
         environment:
             <<: *database
         restart: 'no'
@@ -24,6 +30,9 @@ services:
     app:
         <<: *hardening
         image: ${COOKBOOK_IMAGE:-cookbook}
+        mem_limit: ${COOKBOOK_MEMORY_LIMIT:-2560m}
+        memswap_limit: ${COOKBOOK_MEMORY_LIMIT:-2560m}
+        cpus: ${COOKBOOK_CPU_LIMIT:-1}
         depends_on:
             migrate:
                 condition: service_completed_successfully

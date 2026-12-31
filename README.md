@@ -36,7 +36,24 @@ The runtime image has a built-in `HEALTHCHECK`: every 30 seconds `docker/app/hea
 - `UPLOAD_DIR` is `/data/uploads` on the `uploads` volume, so pictures survive a new image. Back that volume up together with the database.
 - The app's port is published on `127.0.0.1:3000` only, for the reverse proxy on the same host.
 - Both services run with only the access they need: a read-only root filesystem (`read_only`), no Linux capabilities (`cap_drop: [ALL]`) and no way to gain new privileges (`no-new-privileges`). The app writes only to the `uploads` volume and `migrate` only to the database, so neither has a writable `/tmp`. If you change an image so that it needs scratch space, add `tmpfs: [/tmp]` to that service.
+- Both services have a memory, CPU and process limit, so neither can take down the rest of the host. See [Resource limits](#resource-limits).
 - `COOKBOOK_IMAGE` and `COOKBOOK_MIGRATE_IMAGE` choose the images (default `cookbook` and `cookbook-migrate`), for example `<user>/cookbook:1.0.0` and `<user>/cookbook:1.0.0-migrations` from Docker Hub. Build or pull both from the same commit or release, so the migrations match the app.
+
+#### Resource limits
+
+| Service   | Memory                                     | CPUs                               | Processes and threads |
+| --------- | ------------------------------------------ | ---------------------------------- | --------------------- |
+| `app`     | `COOKBOOK_MEMORY_LIMIT`, 2560 MB (`2560m`) | `COOKBOOK_CPU_LIMIT`, 1 by default | 256                   |
+| `migrate` | 256 MB                                     | 1                                  | 256                   |
+
+The memory limit includes swap. When the app needs more, only its container is stopped, and `restart: unless-stopped` starts it again. An Import or an upload running at that moment is lost and has to be repeated.
+
+The app's default leaves room for an Import of a 500 MB Backup while Users log in and upload several of the largest HEIC photos: together they needed up to about 1.9 GB. One HEIC photo of 64 megapixels alone needs over 1 GB, so do not set the limit lower unless nobody uploads such photos. Set the limits in `.env`, for example `COOKBOOK_MEMORY_LIMIT=4g` and `COOKBOOK_CPU_LIMIT=2`, and run `up -d` again:
+
+- **Raise the memory limit when you raise `ARGON2_MEMORY`.** Up to 4 passwords are hashed at once, each with that much memory, so add 4 times the increase: for `ARGON2_MEMORY=262144` (256 MiB instead of 64), 768 MB.
+- **Raising `BACKUP_MAX_MB` may need more memory too**, because a larger Backup usually holds more Recipes, and the Import keeps all of them in memory. Pictures matter less: the ZIP stays on disk, and they are processed one at a time. The default was enough for 8,000 Recipes of about 4 KB each; 13,000, close to the 50 MB that `cookbook.json` may have, needed about 3 GB, so set `4g` for a Backup that large.
+- **Raise the memory limit when the app is stopped for lack of memory:** `docker inspect` then shows a growing `RestartCount`, and the host's kernel log an `oom-kill`.
+- **Raise the CPU limit** for faster picture processing and logins when many Users are active. Docker refuses to start the app with more CPUs than the host has.
 
 ### Environment variables in production
 
@@ -47,6 +64,8 @@ The app reads the variables described in [Environment variables](#environment-va
 | `TZ`                     | Time zone the server takes "now" from (ADR-0001) | `Europe/Bratislava` |
 | `COOKBOOK_IMAGE`         | Runtime image the stack runs                     | `cookbook`          |
 | `COOKBOOK_MIGRATE_IMAGE` | Migration image the stack runs                   | `cookbook-migrate`  |
+| `COOKBOOK_MEMORY_LIMIT`  | Most memory the app may use, such as `4g`        | `2560m`             |
+| `COOKBOOK_CPU_LIMIT`     | Most CPUs the app may use, such as `2` or `1.5`  | `1`                 |
 
 > **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
 
