@@ -17,6 +17,9 @@ services:
     migrate:
         <<: *hardening
         image: ${COOKBOOK_MIGRATE_IMAGE:-cookbook-migrate}
+        mem_limit: 256m
+        cpus: 1
+        pids_limit: 256
         environment:
             <<: *database
         restart: 'no'
@@ -24,6 +27,10 @@ services:
     app:
         <<: *hardening
         image: ${COOKBOOK_IMAGE:-cookbook}
+        # So an overloaded app cannot take down the rest of the host. README.md "Resource limits" says when to raise them.
+        mem_limit: ${COOKBOOK_MEMORY_LIMIT:-2560m}
+        cpus: ${COOKBOOK_CPU_LIMIT:-1}
+        pids_limit: 256
         depends_on:
             migrate:
                 condition: service_completed_successfully
