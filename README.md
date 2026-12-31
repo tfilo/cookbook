@@ -94,7 +94,7 @@ The app reads the variables described in [Environment variables](#environment-va
 | `COOKBOOK_MEMORY_LIMIT`  | Most memory the app may use, such as `4g`        | `2560m`             |
 | `COOKBOOK_CPU_LIMIT`     | Most CPUs the app may use, such as `2` or `1.5`  | `1`                 |
 
-> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Register it, then set `REGISTRATION_ENABLED=false` (unless visitors should keep registering on their own) and run `docker compose -f compose.production.yaml up -d` again. The Admin adds other Users from the Používatelia page.
+> **Keep `REGISTRATION_ENABLED=true` for the first run, and keep everyone else out until you have registered.** The first User ever registered becomes the Admin, whoever that is. Follow the steps in [First run](#first-run).
 
 > **Email needs an encrypted connection to the mail server.** Port 465 uses TLS from the start; any other port must offer STARTTLS, and the certificate must be valid for `SMTP_HOST`. After upgrading from a version without `SMTP_REQUIRE_TLS`, a mail server without TLS stops receiving email until you set `SMTP_REQUIRE_TLS=false`. Do that only on a trusted local network.
 
@@ -160,6 +160,28 @@ bantime  = 1h
 ```
 
 Tune `rate`, `burst` and `maxretry` to your Users: a person filling in forms stays far below 30 a minute, while a password-guessing script runs into the limit at once and is banned soon after.
+
+### First run
+
+**Whoever registers first becomes the Admin**, without anyone's Approval. If the app is already reachable from the internet, that can be a stranger. So let only yourself in until you have registered:
+
+1. Set up the [reverse proxy](#reverse-proxy-and-login-rate-limiting), but let it accept only your own address. In nginx, add two lines to the `server` block and reload nginx:
+
+    ```nginx
+    server {
+        # The rest as in the example above.
+        allow 203.0.113.7; # your own address, as nginx sees it
+        deny all;
+    }
+    ```
+
+    Everyone else now gets `403`. If you get it too, nginx's access log shows the address to allow (it may be an IPv6 one). Register through the proxy, at `APP_URL`, not at `127.0.0.1:3000`: the verification link in the email leads to `APP_URL`.
+
+2. Set `REGISTRATION_ENABLED=true` in `.env` and start the stack with `docker compose -f compose.production.yaml up -d`. Open `APP_URL`, register, follow the link in the email and log in. Check on the Používatelia page that you are the Admin (Správca) and the only User.
+3. Set `REGISTRATION_ENABLED=false`, unless visitors should keep registering on their own, and run `docker compose -f compose.production.yaml up -d` again. You can add other Users from the Používatelia page either way.
+4. Only then open the proxy to everyone: remove the `allow` and `deny` lines and reload nginx.
+
+**If someone else registered first**, do not keep that database: they are its Admin. Restrict the proxy as in step 1, stop the app and delete its pictures with `docker compose -f compose.production.yaml down -v`, replace the database with an empty one (drop it and create it again), and continue with step 2. `migrate` creates the tables again.
 
 ### Export
 
@@ -253,7 +275,7 @@ All configuration is read and validated in one place, `src/config/env.server.ts`
 | `ARGON2_PARALLELISM`            | no       | Argon2id lanes of new password hashes. Defaults to `1`                                                                                                                                                                                                                 | `1`                                                                       |
 | `SHADOW_DATABASE_URL`           | no       | Empty database that `db:migration` and `db:check` replay migrations into. Not read by the app. Prisma empties it on every run, so never point it at real data                                                                                                          | `postgresql://cookbook:cookbook@localhost:5432/cookbook_shadow` (default) |
 
-> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin. Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
+> **Keep `REGISTRATION_ENABLED=true` for the first run.** The first User ever registered becomes the Admin, whoever that is, so on a server follow the steps in [First run](#first-run). Once that Admin exists, you can turn Registration off and add other Users from the Používatelia page.
 
 > **Raising the Argon2 parameters applies to passwords set from then on.** Every stored hash keeps the parameters it was made with, so existing passwords keep working.
 
