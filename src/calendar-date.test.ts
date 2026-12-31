@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addHours, secondsBetween } from './calendar-date';
+import { addDays, addHours, addMinutes, secondsBetween } from './calendar-date';
 
 describe('addDays', () => {
     it('adds and subtracts days across a leap day and the end of a year', () => {
@@ -30,6 +30,20 @@ describe('addHours', () => {
     });
 });
 
+describe('addMinutes', () => {
+    it('adds and subtracts minutes across an hour, midnight and the end of a year, keeping the seconds', () => {
+        expect(addMinutes('2026-12-08T10:00:07', 15)).toBe('2026-12-08T10:15:07');
+        expect(addMinutes('2026-12-08T10:50:00', 15)).toBe('2026-12-08T11:05:00');
+        expect(addMinutes('2026-12-31T23:59:59', 1)).toBe('2027-01-01T00:00:59');
+        expect(addMinutes('2027-01-01T00:05:00', -15)).toBe('2026-12-31T23:50:00');
+    });
+
+    // ADR-0001: wall-clock time ignores daylight saving, so an hour that the clocks skip still exists.
+    it('ignores daylight saving changes', () => {
+        expect(addMinutes('2026-03-29T01:59:00', 1)).toBe('2026-03-29T02:00:00');
+    });
+});
+
 describe('secondsBetween', () => {
     it('counts seconds forwards and backwards across midnight, a leap day and the end of a year', () => {
         expect(secondsBetween('2026-12-22T17:59:59', '2026-12-22T18:00:00')).toBe(1);
@@ -48,6 +62,7 @@ describe('secondsBetween', () => {
 describe.each([
     ['addDays', (value: string) => addDays(value, 1)],
     ['addHours', (value: string) => addHours(value, 1)],
+    ['addMinutes', (value: string) => addMinutes(value, 1)],
     ['secondsBetween from', (value: string) => secondsBetween(value, '2026-01-01T10:00:00')],
     ['secondsBetween to', (value: string) => secondsBetween('2026-01-01T10:00:00', value)]
 ])('%s', (_, add) => {

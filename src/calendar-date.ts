@@ -85,12 +85,19 @@ export function addDays(value: string, days: number): string {
     return joinDateTime(date.year, date.month, date.day, time);
 }
 
+/** The wall-clock date and time `minutes` later, or earlier when `minutes` is negative. Daylight saving is ignored (ADR-0001). */
+export function addMinutes(value: string, minutes: number): string {
+    const { year, month, day, time } = splitDateTime(value);
+    const total = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + minutes;
+    const minuteOfDay = ((total % 1440) + 1440) % 1440;
+    const pad = (part: number) => String(part).padStart(2, '0');
+    const newTime = `${pad(Math.floor(minuteOfDay / 60))}:${pad(minuteOfDay % 60)}${time.slice(5)}`;
+    return addDays(joinDateTime(year, month, day, newTime), Math.floor(total / 1440));
+}
+
 /** The wall-clock date and time `hours` later, or earlier when `hours` is negative. Daylight saving is ignored (ADR-0001). */
 export function addHours(value: string, hours: number): string {
-    const { year, month, day, time } = splitDateTime(value);
-    const total = Number(time.slice(0, 2)) + hours;
-    const hour = ((total % 24) + 24) % 24;
-    return addDays(joinDateTime(year, month, day, `${String(hour).padStart(2, '0')}${time.slice(2)}`), Math.floor(total / 24));
+    return addMinutes(value, hours * 60);
 }
 
 function secondsOfDay(time: string): number {

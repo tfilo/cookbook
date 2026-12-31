@@ -1,6 +1,7 @@
 import { toDbDateTime } from '../date-time.server';
 import type { Prisma } from '../generated/prisma/client';
 import { cancelPendingEmailChange } from './link-token.server';
+import { clearLoginFailures } from './login-limit.server';
 import { hashToken } from './token.server';
 
 export type NewPassword = {
@@ -14,7 +15,7 @@ export type NewPassword = {
 /**
  * Sets a User's new password with everything that follows from it, so whoever stole the old one is stopped: every
  * password link the User was sent is used up, a pending email change is cancelled, and the User is logged out
- * everywhere else. A new consequence of setting a password belongs here, so that it applies to every way of setting one.
+ * everywhere else. The User's failed logins are forgotten, so the new password works at once. A new consequence of setting a password belongs here, so that it applies to every way of setting one.
  * Refuses nothing: the caller first locks the User with `lockUserRow`, whose lock order this follows, and makes its own
  * checks under that lock.
  */
@@ -23,10 +24,15 @@ export async function setNewPassword(
     { userId, passwordHash, now, keepSessionToken }: NewPassword
 ): Promise<void> {
     const at = toDbDateTime(now);
-    await tx.user.update({ where: { id: userId }, data: { passwordHash, passwordSetAt: at, updatedAt: at } });
+    const user = await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash, passwordSetAt: at, updatedAt: at },
+        select: { id: true, username: true, email: true }
+    });
     await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: at } });
     await cancelPendingEmailChange(tx, userId);
     await tx.session.deleteMany({
         where: { userId, ...(keepSessionToken !== undefined && { tokenHash: { not: hashToken(keepSessionToken) } }) }
     });
+    await clearLoginFailures(tx, user);
 }
