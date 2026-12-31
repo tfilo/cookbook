@@ -1,8 +1,9 @@
 import { assertBodySize, defineMiddleware } from 'nitro/h3';
 
 /**
- * The largest request body the app reads, in bytes, except on OWN_LIMIT_PATHS. The largest valid Recipe is about 1.1 MB
- * as sent. nginx has the same limit for `/_serverFn/` (README).
+ * The largest request body the app reads, in bytes, except on OWN_LIMIT_PATHS. A Recipe with every field at its limit is
+ * about 0.8 MB as sent when every letter is accented, and 1.4 MB when every character is a quote, which is sent escaped.
+ * nginx has the same limit for `/_serverFn/` (README).
  */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 

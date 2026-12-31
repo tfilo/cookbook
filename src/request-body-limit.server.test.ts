@@ -9,7 +9,7 @@ const LIMIT = 2 * 1024 * 1024;
 const app = new H3().use(limitRequestBody).post('/**', async (event) => (await event.req.arrayBuffer()).byteLength);
 
 /** Posts `size` bytes to `path`, with a Content-Length or, as a chunked request, without one. */
-function post(path: string, size: number, { chunked, declared = size }: { chunked: boolean; declared?: number }) {
+function post(path: string, size: number, { chunked, declared = size }: { chunked: boolean; declared?: number | string }) {
     const body = new ReadableStream<Uint8Array>({
         start(controller) {
             for (let left = size; left > 0; left -= 64 * 1024) {
@@ -33,8 +33,8 @@ describe('limitRequestBody', () => {
         expect((await post('/_serverFn/abc', LIMIT + 1, { chunked })).status).toBe(413);
     });
 
-    it('refuses a body that is larger than its Content-Length says', async () => {
-        expect((await post('/_serverFn/abc', LIMIT + 1, { chunked: false, declared: 10 })).status).toBe(413);
+    it.each([10, 'abc', '-1', '1e1'])('refuses a larger body whose Content-Length says %s', async (declared) => {
+        expect((await post('/_serverFn/abc', LIMIT + 1, { chunked: false, declared })).status).toBe(413);
     });
 
     // TanStack Start decodes the path before it looks for a server function.
