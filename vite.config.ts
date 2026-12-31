@@ -21,6 +21,7 @@ export default defineConfig({
         // Include custom Sharp native builds, which use a computed addon path.
         nitro({
             traceDeps: ['sharp*'],
+            handlers: [{ route: '/**', middleware: true, handler: './src/nitro/request-body-limit.server.ts' }],
             plugins: [
                 './src/nitro/validate-env.server.ts',
                 './src/nitro/security-headers.server.ts',
