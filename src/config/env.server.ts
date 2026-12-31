@@ -40,11 +40,14 @@ const optionalString = z
 /** Exactly `true` or `false`. */
 const strictBoolean = z.stringbool({ truthy: ['true'], falsy: ['false'], case: 'sensitive', error: 'Expected true or false' });
 
-/** A whole number from 1 to `max`, or `fallback` when the variable is unset or empty. */
-function optionalPositiveInteger(fallback: number, message: string, max = Number.MAX_SAFE_INTEGER) {
-    return optionalString.pipe(
-        z.string().regex(/^\d+$/, message).transform(Number).pipe(z.number().int().min(1, message).max(max, message)).default(fallback)
-    );
+/** A whole number from 1 to `max`, written in digits only. */
+function positiveInteger(message: string, max: number) {
+    return z.string(message).regex(/^\d+$/, message).transform(Number).pipe(z.number().int().min(1, message).max(max, message));
+}
+
+/** Like `positiveInteger`, or `fallback` when the variable is unset or empty. */
+function optionalPositiveInteger(fallback: number, message: string, max: number) {
+    return optionalString.pipe(positiveInteger(message, max).default(fallback));
 }
 
 // The limits node:crypto's argon2 accepts.
@@ -56,16 +59,21 @@ const MIN_PEPPER_LENGTH = 32;
 /** A time of day `HH:mm`, from 00:00 to 23:59. */
 const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** The largest TCP port. */
+const MAX_PORT = 65_535;
+
 /** The largest value BACKUP_MAX_MB takes. */
 const BACKUP_MAX_MB_LIMIT = 10_000;
 
 const envSchema = z
     .object({
-        DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+        DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'Expected a valid URL starting with postgres:// or postgresql://' }),
         REGISTRATION_ENABLED: strictBoolean,
-        APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+        APP_URL: z
+            .url({ protocol: /^https?$/, error: 'Expected a valid URL starting with http:// or https://' })
+            .transform((value) => value.replace(/\/+$/, '')),
         SMTP_HOST: z.string().min(1),
-        SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+        SMTP_PORT: positiveInteger(`Expected a whole number from 1 to ${MAX_PORT}`, MAX_PORT),
         SMTP_USER: optionalString,
         SMTP_PASSWORD: optionalString,
         SMTP_FROM: z.string().min(1),

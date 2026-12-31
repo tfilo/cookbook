@@ -79,8 +79,60 @@ describe('parseEnv', () => {
         );
     });
 
-    it('drops a trailing slash from APP_URL so email links can append paths', () => {
-        expect(parseEnv({ ...validSource, APP_URL: 'https://cookbook.example.com/' }).appUrl).toBe('https://cookbook.example.com');
+    describe('DATABASE_URL', () => {
+        it.each(['postgres://cookbook@db.example.com/cookbook', 'postgresql://cookbook:cookbook@localhost:5432/cookbook'])(
+            'accepts %s',
+            (value) => {
+                expect(parseEnv({ ...validSource, DATABASE_URL: value }).databaseUrl).toBe(value);
+            }
+        );
+
+        it.each([
+            undefined,
+            '',
+            'cookbook',
+            'mysql://cookbook:cookbook@localhost:3306/cookbook',
+            'postgresql://cookbook:cookbook@localhost:99999/cookbook'
+        ])('rejects %j with an error naming the variable and the allowed protocols', (value) => {
+            expect(() => parseEnv({ ...validSource, DATABASE_URL: value })).toThrow(
+                /Expected a valid URL starting with postgres:\/\/ or postgresql:\/\/[^✖]*DATABASE_URL/
+            );
+        });
+    });
+
+    describe('APP_URL', () => {
+        it.each(['http://localhost:3000', 'https://cookbook.example.com'])('accepts %s', (value) => {
+            expect(parseEnv({ ...validSource, APP_URL: value }).appUrl).toBe(value);
+        });
+
+        it('drops a trailing slash so email links can append paths', () => {
+            expect(parseEnv({ ...validSource, APP_URL: 'https://cookbook.example.com/' }).appUrl).toBe('https://cookbook.example.com');
+        });
+
+        it.each([undefined, '', 'cookbook', 'ftp://cookbook.example.com', 'https://cookbook.example.com:99999'])(
+            'rejects %j with an error naming the variable and the allowed protocols',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, APP_URL: value })).toThrow(
+                    /Expected a valid URL starting with http:\/\/ or https:\/\/[^✖]*APP_URL/
+                );
+            }
+        );
+    });
+
+    describe('SMTP_PORT', () => {
+        it.each([
+            ['1', 1],
+            ['65535', 65_535]
+        ])('accepts %s', (value, expected) => {
+            expect(parseEnv({ ...validSource, SMTP_PORT: value }).smtp.port).toBe(expected);
+        });
+
+        it.each([undefined, '', '0', '-1', '65536', '1.5', '0x10', '1e3', ' 25 ', 'abc'])(
+            'rejects %j with an error naming the variable and the allowed range',
+            (value) => {
+                expect(() => parseEnv({ ...validSource, SMTP_PORT: value })).toThrow(/from 1 to 65535[\s\S]*SMTP_PORT/);
+            }
+        );
     });
 
     describe('password pepper', () => {
