@@ -2,6 +2,7 @@ import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { afterEach, describe, expect, it } from 'vitest';
 import { smtpServerCertificate, startSmtpServer, type TestSmtpServer } from '../../test/smtp-server';
 import { createSmtpMailer, renderEmail } from './mailer.server';
+import type { Email } from './mailer.types';
 
 /** The first href in the HTML, with character references decoded as a browser or mail client would. */
 function firstHref(html: string): string | undefined {
@@ -15,11 +16,15 @@ describe('renderEmail', () => {
     it('renders the Slovak verification email, with a Slovak subject and the link as a clickable address', () => {
         const link = 'https://cookbook.example.com/register/verify?token=abc_DEF-123';
 
-        const rendered = renderEmail({ to: 'jana@example.com', template: 'registration-verification', variables: { link } });
+        const rendered = renderEmail({
+            to: 'jana@example.com',
+            template: 'registration-verification',
+            variables: { link, validHours: 24 }
+        });
 
         expect(rendered.subject).toBe('Overenie e-mailovej adresy');
         expect(firstHref(rendered.html)).toBe(link);
-        expect(rendered.html).toContain('24 hodín');
+        expect(rendered.html).toContain('Odkaz platí 24 hodín a dá sa použiť iba raz.');
         expect(rendered.html).toMatch(/^<!DOCTYPE html>/);
     });
 
@@ -27,7 +32,7 @@ describe('renderEmail', () => {
         const rendered = renderEmail({
             to: 'jana@example.com',
             template: 'registration-verification',
-            variables: { link: 'https://x.example/"><script>alert(1)</script>' }
+            variables: { link: 'https://x.example/"><script>alert(1)</script>', validHours: 24 }
         });
 
         expect(rendered.html).not.toContain('<script>');
@@ -119,22 +124,25 @@ describe('renderEmail for a User an Admin created', () => {
         expect(rendered.html).toContain('Odkaz platí 72 hodín a dá sa použiť iba raz.');
         expect(rendered.html).not.toContain('nežiadali');
     });
+});
 
-    it.each([
-        [1, 'Odkaz platí 1 hodinu'],
-        [3, 'Odkaz platí 3 hodiny'],
-        [5, 'Odkaz platí 5 hodín'],
-        [24, 'Odkaz platí 24 hodín']
-    ])('states a link valid for %i hours in correct Slovak', (validHours, text) => {
-        const link = 'https://cookbook.example.com/reset-password?token=abc_DEF-123';
+describe('renderEmail for a link valid for a number of hours', () => {
+    const link = 'https://cookbook.example.com/reset-password?token=abc_DEF-123';
 
-        const rendered = renderEmail({
-            to: 'peter@example.com',
-            template: 'user-created',
-            variables: { username: 'peter', link, validHours }
+    describe.each([
+        [1, 'Odkaz platí 1 hodinu a dá sa použiť iba raz.'],
+        [3, 'Odkaz platí 3 hodiny a dá sa použiť iba raz.'],
+        [5, 'Odkaz platí 5 hodín a dá sa použiť iba raz.'],
+        [24, 'Odkaz platí 24 hodín a dá sa použiť iba raz.']
+    ])('valid for %i hours', (validHours, text) => {
+        it.each<Email>([
+            { to: 'peter@example.com', template: 'registration-verification', variables: { link, validHours } },
+            { to: 'peter@example.com', template: 'email-change-verification', variables: { username: 'peter', link, validHours } },
+            { to: 'peter@example.com', template: 'password-reset', variables: { username: 'peter', link, validHours } },
+            { to: 'peter@example.com', template: 'user-created', variables: { username: 'peter', link, validHours } }
+        ])('states it in correct Slovak in $template', (email) => {
+            expect(renderEmail(email).html).toContain(text);
         });
-
-        expect(rendered.html).toContain(text);
     });
 });
 
@@ -217,7 +225,11 @@ describe('createSmtpMailer', () => {
             from: 'noreply@example.com',
             requireTls
         });
-        const sending = mailer.send({ to: 'jana@example.com', template: 'registration-verification', variables: { link } });
+        const sending = mailer.send({
+            to: 'jana@example.com',
+            template: 'registration-verification',
+            variables: { link, validHours: 24 }
+        });
         return { sending, received };
     }
 

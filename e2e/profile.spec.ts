@@ -25,6 +25,7 @@ test('a User changes their username, email and password on the Profile page', as
     await page.getByTestId('profile-email-current-password').fill(PASSWORD);
     await page.getByTestId('profile-email-submit').click();
     await expect(latestToast(page, 'profile-email-sent')).toContainText(NEW_EMAIL);
+    await expect(latestToast(page, 'profile-email-sent')).toContainText('Odkaz platí 24 hodín');
     const verification = await waitForEmail(NEW_EMAIL);
     expect(verification.subject).toBe('Overenie novej e-mailovej adresy');
     expect((await waitForEmail(EMAIL)).subject).toBe('Žiadosť o zmenu e-mailovej adresy');

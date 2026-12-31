@@ -6,22 +6,17 @@ import type { MailDeps } from '../mail/mailer.types';
 import type { PasswordResetInput, PasswordResetRequestInput } from './auth.schema';
 import { AuthError, AuthErrorCode } from './auth.errors';
 import { createLinkToken, findUsableToken, longExpiredLinkWhere, type LinkTokenRefusals } from './link-token.server';
+import { LINK_VALID_HOURS } from './link-validity';
 import { setNewPassword } from './new-password.server';
 import { hashPassword } from './password.server';
 import { assertUserActive } from './session.server';
 import { lockUserRow } from './user-lock.server';
 
 /**
- * The emails that carry a link to set a password, and how many hours their link works. "Zabudnuté heslo" sends
- * 'password-reset'; an Admin creating a User sends 'user-created', whose link waits longer because nobody expects it.
- * This is the only place the durations are set: each email states its link's duration from here.
+ * The emails that carry a link to set a password: "Zabudnuté heslo" sends 'password-reset'; an Admin creating a User
+ * sends 'user-created'.
  */
-const PASSWORD_LINK_HOURS = {
-    'password-reset': 1,
-    'user-created': 72
-} as const;
-
-export type PasswordLinkTemplate = keyof typeof PASSWORD_LINK_HOURS;
+export type PasswordLinkTemplate = 'password-reset' | 'user-created';
 
 const RESET_TOKEN_REFUSALS: LinkTokenRefusals = {
     invalid: () => new AuthError(AuthErrorCode.RESET_TOKEN_INVALID),
@@ -36,7 +31,7 @@ type ResetLinkUser = { id: string; username: string; email: string };
  * Both templates link to the same reset page and differ only in their wording and in how long the link works.
  */
 export async function sendPasswordLink(deps: MailDeps, user: ResetLinkUser, template: PasswordLinkTemplate, now: string): Promise<void> {
-    const validHours = PASSWORD_LINK_HOURS[template];
+    const validHours = LINK_VALID_HOURS[template];
     const { tokenHash, link } = createLinkToken(deps.appUrl, '/reset-password');
     await db.passwordResetToken.create({
         data: {
